@@ -22,6 +22,7 @@
 
 #include "GearSkins.h"
 #include "IronheartPanel.h"
+#include "NamModel.h"
 #include "Preset.h"
 #include "DiLooper.h"
 #include "PresetManager.h"
@@ -692,6 +693,7 @@ DesktopUI::DesktopUI(LiveEngine& engine, std::string irsDirectory, bool develope
     , m_developerMode(developerMode)
 {
     m_library.scanImpulseResponses(m_irsDirectory);
+    m_library.scanNamModels("models");
 }
 
 void DesktopUI::adoptRig(const Rig& rig)
@@ -1095,13 +1097,14 @@ void DesktopUI::adoptPreset(const Preset& loaded, const std::string& path)
 
 bool DesktopUI::replaceChain(const Preset& newPreset, std::string& error)
 {
-    // Ensaio numa cadeia de rascunho primeiro: se um tipo for desconhecido
-    // ou uma IR não carregar, o erro sai aqui, com o motor ainda tocando a
-    // cadeia antiga intacta — e não depois de clear(), com ela pela metade.
+    // Ensaio numa cadeia de rascunho primeiro: tipo desconhecido, arquivo
+    // ausente ou taxa incompatível são detectados com a cadeia antiga ainda
+    // tocando, antes de parar o dispositivo.
     try
     {
         ModuleChain rehearsal;
         preset::apply(newPreset, rehearsal);
+        rehearsal.prepare(m_sampleRate, m_blockSize);
     }
     catch (const std::exception& e)
     {
@@ -1656,6 +1659,14 @@ void DesktopUI::drawGearCategory(GearCategory category, const char* label, bool 
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("procura cabinets de novo em irs/");
     }
+    else if (category == GearCategory::Amp)
+    {
+        if (ImGui::Button("Reler models/"))
+        {
+            const std::size_t found = m_library.scanNamModels("models");
+            m_rigMessage = std::to_string(found) + " modelo(s) NAM em models/";
+        }
+    }
 
     ImGui::PopID();
 }
@@ -1908,14 +1919,24 @@ void DesktopUI::drawGearPanel(std::size_t segmentIndex, const GearModel& model)
         }
         else if (control.parameterId == "invert")
         {
-            // A fase de um caminho paralelo é liga/desliga, não um knob.
-            const char* phase = value >= 0.5f ? "Invertida" : "Normal";
+            // Inversão de polaridade: útil para comparar dois amps/cabs.
+            const char* phase = value >= 0.5f ? "Ø 180°" : "Ø 0°";
             ImGui::SetCursorScreenPos(ImVec2(cellCenterX - 35.0f, knobTop));
             if (ImGui::Button(phase, ImVec2(70.0f, knobRadius * 2.0f)))
             {
                 value = value >= 0.5f ? 0.0f : 1.0f;
                 changed = true;
             }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Inverte a polaridade deste caminho. Compare com o outro amp em mono para ouvir cancelamentos.");
+        }
+        else if (control.parameterId == "pan" && model.category == GearCategory::Routing)
+        {
+            ImGui::SetCursorScreenPos(ImVec2(cellCenterX - 42.0f, knobTop + knobRadius * 0.5f));
+            ImGui::SetNextItemWidth(84.0f);
+            changed = ImGui::SliderFloat("##pan", &value, -1.0f, 1.0f, "", ImGuiSliderFlags_AlwaysClamp);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Posiciona este amp e cabinet no estéreo: esquerda, centro ou direita.");
         }
         else
         {
@@ -1937,6 +1958,14 @@ void DesktopUI::drawGearPanel(std::size_t segmentIndex, const GearModel& model)
             std::snprintf(scale, sizeof(scale), "%s", value >= 0.5f ? "Vib" : "Cho");
         else if (control.parameterId == "invert")
             std::snprintf(scale, sizeof(scale), "%s", value >= 0.5f ? "180" : "0");
+        else if (control.parameterId == "pan" && model.category == GearCategory::Routing)
+        {
+            if (std::fabs(value) < 0.01f)
+                std::snprintf(scale, sizeof(scale), "C");
+            else
+                std::snprintf(scale, sizeof(scale), "%c %.0f", value < 0.0f ? 'L' : 'R',
+                              static_cast<double>(std::fabs(value) * 100.0f));
+        }
         else if (model.id == "stomp.rotovibe" && control.parameterId == "position")
             std::snprintf(scale, sizeof(scale), "%.1f Hz",
                           0.3 * std::pow(7.0 / 0.3, static_cast<double>(value)));
@@ -2681,6 +2710,55 @@ void DesktopUI::onImpulseResponseChosen(void* userdata, const char* const* files
     self->m_pendingIrPath = files[0];
 }
 
+void DesktopUI::openNamModelDialog(std::size_t itemIndex)
+{
+    static const SDL_DialogFileFilter kFilters[] = {{"Neural Amp Model (.nam)", "nam"}};
+    {
+        const std::lock_guard<std::mutex> lock(m_pendingNamMutex);
+        m_namDialogItem = itemIndex;
+    }
+    SDL_ShowOpenFileDialog(&DesktopUI::onNamModelChosen, this, m_window, kFilters, 1, nullptr, false);
+}
+
+void DesktopUI::onNamModelChosen(void* userdata, const char* const* files, int /*filter*/)
+{
+    if (files == nullptr || files[0] == nullptr)
+        return;
+
+    auto* self = static_cast<DesktopUI*>(userdata);
+    const std::lock_guard<std::mutex> lock(self->m_pendingNamMutex);
+    self->m_pendingNamPath = files[0];
+    self->m_pendingNamItem = self->m_namDialogItem;
+}
+
+void DesktopUI::loadNamModel(const std::string& path, std::size_t itemIndex)
+{
+    if (itemIndex >= m_chainItems.size()
+        || m_chainItems[itemIndex].firstModule >= m_engine.chain().size()
+        || dynamic_cast<const NamModel*>(&m_engine.chain().moduleAt(m_chainItems[itemIndex].firstModule)) == nullptr)
+    {
+        m_rigMessage = "o amplificador NAM mudou enquanto o arquivo era escolhido";
+        return;
+    }
+
+    Preset edited = captureCurrentPreset("Cadeia");
+    edited.modules[m_chainItems[itemIndex].firstModule].modelPath = path;
+    edited.chainItems[itemIndex].gearId = "amp.nam";
+
+    std::string error;
+    if (!replaceChain(edited, error))
+    {
+        m_rigMessage = error;
+        return;
+    }
+
+    adoptChainLayout(edited);
+
+    m_currentPresetName.clear();
+    m_currentPresetPath.clear();
+    m_rigMessage = "modelo NAM carregado: " + std::filesystem::path(path).filename().string();
+}
+
 void DesktopUI::stopAllRecordings()
 {
     if (m_engine.reampRecorder().isRecording())
@@ -3122,6 +3200,112 @@ float DesktopUI::signalChainHeight() const
     return kSignalChainHeight + static_cast<float>(maxLanes - 1) * (kSignalCardHeight + kSignalLaneGap);
 }
 
+float DesktopUI::routingMixerHeight() const
+{
+    const auto sections = parallelSections();
+    if (sections.empty())
+        return 0.0f;
+    std::size_t lanes = 0;
+    for (const ParallelSection& section : sections)
+        lanes += section.heads.size();
+    return 76.0f + static_cast<float>(lanes) * ImGui::GetFrameHeightWithSpacing();
+}
+
+void DesktopUI::drawRoutingMixer()
+{
+    const auto sections = parallelSections();
+    if (sections.empty())
+        return;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 9.0f));
+    ImGui::BeginChild("##routingMixer", ImVec2(0.0f, routingMixerHeight()), ImGuiChildFlags_Borders);
+    trackedCaps("Mixer L/R", kVintageGold, m_brandFont);
+    ImGui::SameLine();
+    ImGui::TextDisabled("um amp e cabinet por caminho · Ø inverte a polaridade");
+
+    if (ImGui::BeginTable("##lanes", 5, ImGuiTableFlags_SizingStretchProp))
+    {
+        ImGui::TableSetupColumn("Caminho", ImGuiTableColumnFlags_WidthStretch, 2.2f);
+        ImGui::TableSetupColumn("Nível", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+        ImGui::TableSetupColumn("Pan L/R", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+        ImGui::TableSetupColumn("Ø 180°", ImGuiTableColumnFlags_WidthFixed, 68.0f);
+        ImGui::TableSetupColumn("Mudo", ImGuiTableColumnFlags_WidthFixed, 54.0f);
+        ImGui::TableHeadersRow();
+
+        for (std::size_t s = 0; s < sections.size(); ++s)
+        {
+            const ParallelSection& section = sections[s];
+            for (std::size_t lane = 0; lane < section.heads.size(); ++lane)
+            {
+                const ChainItem& head = m_chainItems[section.heads[lane]];
+                const std::size_t moduleIndex = head.firstModule;
+                std::string name = "sem amp";
+                for (std::size_t item = section.laneBegin(lane); item < section.laneEnd(lane); ++item)
+                {
+                    if (const GearModel* gear = m_library.find(m_chainItems[item].gearId);
+                        gear != nullptr && gear->category == GearCategory::Amp)
+                    {
+                        name = gear->name;
+                        break;
+                    }
+                }
+
+                ImGui::PushID(static_cast<int>(moduleIndex));
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::AlignTextToFramePadding();
+                if (sections.size() > 1)
+                    ImGui::Text("%zu%c · %s", s + 1, static_cast<char>('A' + lane), name.c_str());
+                else
+                    ImGui::Text("%c · %s", static_cast<char>('A' + lane), name.c_str());
+
+                auto edit = [&](const char* id, float minValue, float maxValue, const char* format) {
+                    std::size_t parameterIndex = 0, flatIndex = 0;
+                    if (!flatIndexFor(moduleIndex, id, parameterIndex, flatIndex))
+                        return;
+                    float value = m_targets[flatIndex];
+                    ImGui::SetNextItemWidth(-1.0f);
+                    ImGui::PushID(id);
+                    if (ImGui::SliderFloat("##value", &value, minValue, maxValue, format,
+                                           ImGuiSliderFlags_AlwaysClamp))
+                    {
+                        m_targets[flatIndex] = value;
+                        m_engine.setParameter(moduleIndex, parameterIndex, value);
+                    }
+                    ImGui::PopID();
+                };
+
+                ImGui::TableNextColumn();
+                edit("level", 0.0f, 2.0f, "%.2f");
+                ImGui::TableNextColumn();
+                edit("pan", -1.0f, 1.0f, "%.2f");
+                ImGui::TableNextColumn();
+                std::size_t parameterIndex = 0, flatIndex = 0;
+                if (flatIndexFor(moduleIndex, "invert", parameterIndex, flatIndex))
+                {
+                    bool inverted = m_targets[flatIndex] >= 0.5f;
+                    if (ImGui::Checkbox("##invert", &inverted))
+                    {
+                        m_targets[flatIndex] = inverted ? 1.0f : 0.0f;
+                        m_engine.setParameter(moduleIndex, parameterIndex, m_targets[flatIndex]);
+                    }
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Inverte a polaridade deste caminho. Compare em mono para detectar cancelamentos.");
+                }
+                ImGui::TableNextColumn();
+                bool muted = m_engine.chain().isBypassed(moduleIndex);
+                if (ImGui::Checkbox("##mute", &muted))
+                    m_engine.setBypassed(moduleIndex, muted);
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndTable();
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+}
+
 void DesktopUI::drawDiLoopStrip()
 {
     DiLooper& looper = m_engine.diLooper();
@@ -3465,8 +3649,9 @@ void DesktopUI::drawSelectedEquipmentEditor()
     // vêm depois do editor. A cadeia cresce com os caminhos paralelos, por
     // isso a altura dela é calculada, não uma constante.
     const float editorHeight = std::max(160.0f, ImGui::GetContentRegionAvail().y - signalChainHeight()
+                                                     - routingMixerHeight()
                                                      - kDiLoopStripHeight
-                                                     - 2.0f * ImGui::GetStyle().ItemSpacing.y);
+                                                     - 3.0f * ImGui::GetStyle().ItemSpacing.y);
     ImGui::BeginChild("##selectedEditor", ImVec2(0.0f, editorHeight), ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_HorizontalScrollbar);
 
@@ -3543,6 +3728,18 @@ void DesktopUI::drawSelectedEquipmentEditor()
                 drawGearPanel(m_selectedItem, *model);
             ImGui::PopID();
         }
+        const auto* nam = segment.firstModule < chain.size()
+            ? dynamic_cast<const NamModel*>(&chain.moduleAt(segment.firstModule)) : nullptr;
+        if (nam != nullptr)
+        {
+            ImGui::Spacing();
+            if (nam->modelPath().empty())
+                ImGui::TextDisabled("Nenhum modelo .nam carregado (sinal direto).");
+            else
+                ImGui::TextWrapped("Modelo: %s", nam->modelPath().c_str());
+            if (ImGui::Button("Escolher modelo .nam..."))
+                openNamModelDialog(m_selectedItem);
+        }
     }
     else
     {
@@ -3564,6 +3761,7 @@ void DesktopUI::drawPedalboardWorkspace()
     drawSelectedEquipmentEditor();
     drawDiLoopStrip();
     drawSignalChain();
+    drawRoutingMixer();
     ImGui::EndChild();
 
     ImGui::SameLine();
@@ -3763,9 +3961,15 @@ int DesktopUI::run(AudioDevice::Mode mode, double sampleRate, int blockSize)
                 event.window.windowID == SDL_GetWindowID(m_window))
                 m_quit = true;
 
-            // Arrastar um .wav para a janela importa como IR.
+            // Arquivos arrastados vão para o editor correspondente.
             if (event.type == SDL_EVENT_DROP_FILE && event.drop.data != nullptr)
-                importImpulseResponse(event.drop.data);
+            {
+                const std::filesystem::path dropped(event.drop.data);
+                if (dropped.extension() == ".nam")
+                    loadNamModel(dropped.string(), m_selectedItem);
+                else
+                    importImpulseResponse(event.drop.data);
+            }
         }
 
         // Resposta do seletor de arquivos, se chegou uma desde o último
@@ -3778,6 +3982,17 @@ int DesktopUI::run(AudioDevice::Mode mode, double sampleRate, int blockSize)
 
         if (!chosenIr.empty())
             importImpulseResponse(chosenIr);
+
+        std::string chosenNam;
+        std::size_t chosenNamItem = kNoSelection;
+        {
+            const std::lock_guard<std::mutex> lock(m_pendingNamMutex);
+            chosenNam.swap(m_pendingNamPath);
+            chosenNamItem = m_pendingNamItem;
+            m_pendingNamItem = kNoSelection;
+        }
+        if (!chosenNam.empty())
+            loadNamModel(chosenNam, chosenNamItem);
 
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();

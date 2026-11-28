@@ -21,6 +21,8 @@ bool LiveEngine::start(AudioDevice::Mode mode, double sampleRate, int blockSize)
     const std::size_t reserve = static_cast<std::size_t>(blockSize) * 8;
     m_monoBuffer.reserve(reserve);
     m_monoBuffer.assign(reserve, 0.0f);
+    m_stereoBuffer.reserve(reserve);
+    m_stereoBuffer.assign(reserve, 0.0f);
     m_dryBuffer.reserve(reserve);
     m_dryBuffer.assign(reserve, 0.0f);
 
@@ -314,7 +316,23 @@ void LiveEngine::processBlock(float* output,
     // A cadeia modifica m_monoBuffer NO LUGAR — é por isso que o sinal seco
     // precisa ter sido copiado ANTES desta linha. Depois dela, m_monoBuffer
     // já é o sinal processado, não existe mais uma cópia do original.
-    m_chain.process(m_monoBuffer);
+    const bool stereoOutput = channelCount >= 2;
+    if (stereoOutput)
+    {
+        m_stereoBuffer.resize(frames);
+        m_chain.processStereo(m_monoBuffer, m_stereoBuffer);
+        // Prática e reamp continuam mono. Guardamos a diferença estéreo
+        // para somá-la de volta depois da backing track e do clique.
+        for (std::size_t frame = 0; frame < frames; ++frame)
+        {
+            const float left = m_monoBuffer[frame];
+            const float right = m_stereoBuffer[frame];
+            m_monoBuffer[frame] = 0.5f * (left + right);
+            m_stereoBuffer[frame] = right - left;
+        }
+    }
+    else
+        m_chain.process(m_monoBuffer);
 
     // Fase 18: alimenta as duas tracks (seca e processada) do reamp, se
     // alguém estiver gravando. pushBlock() não faz nada e não bloqueia se
@@ -335,12 +353,16 @@ void LiveEngine::processBlock(float* output,
     if (tuning && m_tunerMuted.load(std::memory_order_relaxed))
     {
         std::fill(m_monoBuffer.begin(), m_monoBuffer.end(), 0.0f);
+        if (stereoOutput)
+            std::fill(m_stereoBuffer.begin(), m_stereoBuffer.end(), 0.0f);
     }
 
     float saida = 0.0f;
-    for (float sample : m_monoBuffer)
+    for (std::size_t frame = 0; frame < frames; ++frame)
     {
-        saida = std::max(saida, std::fabs(sample));
+        const float mid = m_monoBuffer[frame];
+        const float side = stereoOutput ? 0.5f * m_stereoBuffer[frame] : 0.0f;
+        saida = std::max(saida, std::max(std::fabs(mid - side), std::fabs(mid + side)));
     }
 
     // Decaimento: o pico antigo cai um pouco a cada bloco, e o novo só o
@@ -354,14 +376,15 @@ void LiveEngine::processBlock(float* output,
     m_inputPeak.store(picoEntrada, std::memory_order_relaxed);
     m_outputPeak.store(picoSaida, std::memory_order_relaxed);
 
-    // Reintercala: o mesmo sinal em todos os canais de saída.
+    // Reintercala: pares L/R. A prática foi somada igualmente aos dois.
     for (std::size_t frame = 0; frame < frames; ++frame)
     {
-        const float sample = m_monoBuffer[frame];
+        const float mid = m_monoBuffer[frame];
+        const float side = stereoOutput ? 0.5f * m_stereoBuffer[frame] : 0.0f;
 
         for (std::size_t channel = 0; channel < channelCount; ++channel)
         {
-            output[frame * channelCount + channel] = sample;
+            output[frame * channelCount + channel] = mid + (channel % 2 == 0 ? -side : side);
         }
     }
 

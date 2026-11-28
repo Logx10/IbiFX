@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "ParallelMarker.h"
+#include "Preset.h"
 
 namespace
 {
@@ -23,7 +24,7 @@ void ModuleChain::add(std::unique_ptr<AudioModule> module)
     }
 
     ParallelMarker* marker = dynamic_cast<ParallelMarker*>(module.get());
-    m_slots.push_back(Slot{std::move(module), false, marker});
+    m_slots.push_back(Slot{std::move(module), false, marker, nullptr});
 }
 
 void ModuleChain::remove(std::size_t index)
@@ -68,6 +69,13 @@ std::size_t ModuleChain::size() const
 bool ModuleChain::empty() const
 {
     return m_slots.empty();
+}
+
+bool ModuleChain::hasParallelRouting() const
+{
+    return std::any_of(m_slots.begin(), m_slots.end(), [](const Slot& slot) {
+        return slot.marker != nullptr && slot.marker->kind() == ParallelMarker::Kind::Split;
+    });
 }
 
 AudioModule& ModuleChain::moduleAt(std::size_t index)
@@ -115,10 +123,28 @@ void ModuleChain::prepare(double sampleRate, int blockSize)
     const std::size_t capacity = std::max(kMinLaneCapacity, static_cast<std::size_t>(std::max(blockSize, 0)));
     m_laneInput.reserve(capacity);
     m_laneSum.reserve(capacity);
+    m_laneLeft.reserve(capacity);
+    m_laneRight.reserve(capacity);
 
+    bool stereoAfterMerge = false;
     for (Slot& slot : m_slots)
     {
         slot.module->prepare(sampleRate, blockSize);
+        if (slot.marker != nullptr)
+        {
+            if (slot.marker->kind() == ParallelMarker::Kind::Merge)
+                stereoAfterMerge = true;
+            else if (slot.marker->kind() == ParallelMarker::Kind::Split)
+                stereoAfterMerge = false;
+            slot.rightModule.reset();
+        }
+        else if (stereoAfterMerge)
+        {
+            slot.rightModule = preset::cloneModule(*slot.module);
+            slot.rightModule->prepare(sampleRate, blockSize);
+        }
+        else
+            slot.rightModule.reset();
     }
 }
 
@@ -129,6 +155,8 @@ void ModuleChain::reset()
     for (Slot& slot : m_slots)
     {
         slot.module->reset();
+        if (slot.rightModule != nullptr)
+            slot.rightModule->reset();
     }
 }
 
@@ -171,6 +199,8 @@ void ModuleChain::applyCommand(const Command& command)
             if (command.parameterIndex < slot.module->parameterCount())
             {
                 slot.module->parameterAt(command.parameterIndex).setValue(command.value);
+                if (slot.rightModule != nullptr)
+                    slot.rightModule->parameterAt(command.parameterIndex).setValue(command.value);
             }
             break;
 
@@ -178,6 +208,8 @@ void ModuleChain::applyCommand(const Command& command)
             if (command.parameterIndex < slot.module->parameterCount())
             {
                 slot.module->parameterAt(command.parameterIndex).setNormalized(command.value);
+                if (slot.rightModule != nullptr)
+                    slot.rightModule->parameterAt(command.parameterIndex).setNormalized(command.value);
             }
             break;
 
@@ -187,11 +219,26 @@ void ModuleChain::applyCommand(const Command& command)
 
         case Command::Type::Reset:
             slot.module->reset();
+            if (slot.rightModule != nullptr)
+                slot.rightModule->reset();
             break;
     }
 }
 
 void ModuleChain::process(std::vector<float>& buffer, Observer* observer)
+{
+    processImpl(buffer, nullptr, observer);
+}
+
+void ModuleChain::processStereo(std::vector<float>& left, std::vector<float>& right,
+                                Observer* observer)
+{
+    right.assign(left.begin(), left.end());
+    processImpl(left, &right, observer);
+}
+
+void ModuleChain::processImpl(std::vector<float>& buffer, std::vector<float>* right,
+                              Observer* observer)
 {
     // Os comandos são aplicados ANTES de qualquer amostra ser tocada, para
     // que a estrutura não mude no meio do bloco. Retirar da fila é apenas
@@ -212,6 +259,7 @@ void ModuleChain::process(std::vector<float>& buffer, Observer* observer)
     }
 
     m_openLane = nullptr;
+    bool stereoActive = false;
     if (observer != nullptr) observer->observe(0, buffer);
 
     for (std::size_t index = 0; index < m_slots.size(); ++index)
@@ -229,16 +277,29 @@ void ModuleChain::process(std::vector<float>& buffer, Observer* observer)
                         if (slot.marker->kind() == ParallelMarker::Kind::Branch)
                             break;
 
+                        // Um segundo Split recebe o downmix do bus anterior.
+                        if (stereoActive && right != nullptr)
+                        {
+                            for (std::size_t i = 0; i < buffer.size(); ++i)
+                                buffer[i] = 0.5f * (buffer[i] + (*right)[i]);
+                            stereoActive = false;
+                        }
+
                         // assign dentro da capacidade reservada: copia, não
                         // aloca.
                         m_laneInput.assign(buffer.begin(), buffer.end());
                         m_laneSum.assign(buffer.size(), 0.0f);
+                        if (right != nullptr)
+                        {
+                            m_laneLeft.assign(buffer.size(), 0.0f);
+                            m_laneRight.assign(buffer.size(), 0.0f);
+                        }
                     }
                     else
                     {
                         // Fim do caminho anterior: soma, e o próximo
                         // começa da cópia do sinal de entrada.
-                        finishLane(buffer);
+                        finishLane(buffer, right != nullptr);
                         std::copy(m_laneInput.begin(), m_laneInput.end(), buffer.begin());
                     }
                     m_openLane = slot.marker;
@@ -248,8 +309,15 @@ void ModuleChain::process(std::vector<float>& buffer, Observer* observer)
                 case ParallelMarker::Kind::Merge:
                     if (m_openLane != nullptr)
                     {
-                        finishLane(buffer);
-                        std::copy(m_laneSum.begin(), m_laneSum.end(), buffer.begin());
+                        finishLane(buffer, right != nullptr);
+                        if (right != nullptr)
+                        {
+                            std::copy(m_laneLeft.begin(), m_laneLeft.end(), buffer.begin());
+                            std::copy(m_laneRight.begin(), m_laneRight.end(), right->begin());
+                            stereoActive = true;
+                        }
+                        else
+                            std::copy(m_laneSum.begin(), m_laneSum.end(), buffer.begin());
                         m_openLane = nullptr;
                     }
                     break;
@@ -259,6 +327,13 @@ void ModuleChain::process(std::vector<float>& buffer, Observer* observer)
         else if (!slot.bypassed && !(m_openLane != nullptr && m_openLaneMuted))
         {
             slot.module->process(buffer);
+            if (stereoActive && right != nullptr)
+            {
+                if (slot.rightModule != nullptr)
+                    slot.rightModule->process(*right);
+                else
+                    std::copy(buffer.begin(), buffer.end(), right->begin());
+            }
         }
         if (observer != nullptr) observer->observe(index + 1, buffer);
     }
@@ -266,15 +341,28 @@ void ModuleChain::process(std::vector<float>& buffer, Observer* observer)
     // Trecho sem Merge: fecha no fim da fila.
     if (m_openLane != nullptr)
     {
-        finishLane(buffer);
-        std::copy(m_laneSum.begin(), m_laneSum.end(), buffer.begin());
+        finishLane(buffer, right != nullptr);
+        if (right != nullptr)
+        {
+            std::copy(m_laneLeft.begin(), m_laneLeft.end(), buffer.begin());
+            std::copy(m_laneRight.begin(), m_laneRight.end(), right->begin());
+        }
+        else
+            std::copy(m_laneSum.begin(), m_laneSum.end(), buffer.begin());
         m_openLane = nullptr;
     }
+    else if (right != nullptr && !stereoActive)
+        std::copy(buffer.begin(), buffer.end(), right->begin());
     if (observer != nullptr) observer->observe(m_slots.size() + 1, buffer);
 }
 
-void ModuleChain::finishLane(const std::vector<float>& buffer)
+void ModuleChain::finishLane(const std::vector<float>& buffer, bool stereo)
 {
     if (!m_openLaneMuted)
-        m_openLane->addLaneTo(buffer, m_laneSum);
+    {
+        if (stereo)
+            m_openLane->addLaneToStereo(buffer, m_laneSum, m_laneLeft, m_laneRight);
+        else
+            m_openLane->addLaneTo(buffer, m_laneSum);
+    }
 }

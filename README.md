@@ -132,6 +132,83 @@ No terminal, o pedal pode ser incluído em um rig com `--stomp rotovibe`.
 O algoritmo é uma interpretação digital do efeito, sem modelagem exata do
 circuito do pedal físico.
 
+### Neural Amp Modeler (NAM)
+
+O IbiFX pode carregar capturas `.nam` mono pelo
+[NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore),
+fixado no commit `d3189ed`. No desktop, abra **Amp → Neural → NAM Model**,
+adicione o ampli à cadeia e clique em **Escolher modelo .nam...**. Também é
+possível arrastar o arquivo para a janela com o NAM selecionado. Os controles
+**Input** e **Output** ajustam o nível em dB ao redor da captura. Se o arquivo
+não incluir gabinete, adicione um cabinet/IR depois do NAM.
+
+Arquivos `.nam` colocados diretamente em `models/` também aparecem pelo nome
+em **Amp → Neural**. Um pacote de IR pode ser colocado em
+`irs/<nome do cabinet>/`; cada WAV vira uma opção de microfone. Assim, um amp
+head NAM e uma IR podem ser salvos juntos em um preset, na ordem
+**NAM → Cabinet**. Os downloads pessoais ficam fora do Git.
+
+No terminal, `--nam` seleciona o mesmo ampli para uso ao vivo ou offline:
+
+```sh
+./build/ibifx entrada-48k.wav saida.wav --nam /caminho/para/captura.nam
+```
+
+O preset guarda o caminho do `.nam`, mas não incorpora o arquivo. Se ele for
+movido ou removido, será preciso escolhê-lo novamente. Modelos sem suporte a
+conversão interna de taxa exigem que a taxa do áudio corresponda à taxa em
+que foram treinados; o IbiFX informa o conflito em vez de tocar em taxa
+incorreta. O desktop usa 48 kHz; no processamento offline, a taxa vem do WAV
+de entrada. O motor é preparado fora da thread de áudio. A primeira configuração
+do CMake baixa o core e o Eigen; o código do core usa a licença MIT
+([texto incluído](third_party/NEURAL_AMP_MODELER_CORE_LICENSE)). Os avisos de
+licença do Eigen e do JSON também estão em `third_party/`.
+
+### Plugin CLAP para gravação no SoundCraft
+
+O alvo `ibifx_guitar_clap` compila o núcleo acima como plugin CLAP. Ele expõe
+três rigs locais: **Major + 421**, **Jubilee + 421** e **Dual L/R + 421**.
+Cada opção lê o preset correspondente em `presets/` ou a receita versionada em
+`examples/guitar/`, carrega o NAM e a IR fora da thread de áudio e recebe uma
+DI mono para produzir saída estéreo. A sessão
+do host precisa estar em 48 kHz.
+
+```sh
+cmake -S . -B build-nam -DIBIFX_BUILD_DESKTOP=OFF
+cmake --build build-nam --target ibifx_guitar_clap
+```
+
+O arquivo `build-nam/ibifx_guitar_clap.clap` pode ser descoberto pelo
+SoundCraft com `CLAP_PATH=/caminho/para/IbiFX/build-nam`. O plugin procura os
+presets na pasta `presets/` acima do build e depois em `examples/guitar/`;
+`IBIFX_PRESET_DIR` permite apontar para outra pasta. Os modelos e a IR são
+arquivos locais e não entram no binário. Baixe os dois NAMs no
+[TONE3000](https://www.tone3000.com/tones/john-frusciante-amps-38981) e a IR no
+[pacote JCM800 da Tone Factor](https://www.tonefactor.co/product-page/83-marsh-800-g12-65-4x12a-xr-ir-pack).
+O SDK [CLAP](https://github.com/free-audio/clap) é usado na revisão
+`a47f6bad` sob licença MIT ([texto incluído](third_party/CLAP_SDK_LICENSE)).
+Para controlar o nível e a polaridade de cada amp separadamente no SoundCraft,
+use Major e Jubilee em duas pistas mono que recebem a mesma DI. O preset Dual
+entrega os dois caminhos em L/R na mesma pista estéreo; o controle Ø dessa
+pista inverte os dois lados juntos.
+
+### Mixer de amps e cabinets
+
+No desktop, insira **Split** na cadeia e coloque um amp e um cabinet em cada
+caminho. O painel **Mixer L/R**, abaixo da cadeia, ajusta **Nível**,
+**Pan L/R**, **Ø 180°** (inversão de polaridade) e **Mudo** para cada caminho.
+Pan central mantém o som nos dois lados; L ou R envia o caminho só para o
+respectivo canal. Os controles também ficam no painel de cada marcador.
+Para combinar dois microfones do mesmo amp, coloque o amp antes do Split e
+uma IR de cabinet em cada caminho.
+
+Compare o mix em mono ao ajustar Ø: a inversão troca o sinal de um caminho e
+pode reduzir cancelamentos entre capturas/IRs, mas não corrige diferenças de
+tempo entre microfones. Módulos depois do Merge processam L e R separadamente.
+Um novo Split depois de um Merge usa a média dos dois canais como entrada.
+Na saída mono do dispositivo, os caminhos são somados sem panorama. Ao
+processar um WAV mono com Split, o arquivo de saída tem dois canais.
+
 O executável aceita arquivos `.wav`. Para gerar um sinal de teste e ouvi-lo
 passando pela cadeia:
 

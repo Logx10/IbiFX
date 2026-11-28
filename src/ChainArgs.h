@@ -30,6 +30,9 @@ struct CliOptions
     // buildChainFromOptions().
     Rig rig;
 
+    // --nam CAMINHO escolhe amp.nam e associa o arquivo ao módulo.
+    std::string namModelPath;
+
     // Onde procurar os cabinets do --cab (--irs PASTA).
     std::string irsDirectory = "irs";
 

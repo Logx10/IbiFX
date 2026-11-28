@@ -20,6 +20,7 @@
 #include "Limiter.h"
 #include "LowPassFilter.h"
 #include "NoiseGate.h"
+#include "NamModel.h"
 #include "ParallelMarker.h"
 #include "Phaser.h"
 #include "Preamp.h"
@@ -69,6 +70,7 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "GraphicEQ") return std::make_unique<GraphicEQ>();
     if (type == "PowerAmp") return std::make_unique<PowerAmp>();
     if (type == "Cabinet") return std::make_unique<Cabinet>();
+    if (type == "NamModel") return std::make_unique<NamModel>();
     if (type == "Limiter") return std::make_unique<Limiter>();
 
     throw std::runtime_error("preset cita um tipo de modulo desconhecido: " + type);
@@ -77,6 +79,24 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
 
 namespace preset
 {
+std::unique_ptr<AudioModule> cloneModule(const AudioModule& source)
+{
+    auto copy = createModule(source.name());
+    for (std::size_t p = 0; p < source.parameterCount(); ++p)
+    {
+        const Parameter& parameter = source.parameterAt(p);
+        if (Parameter* destination = copy->findParameter(parameter.id()))
+            destination->setValue(parameter.value());
+    }
+    if (const auto* cabinet = dynamic_cast<const Cabinet*>(&source))
+        if (!cabinet->irPath().empty())
+            static_cast<Cabinet&>(*copy).loadImpulseResponseFile(cabinet->irPath());
+    if (const auto* nam = dynamic_cast<const NamModel*>(&source))
+        if (!nam->modelPath().empty())
+            static_cast<NamModel&>(*copy).loadModel(nam->modelPath());
+    return copy;
+}
+
 Preset capture(const std::string& name, const ModuleChain& chain)
 {
     Preset result;
@@ -100,6 +120,8 @@ Preset capture(const std::string& name, const ModuleChain& chain)
         // Parameter — ver o comentário em Preset.h.
         if (const auto* cabinet = dynamic_cast<const Cabinet*>(&module))
             state.irPath = cabinet->irPath();
+        if (const auto* nam = dynamic_cast<const NamModel*>(&module))
+            state.modelPath = nam->modelPath();
 
         result.modules.push_back(std::move(state));
     }
@@ -132,6 +154,11 @@ void apply(const Preset& preset, ModuleChain& chain)
             cabinet != nullptr && !state.irPath.empty())
         {
             cabinet->loadImpulseResponseFile(state.irPath);
+        }
+        if (auto* nam = dynamic_cast<NamModel*>(module.get());
+            nam != nullptr && !state.modelPath.empty())
+        {
+            nam->loadModel(state.modelPath);
         }
 
         chain.add(std::move(module));

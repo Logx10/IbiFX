@@ -24,11 +24,13 @@
 // O próprio process() do marcador não faz nada.
 //
 // O MIXER DE CADA CAMINHO MORA NO MARCADOR QUE O ABRE
-// Split e Branch têm level (0 a 2, o volume com que o caminho entra na
-// soma) e invert (inverter a fase). Inverter importa de verdade: dois amps
+// Split e Branch têm level (0 a 2), pan (-1 L a +1 R) e invert
+// (inversão de polaridade). Inverter importa de verdade: dois amps
 // com caixas e microfones diferentes chegam com fases diferentes, e somá-
 // los pode cancelar o grave — num rig real, o técnico inverte um deles.
 // Merge não tem parâmetros.
+// O centro mantém ganho unitário em L e R, preservando presets antigos;
+// nas pontas, o lado oposto vai a zero. process() mono ignora o panorama.
 //
 // Desligar (bypass) o Split ou um Branch silencia aquele caminho — e o
 // ModuleChain nem processa os módulos dele, o que economiza CPU.
@@ -46,15 +48,19 @@ public:
 
     Kind kind() const;
 
-    // Split e Branch: volume do caminho na soma, e inversão de fase.
+    // Split e Branch: volume, inversão de polaridade e panorama L/R.
     void setLevel(float level);
     float level() const;
     void setInvert(bool invert);
     bool invert() const;
+    void setPan(float pan);
+    float pan() const;
 
     // Soma lane, com o volume (suavizado) e a fase deste caminho, em sum.
     // Chamada pelo ModuleChain quando o caminho termina. Não aloca.
     void addLaneTo(const std::vector<float>& lane, std::vector<float>& sum);
+    void addLaneToStereo(const std::vector<float>& lane, std::vector<float>& mono,
+                         std::vector<float>& left, std::vector<float>& right);
 
     const char* name() const override;
 
@@ -72,4 +78,6 @@ private:
     // Ganho com sinal: level, negativo se invert. Suavizado para girar o
     // volume ou inverter a fase sem estalo.
     SmoothedValue m_smoothedGain;
+    SmoothedValue m_smoothedLeft;
+    SmoothedValue m_smoothedRight;
 };

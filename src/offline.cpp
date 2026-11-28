@@ -16,7 +16,8 @@ WavFile processFile(const WavFile& input, ModuleChain& chain, int blockSize,
 
     WavFile output;
     output.sampleRate = input.sampleRate;
-    output.channels.reserve(input.channelCount());
+    const bool renderStereo = input.channelCount() == 1 && chain.hasParallelRouting();
+    output.channels.reserve(renderStereo ? 2 : input.channelCount());
 
     chain.prepare(input.sampleRate, blockSize);
 
@@ -27,15 +28,28 @@ WavFile processFile(const WavFile& input, ModuleChain& chain, int blockSize,
     // que aqui não fosse obrigatório.
     std::vector<float> scratch;
     scratch.reserve(block);
+    std::vector<float> scratchRight;
+    if (renderStereo)
+        scratchRight.reserve(block);
 
-    for (const std::vector<float>& channel : input.channels)
+    for (std::size_t channelIndex = 0; channelIndex < input.channels.size(); ++channelIndex)
     {
+        const std::vector<float>& channel = input.channels[channelIndex];
+        // Alguns módulos (NAM) só podem reinicializar seu DSP em prepare(),
+        // que pode alocar e portanto não é chamado pelo reset() de áudio.
+        // Offline estamos no domínio de controle: prepare() evita que o
+        // histórico do canal anterior vaze para o seguinte.
+        if (channelIndex != 0)
+            chain.prepare(input.sampleRate, blockSize);
         // Sem este reset, o eco do canal anterior continuaria dentro do
         // delay e vazaria para o próximo.
         chain.reset();
 
         std::vector<float> processed;
         processed.reserve(channel.size());
+        std::vector<float> processedRight;
+        if (renderStereo)
+            processedRight.reserve(channel.size());
 
         for (std::size_t start = 0; start < channel.size(); start += block)
         {
@@ -44,12 +58,19 @@ WavFile processFile(const WavFile& input, ModuleChain& chain, int blockSize,
             scratch.assign(channel.begin() + static_cast<std::ptrdiff_t>(start),
                            channel.begin() + static_cast<std::ptrdiff_t>(start + count));
 
-            chain.process(scratch, observer);
+            if (renderStereo)
+                chain.processStereo(scratch, scratchRight, observer);
+            else
+                chain.process(scratch, observer);
 
             processed.insert(processed.end(), scratch.begin(), scratch.end());
+            if (renderStereo)
+                processedRight.insert(processedRight.end(), scratchRight.begin(), scratchRight.end());
         }
 
         output.channels.push_back(std::move(processed));
+        if (renderStereo)
+            output.channels.push_back(std::move(processedRight));
     }
 
     return output;
