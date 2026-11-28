@@ -162,6 +162,17 @@ void testPresetWinsOverRig()
     std::filesystem::remove(path, ignored);
 }
 
+void testNamFlagSelectsAmpAndRejectsConflict()
+{
+    const CliOptions options = parseSettings(std::vector<std::string>{"--nam", "modelo.nam"});
+    check(options.usesRig(), "--nam monta um rig");
+    check(options.rig.amp == "amp.nam", "--nam escolhe o amp NAM");
+    check(options.namModelPath == "modelo.nam", "--nam guarda o caminho");
+    check(parseThrows({"--nam"}), "--nam sem arquivo lanca");
+    check(parseThrows({"--amp", "brit-800", "--nam", "modelo.nam"}),
+          "--amp e --nam juntos lancam");
+}
+
 int main()
 {
     std::cout << "\n=== testes do ChainArgs (rig) ===\n\n";
@@ -174,6 +185,7 @@ int main()
     testUnknownIdThrows();
     testRigWinsOverClassicFlags();
     testPresetWinsOverRig();
+    testNamFlagSelectsAmpAndRejectsConflict();
 
     return reportResults();
 }

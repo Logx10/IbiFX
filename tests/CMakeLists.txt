@@ -346,6 +346,12 @@ add_executable(test_preset
 target_compile_options(test_preset PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_preset PRIVATE ibifx_core)
 
+add_executable(test_nam_model test_nam_model.cpp)
+target_compile_options(test_nam_model PRIVATE ${IBIFX_WARNINGS})
+target_compile_definitions(test_nam_model PRIVATE
+    IBIFX_NAM_TEST_MODEL="${nam_core_SOURCE_DIR}/example_models/lstm.nam")
+target_link_libraries(test_nam_model PRIVATE ibifx_core)
+
 add_executable(test_midi_mapping
     test_midi_mapping.cpp
 )
@@ -465,6 +471,7 @@ add_test(NAME oversampler COMMAND test_oversampler)
 add_test(NAME resampler COMMAND test_resampler)
 add_test(NAME cabinet COMMAND test_cabinet)
 add_test(NAME preset COMMAND test_preset)
+add_test(NAME nam_model COMMAND test_nam_model)
 add_test(NAME midi_mapping COMMAND test_midi_mapping)
 add_test(NAME master_transport COMMAND test_master_transport)
 add_test(NAME metronome COMMAND test_metronome)

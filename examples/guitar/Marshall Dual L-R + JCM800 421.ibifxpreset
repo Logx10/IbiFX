@@ -1,0 +1,34 @@
+preset Marshall Dual L-R + G12-65 421
+item route.split 1
+item amp.nam-file.marshall-major-200w 1
+item cab.marshall-jcm800-g12-65-4x12a.tf-83-marsh-800-4x12a-65-421-u5-3-enhanced 1
+item route.branch 1
+item amp.nam-file.marshall-silver-jubilee-2555 1
+item cab.marshall-jcm800-g12-65-4x12a.tf-83-marsh-800-4x12a-65-421-u5-3-enhanced 1
+item route.merge 1
+item - 1
+module Split 0
+param level 1
+param invert 0
+param pan -1
+module NamModel 0
+model models/Marshall Major 200W.nam
+param input 0
+param output -9
+module Cabinet 0
+ir irs/Marshall JCM800 G12-65 4x12A/TF 83 MARSH 800 4X12A 65 421 U5 3 - Enhanced.wav
+param mix 1
+module Branch 0
+param level 1
+param invert 0
+param pan 1
+module NamModel 0
+model models/Marshall Silver Jubilee 2555.nam
+param input 0
+param output -6
+module Cabinet 0
+ir irs/Marshall JCM800 G12-65 4x12A/TF 83 MARSH 800 4X12A 65 421 U5 3 - Enhanced.wav
+param mix 1
+module Merge 0
+module Limiter 0
+param threshold 0.899999976

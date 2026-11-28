@@ -414,6 +414,7 @@ void printUsage(const char* program)
               << "                          comando (com --preset ou com as flags)\n"
               << "  --stomp ID     poe um pedal da GearLibrary (repetivel, na ordem dada)\n"
               << "  --amp ID       escolhe o ampli\n"
+              << "  --nam arquivo.nam  usa uma captura NAM como ampli (mono)\n"
               << "  --cab ID       escolhe o cabinet (gabinete + microfone, de irs/)\n"
               << "  --rack ID      poe um efeito de rack (repetivel)\n"
               << "  --irs PASTA    onde procurar cabinets (padrao irs)\n"
@@ -446,6 +447,7 @@ int runListGear(const std::string& irsDirectory)
 {
     GearLibrary library;
     const std::size_t cabinets = library.scanImpulseResponses(irsDirectory);
+    library.scanNamModels("models");
 
     for (GearCategory category : {GearCategory::Stomp, GearCategory::Amp,
                                   GearCategory::Cabinet, GearCategory::Rack})

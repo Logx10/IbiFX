@@ -1,0 +1,13 @@
+# Receitas de guitarra para o plugin CLAP
+
+Estas três receitas são apenas texto. Para usá-las, coloque os arquivos locais
+nos caminhos relativos abaixo (ou edite uma cópia da receita em `presets/`):
+
+- `models/Marshall Major 200W.nam`
+- `models/Marshall Silver Jubilee 2555.nam`
+- `irs/Marshall JCM800 G12-65 4x12A/TF 83 MARSH 800 4X12A 65 421 U5 3 - Enhanced.wav`
+
+As capturas e a IR não são distribuídas com o IbiFX. Confira os termos dos
+arquivos obtidos antes de compartilhá-los. O plugin procura primeiro uma
+receita de mesmo nome em `presets/`, permitindo ajustar os rigs sem alterar
+estes exemplos. Após editar, reinserir o plugin recarrega o preset.

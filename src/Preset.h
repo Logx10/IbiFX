@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 class ModuleChain;
+class AudioModule;
 
 // Preset — o estado completo de uma cadeia de módulos: ordem, bypass e
 // parâmetros (AI_GUIDELINES §35).
@@ -22,11 +24,9 @@ class ModuleChain;
 // Delay ou Reverb — é o próprio buildChain() em main.cpp que decide o que
 // cada um significa musicalmente, não o preset.
 //
-// A EXCEÇÃO: A IR DO CABINET
-// Cabinet carrega a impulse response de um arquivo, e esse caminho não é um
-// Parameter — não tem faixa numérica nem faz sentido suavizar. ModuleState
-// guarda esse caso à parte (irPath), em vez de forçar Parameter a
-// representar texto.
+// ARQUIVOS EXTERNOS
+// Cabinet e NamModel carregam, respectivamente, uma IR e um modelo de
+// arquivos. Os caminhos ficam fora dos Parameters numéricos.
 
 // A escolha de equipamentos de um rig da GearLibrary, por id. Vazio = sem
 // amp / sem cabinet. Mora aqui, e não em GearLibrary.h, porque o Preset
@@ -56,6 +56,9 @@ struct Preset
 
         // Só usado por Cabinet. Vazio para qualquer outro módulo.
         std::string irPath;
+        // Só usado por NamModel. Vazio deixa o módulo em passthrough até
+        // a pessoa escolher um arquivo no desktop.
+        std::string modelPath{};
     };
 
     std::string name;
@@ -89,6 +92,9 @@ struct Preset
 
 namespace preset
 {
+// Copia o estado configurado de um módulo para um processador independente.
+// Usado pelo lado direito do bus estéreo depois de um Merge.
+std::unique_ptr<AudioModule> cloneModule(const AudioModule& module);
 // Lê o estado atual da cadeia — ordem, bypass e parâmetros de cada módulo —
 // num Preset novo.
 Preset capture(const std::string& name, const ModuleChain& chain);

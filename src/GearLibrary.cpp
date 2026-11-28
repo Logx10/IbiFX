@@ -454,6 +454,12 @@ void addAmps(std::vector<GearModel>& models)
         model.controls.push_back(control("Power Master", powerMaster, "gain", 0.0f, powerLevel * 2.0f));
         model.controls.push_back(control("Output", masterGain, "gain", 0.0f, master * 2.5f));
     }
+
+    models.push_back(gear("amp.nam", "NAM Model", GearCategory::Amp, "Neural",
+        "Carregue uma captura .nam mono e ajuste os niveis de entrada e saida.",
+        {module("NamModel")}));
+    models.back().controls = {control("Input", 0, "input", -24.0f, 24.0f),
+                              control("Output", 0, "output", -24.0f, 24.0f)};
 }
 
 // O rack de estúdio: os efeitos de ambiência, depois do microfone.
@@ -516,11 +522,11 @@ void addEqualizers(std::vector<GearModel>& models)
 void addRouting(std::vector<GearModel>& models)
 {
     models.push_back(gear("route.split", "Split", GearCategory::Routing, "Routing",
-        "Divide o sinal em caminhos paralelos — um amp com a sua caixa em cada. Controla o caminho A.",
+        "Divide o sinal em caminhos paralelos. O caminho A tem volume, polaridade e panorama L/R próprios.",
         {module("Split")}));
 
     models.push_back(gear("route.branch", "Caminho", GearCategory::Routing, "Routing",
-        "Começa mais um caminho paralelo dentro de um Split, com Level e Phase próprios.",
+        "Começa outro caminho, com volume, polaridade e panorama L/R próprios para o amp e cabinet.",
         {module("Branch")}));
 
     models.push_back(gear("route.merge", "Merge", GearCategory::Routing, "Routing",
@@ -647,6 +653,45 @@ GearLibrary::GearLibrary()
         if (model.controls.empty() && model.modules.size() == 1)
             model.controls = controlsFromModule(model.modules[0]);
     }
+}
+
+std::size_t GearLibrary::scanNamModels(const std::string& directory)
+{
+    namespace fs = std::filesystem;
+
+    std::erase_if(m_models, [](const GearModel& model) {
+        return model.id.rfind("amp.nam-file.", 0) == 0;
+    });
+
+    std::error_code error;
+    if (!fs::is_directory(directory, error))
+        return 0;
+
+    std::vector<fs::path> paths;
+    for (const auto& entry : fs::directory_iterator(directory, error))
+    {
+        if (!entry.is_regular_file())
+            continue;
+        std::string extension = entry.path().extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        if (extension == ".nam")
+            paths.push_back(entry.path());
+    }
+    std::sort(paths.begin(), paths.end());
+
+    for (const fs::path& path : paths)
+    {
+        Preset::ModuleState state = module("NamModel");
+        state.modelPath = path.string();
+        GearModel model = gear("amp.nam-file." + slug(path.stem().string()),
+                               path.stem().string(), GearCategory::Amp, "Neural",
+                               "Captura NAM: " + path.filename().string(), {state});
+        model.controls = {control("Input", 0, "input", -24.0f, 24.0f),
+                          control("Output", 0, "output", -24.0f, 24.0f)};
+        m_models.push_back(std::move(model));
+    }
+    return paths.size();
 }
 
 std::size_t GearLibrary::scanImpulseResponses(const std::string& directory)
@@ -797,7 +842,7 @@ bool samePath(const std::string& a, const std::string& b)
 }
 
 // A receita cabe em modules a partir de `at`, com os mesmos tipos na mesma
-// ordem (e a mesma IR, se for um cabinet)?
+// ordem (e o mesmo arquivo externo, quando houver)?
 bool recipeFitsAt(const std::vector<Preset::ModuleState>& recipe,
                   const std::vector<Preset::ModuleState>& modules, std::size_t at)
 {
@@ -813,6 +858,8 @@ bool recipeFitsAt(const std::vector<Preset::ModuleState>& recipe,
             return false;
 
         if (!expected.irPath.empty() && !samePath(expected.irPath, actual.irPath))
+            return false;
+        if (!expected.modelPath.empty() && !samePath(expected.modelPath, actual.modelPath))
             return false;
     }
     return true;

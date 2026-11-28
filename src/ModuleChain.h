@@ -67,6 +67,9 @@ class ParallelMarker;
 // num acumulador, com o volume e a fase do marcador que o abriu. Depois do
 // Merge a fila segue com a soma. A lista continua plana: índices, presets e
 // MIDI não sabem que existem caminhos.
+// processStereo() mantém as somas L/R separadas depois do Merge. Os módulos
+// posteriores usam estado independente por canal. Um novo Split reduz L/R
+// a mono antes de abrir outros caminhos.
 //
 // Estrutura malformada não quebra o áudio: Branch ou Merge sem um Split
 // aberto são ignorados, um Split dentro de outro trecho é tratado como
@@ -118,6 +121,7 @@ public:
 
     // Verdadeiro quando a cadeia não tem módulo nenhum.
     bool empty() const;
+    bool hasParallelRouting() const;
 
     // Acesso ao módulo de uma posição, para consultar name() e ajustar
     // parâmetros. A versão const serve a quem só precisa ler.
@@ -177,6 +181,12 @@ public:
     // módulos ativos.
     void process(std::vector<float>& buffer, Observer* observer = nullptr);
 
+    // Entrada mono, saída em dois canais. Split/Branch distribuem cada
+    // caminho entre L/R; módulos depois do Merge rodam em cópias de estado
+    // independentes para não vazar caudas entre canais.
+    void processStereo(std::vector<float>& left, std::vector<float>& right,
+                       Observer* observer = nullptr);
+
 private:
     // Um módulo mais o estado que a cadeia mantém sobre ele.
     struct Slot
@@ -188,11 +198,13 @@ private:
         // Descoberto uma vez, no add(), para o process() não precisar de
         // dynamic_cast a cada bloco.
         ParallelMarker* marker = nullptr;
+        std::unique_ptr<AudioModule> rightModule;
     };
 
     // Fecha o caminho em andamento: soma buffer em m_laneSum com o volume
     // do marcador que o abriu (ou nada, se ele estiver em bypass).
-    void finishLane(const std::vector<float>& buffer);
+    void finishLane(const std::vector<float>& buffer, bool stereo);
+    void processImpl(std::vector<float>& buffer, std::vector<float>* right, Observer* observer);
 
     // Aplica um comando à cadeia. Chamada só de dentro do process().
     void applyCommand(const Command& command);
@@ -204,6 +216,8 @@ private:
     // alocar.
     std::vector<float> m_laneInput;
     std::vector<float> m_laneSum;
+    std::vector<float> m_laneLeft;
+    std::vector<float> m_laneRight;
 
     // O caminho em andamento dentro de um process(): o marcador que o
     // abriu, e se ele está mudo (marcador em bypass).

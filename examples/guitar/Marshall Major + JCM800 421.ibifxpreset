@@ -1,0 +1,15 @@
+preset Marshall Major 200W + G12-65 421
+rig amp amp.nam-file.marshall-major-200w
+rig cab cab.marshall-jcm800-g12-65-4x12a.tf-83-marsh-800-4x12a-65-421-u5-3-enhanced
+item amp.nam-file.marshall-major-200w 1
+item cab.marshall-jcm800-g12-65-4x12a.tf-83-marsh-800-4x12a-65-421-u5-3-enhanced 1
+item - 1
+module NamModel 0
+model models/Marshall Major 200W.nam
+param input 0
+param output -9
+module Cabinet 0
+ir irs/Marshall JCM800 G12-65 4x12A/TF 83 MARSH 800 4X12A 65 421 U5 3 - Enhanced.wav
+param mix 1
+module Limiter 0
+param threshold 0.899999976

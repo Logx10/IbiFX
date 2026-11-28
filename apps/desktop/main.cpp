@@ -139,6 +139,7 @@ int main(int argc, char** argv)
         {
             GearLibrary library;
             library.scanImpulseResponses(options.irsDirectory);
+            library.scanNamModels("models");
             ui.adoptRig(resolveRig(options, library));
         }
 

@@ -24,11 +24,9 @@
 // Este é esse alguém. Os buffers de trabalho nascem no start(), no domínio de
 // controle, e o callback apenas os reutiliza.
 //
-// MONO POR DENTRO
-// A cadeia é mono, como uma pedaleira de guitarra. O sinal usado é o do
-// primeiro canal de entrada, e o resultado é copiado para todos os canais de
-// saída. Não é uma limitação a corrigir depois — é o formato certo para o
-// instrumento: um cabo de guitarra carrega um sinal só.
+// A entrada da guitarra é mono. Split/Branch podem abrir dois buses de saída
+// para posicionar amps e cabinets à esquerda/direita; sem Split a saída
+// continua igual nos dois canais.
 //
 // Efeitos genuinamente estéreo, como um ping-pong delay, precisariam de outro
 // desenho, e esse desenho depende de decidir antes o que "estéreo" significa
@@ -177,6 +175,8 @@ private:
     // Buffer mono de trabalho, alocado no start(). O callback só muda o
     // tamanho lógico dele, nunca a capacidade — então não aloca.
     std::vector<float> m_monoBuffer;
+    // Durante o processamento estéreo guarda R; antes da prática vira R-L.
+    std::vector<float> m_stereoBuffer;
 
     // Cópia do sinal ANTES da cadeia, para o ReampRecorder e o afinador —
     // só preenchida quando um dos dois precisa dela (ver processBlock()). Mesma política de
