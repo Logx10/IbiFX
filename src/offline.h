@@ -17,7 +17,8 @@
 // com o ouvido antes de enfrentar callback, latência e real-time safety.
 namespace offline
 {
-// Processa um arquivo inteiro pela cadeia, canal a canal.
+// Processa um arquivo inteiro pela cadeia, canal a canal. Entrada mono com
+// Split gera WAV estéreo, respeitando o panorama dos caminhos.
 //
 // Cada canal passa pela MESMA cadeia, um depois do outro, e a cadeia é
 // reiniciada entre eles: sem o reset, o eco do canal esquerdo vazaria para o

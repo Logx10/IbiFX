@@ -112,6 +112,8 @@ private:
     // A cadeia compacta é apenas uma projeção visual da cadeia atual. A
     // seleção decide qual painel grande aparece abaixo, sem mudar o áudio.
     void drawSignalChain();
+    void drawRoutingMixer();
+    float routingMixerHeight() const;
     void drawSelectedEquipmentEditor();
 
     // Lista de presets, em disco (presets/*.ibifxpreset), para a seção de
@@ -265,6 +267,9 @@ private:
     // próximo quadro (ver run()).
     void openImpulseResponseDialog();
     static void onImpulseResponseChosen(void* userdata, const char* const* files, int filter);
+    void openNamModelDialog(std::size_t itemIndex);
+    static void onNamModelChosen(void* userdata, const char* const* files, int filter);
+    void loadNamModel(const std::string& path, std::size_t itemIndex);
 
     // Para as gravações em andamento, para os arquivos serem escritos antes
     // de a janela fechar.
@@ -410,6 +415,10 @@ private:
     // ver openImpulseResponseDialog().
     std::mutex m_pendingIrMutex;
     std::string m_pendingIrPath;
+    std::mutex m_pendingNamMutex;
+    std::string m_pendingNamPath;
+    std::size_t m_namDialogItem = kNoSelection;
+    std::size_t m_pendingNamItem = kNoSelection;
 
     // Cabinet esperando confirmação de exclusão no popup. Apagar um arquivo
     // não tem desfazer, então o "x" da lista só pergunta.

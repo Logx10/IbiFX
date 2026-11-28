@@ -120,6 +120,10 @@ public:
     // Devolve quantos cabinets foram encontrados.
     std::size_t scanImpulseResponses(const std::string& directory);
 
+    // Acrescenta arquivos .nam diretamente em directory como amplificadores
+    // da categoria Neural. Pode ser chamada de novo após copiar modelos.
+    std::size_t scanNamModels(const std::string& directory);
+
     const std::vector<GearModel>& models() const;
 
     // Todos os modelos de uma categoria, na ordem do catálogo.

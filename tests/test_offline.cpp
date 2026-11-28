@@ -14,6 +14,7 @@
 #include "Delay.h"
 #include "GainProcessor.h"
 #include "ModuleChain.h"
+#include "ParallelMarker.h"
 #include "offline.h"
 #include "test_helpers.h"
 
@@ -48,6 +49,28 @@ void testProcessesWholeFile()
 
     checkClose(output.channels[0][0], 0.2f, "0.1 virou 0.2");
     checkClose(output.channels[0][3], 0.8f, "0.4 virou 0.8");
+}
+
+void testMonoSplitRendersStereoWav()
+{
+    std::cout << "split mono gera WAV estereo\n";
+    WavFile input;
+    input.sampleRate = 1000.0;
+    input.channels = {{0.1f, 0.1f, 0.1f, 0.1f}};
+    ModuleChain chain;
+    auto left = std::make_unique<ParallelMarker>(ParallelMarker::Kind::Split);
+    left->setPan(-1.0f);
+    chain.add(std::move(left));
+    auto right = std::make_unique<ParallelMarker>(ParallelMarker::Kind::Branch);
+    right->setPan(1.0f);
+    chain.add(std::move(right));
+    chain.add(std::make_unique<ParallelMarker>(ParallelMarker::Kind::Merge));
+
+    const WavFile rendered = offline::processFile(input, chain, 2);
+    check(rendered.channelCount() == 2, "saida tem L/R");
+    check(rendered.frameCount() == 4, "todos os frames preservados");
+    checkClose(rendered.channels[0][3], 0.1f, "L recebe caminho A");
+    checkClose(rendered.channels[1][3], 0.1f, "R recebe caminho B");
 }
 
 // O tamanho de bloco não pode alterar o resultado de um módulo sem estado.
@@ -269,6 +292,7 @@ int main()
     std::cout << "\n=== testes do processamento offline ===\n\n";
 
     testProcessesWholeFile();
+    testMonoSplitRendersStereoWav();
     testBlockSizeDoesNotChangeStatelessResult();
     testChannelsDoNotBleedIntoEachOther();
     testStatefulModuleWorksAcrossBlocks();

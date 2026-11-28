@@ -66,6 +66,8 @@ std::string serialize(const Preset& p)
 
         if (!state.irPath.empty())
             out << "ir " << state.irPath << '\n';
+        if (!state.modelPath.empty())
+            out << "model " << state.modelPath << '\n';
 
         for (const auto& [id, value] : state.parameters)
             out << "param " << id << ' ' << value << '\n';
@@ -174,6 +176,15 @@ Preset deserialize(const std::string& text)
             std::string rest;
             std::getline(lineStream, rest);
             current->irPath = trim(rest);
+        }
+        else if (keyword == "model")
+        {
+            if (current == nullptr)
+                throw std::runtime_error("preset malformado: 'model' antes de qualquer 'module'");
+
+            std::string rest;
+            std::getline(lineStream, rest);
+            current->modelPath = trim(rest);
         }
         else if (keyword == "param")
         {

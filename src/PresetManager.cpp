@@ -34,27 +34,30 @@ Preset load(const std::string& path)
 
     Preset loaded = deserialize(buffer.str());
 
-    // Uma IR relativa normalmente é escrita a partir da raiz do projeto
-    // (irs/...). Ao abrir o preset de outra pasta, procure-a ao lado do
-    // preset e nos diretórios acima. Caminhos absolutos continuam intactos.
+    // IRs e modelos NAM relativos normalmente partem da raiz do projeto.
+    // Ao abrir o preset de outra pasta, procure-os ao lado dele e acima.
+    // Caminhos absolutos continuam intactos.
     namespace fs = std::filesystem;
     for (auto& module : loaded.modules)
     {
-        if (module.irPath.empty() || fs::path(module.irPath).is_absolute()
-            || fs::exists(module.irPath))
-            continue;
-
-        for (fs::path directory = fs::absolute(path).parent_path(); !directory.empty();
-             directory = directory.parent_path())
+        for (std::string* externalPath : {&module.irPath, &module.modelPath})
         {
-            const fs::path candidate = directory / module.irPath;
-            if (fs::exists(candidate))
+            if (externalPath->empty() || fs::path(*externalPath).is_absolute()
+                || fs::exists(*externalPath))
+                continue;
+
+            for (fs::path directory = fs::absolute(path).parent_path(); !directory.empty();
+                 directory = directory.parent_path())
             {
-                module.irPath = candidate.lexically_normal().string();
-                break;
+                const fs::path candidate = directory / *externalPath;
+                if (fs::exists(candidate))
+                {
+                    *externalPath = candidate.lexically_normal().string();
+                    break;
+                }
+                if (directory == directory.root_path())
+                    break;
             }
-            if (directory == directory.root_path())
-                break;
         }
     }
 

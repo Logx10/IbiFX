@@ -76,11 +76,41 @@ endif()
 
 # Liga o frontend desktop (Dear ImGui + SDL3, ver docs/adr/0001).
 #
-# Desligado, o configure não baixa nada: nem SDL3 nem Dear ImGui são
-# tocados, e ibifx_core/ibifx_platform/ibifx/testes compilam exatamente
-# como antes. É a válvula de escape para quem quer só o CLI, ou para
-# configurar sem rede.
+# Desligado, o configure evita SDL3 e Dear ImGui. O núcleo NAM, usado também
+# pelo CLI e pelo render offline, ainda é baixado na primeira configuração.
 option(IBIFX_BUILD_DESKTOP "Compilar o frontend desktop (Dear ImGui + SDL3, via FetchContent)" ON)
+
+# NAM é um módulo do núcleo, disponível também no CLI e no render offline.
+# O repositório do plugin contém iPlug2 e sua própria UI; só precisamos do
+# NeuralAmpModelerCore. Fixar o commit evita trocar o formato/DSP sem revisão.
+include(FetchContent)
+FetchContent_Declare(
+    nam_core
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG d3189ed482ded880c128bf312941266c4fa5ceec
+    GIT_SUBMODULES Dependencies/eigen
+    GIT_SUBMODULES_RECURSE FALSE
+    SOURCE_SUBDIR __ibifx_external_source_only
+)
+FetchContent_MakeAvailable(nam_core)
+
+file(GLOB NAM_DSP_SOURCES CONFIGURE_DEPENDS
+    "${nam_core_SOURCE_DIR}/NAM/*.cpp"
+    "${nam_core_SOURCE_DIR}/NAM/wavenet/*.cpp"
+)
+add_library(ibifx_nam_dsp STATIC ${NAM_DSP_SOURCES})
+set_target_properties(ibifx_nam_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(ibifx_nam_dsp PUBLIC NAM_SAMPLE_FLOAT)
+if(MSVC)
+    target_compile_options(ibifx_nam_dsp PRIVATE /O2)
+else()
+    target_compile_options(ibifx_nam_dsp PRIVATE -O2)
+endif()
+target_include_directories(ibifx_nam_dsp SYSTEM PUBLIC
+    "${nam_core_SOURCE_DIR}/NAM"
+    "${nam_core_SOURCE_DIR}/Dependencies/eigen"
+    "${nam_core_SOURCE_DIR}/Dependencies/nlohmann"
+)
 
 # miniaudio — a camada de plataforma para falar com o dispositivo de áudio.
 #
@@ -164,6 +194,7 @@ add_library(ibifx_core STATIC
     src/ConvolutionEngine.cpp
     src/Fft.cpp
     src/Cabinet.cpp
+    src/NamModel.cpp
     src/ModuleChain.cpp
     src/ParallelMarker.cpp
     src/DiLooper.cpp
@@ -197,6 +228,23 @@ add_library(ibifx_core STATIC
     src/PracticeSession.cpp
     src/GearLibrary.cpp
 )
+set_target_properties(ibifx_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Plugin CLAP com os três rigs NAM + cabinet locais. O SDK é só de headers;
+# os modelos e a IR continuam fora do repositório e são carregados no host.
+FetchContent_Declare(
+    clap_sdk
+    GIT_REPOSITORY https://github.com/free-audio/clap.git
+    GIT_TAG a47f6badb49d948fd009998f28309cdab78979c9
+    SOURCE_SUBDIR __ibifx_external_source_only
+)
+FetchContent_MakeAvailable(clap_sdk)
+
+add_library(ibifx_guitar_clap MODULE src/clap/IbiFXGuitarClap.cpp)
+set_target_properties(ibifx_guitar_clap PROPERTIES PREFIX "" SUFFIX ".clap")
+target_include_directories(ibifx_guitar_clap SYSTEM PRIVATE "${clap_sdk_SOURCE_DIR}/include")
+target_compile_options(ibifx_guitar_clap PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_guitar_clap PRIVATE ibifx_core)
 
 # A camada de plataforma, separada do core.
 #
@@ -240,7 +288,7 @@ target_compile_options(ibifx_core PRIVATE ${IBIFX_WARNINGS})
 # O Recorder (Fase 17) sobe sua própria thread de disco — PUBLIC para que
 # quem ligar ibifx_core (inclusive os testes) herde o link, em vez de cada
 # um redescobrir que precisa de Threads::Threads por conta própria.
-target_link_libraries(ibifx_core PUBLIC Threads::Threads)
+target_link_libraries(ibifx_core PUBLIC Threads::Threads PRIVATE ibifx_nam_dsp)
 
 # O executável: apenas o ponto de entrada, mais a biblioteca.
 add_executable(ibifx

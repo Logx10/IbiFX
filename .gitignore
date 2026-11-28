@@ -98,6 +98,10 @@ audio/*
 # licença própria e não entram no repositório público.
 assets/samples/
 
+# Capturas NAM locais; cada download pode ter licença própria.
+models/*
+!models/README.md
+
 # Presets salvos pela janela desktop ou pelo CLI. A pasta e o README dela
 # ficam versionados; os presets em si são experimentação pessoal, não
 # pertencem ao histórico do código.
@@ -122,3 +126,6 @@ recordings/
 
 # Pacotes de distribuição (tools/package_windows.sh)
 /dist/
+
+# Fork do SoundCraft em repositório próprio, usado como app principal de guitarra.
+soundcraft-guitar/

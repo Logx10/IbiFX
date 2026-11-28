@@ -57,6 +57,8 @@ bool CliOptions::usesRig() const
 CliOptions parseSettings(const std::vector<std::string>& args)
 {
     CliOptions settings;
+    bool ampSpecified = false;
+    bool namSpecified = false;
 
     for (std::size_t i = 0; i < args.size(); ++i)
     {
@@ -175,7 +177,16 @@ CliOptions parseSettings(const std::vector<std::string>& args)
 
         if (option == "--amp")
         {
+            ampSpecified = true;
             settings.rig.amp = textValue(args, i, "o id de um ampli");
+            continue;
+        }
+
+        if (option == "--nam")
+        {
+            namSpecified = true;
+            settings.namModelPath = textValue(args, i, "o caminho de um arquivo .nam");
+            settings.rig.amp = "amp.nam";
             continue;
         }
 
@@ -242,6 +253,9 @@ CliOptions parseSettings(const std::vector<std::string>& args)
         else throw std::runtime_error("opcao desconhecida: " + option);
     }
 
+    if (ampSpecified && namSpecified)
+        throw std::runtime_error("use --amp ou --nam, nao os dois");
+
     return settings;
 }
 
@@ -289,8 +303,18 @@ std::string buildChainFromOptions(const CliOptions& options, ModuleChain& chain)
     {
         GearLibrary library;
         library.scanImpulseResponses(options.irsDirectory);
+        library.scanNamModels("models");
 
-        preset::apply(library.buildPreset(resolveRig(options, library), "Rig"), chain);
+        Preset rig = library.buildPreset(resolveRig(options, library), "Rig");
+        if (!options.namModelPath.empty())
+        {
+            for (Preset::ModuleState& module : rig.modules)
+            {
+                if (module.type == "NamModel")
+                    module.modelPath = options.namModelPath;
+            }
+        }
+        preset::apply(rig, chain);
         return "rig montado com a GearLibrary";
     }
 
