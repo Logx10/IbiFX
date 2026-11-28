@@ -182,8 +182,10 @@ O arquivo `build-nam/ibifx_guitar_clap.clap` pode ser descoberto pelo
 SoundCraft com `CLAP_PATH=/caminho/para/IbiFX/build-nam`. O plugin procura os
 presets na pasta `presets/` acima do build e depois em `examples/guitar/`;
 `IBIFX_PRESET_DIR` permite apontar para outra pasta. Os modelos e a IR são
-arquivos locais e não entram no binário. O SDK
-[CLAP](https://github.com/free-audio/clap) é usado na revisão
+arquivos locais e não entram no binário. Baixe os dois NAMs no
+[TONE3000](https://www.tone3000.com/tones/john-frusciante-amps-38981) e a IR no
+[pacote JCM800 da Tone Factor](https://www.tonefactor.co/product-page/83-marsh-800-g12-65-4x12a-xr-ir-pack).
+O SDK [CLAP](https://github.com/free-audio/clap) é usado na revisão
 `a47f6bad` sob licença MIT ([texto incluído](third_party/CLAP_SDK_LICENSE)).
 Para controlar o nível e a polaridade de cada amp separadamente no SoundCraft,
 use Major e Jubilee em duas pistas mono que recebem a mesma DI. O preset Dual
