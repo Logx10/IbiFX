@@ -873,6 +873,65 @@ void testRoundFuzzCircuitAndPresetMigration()
     }
 }
 
+void testGreenSiberianCircuitAndPresetMigration()
+{
+    std::cout << "Green Siberian: Tone passivo e sustain das duas malhas de diodos\n";
+    const GearLibrary library;
+    const std::string legacy = "module Gain 1\nparam gain 3\nmodule SoftClipper 1\nmodule GraphicEQ 1\n"
+                               "module SoftClipper 1\nmodule GraphicEQ 1\nparam band3200 -4\nmodule Gain 1\nparam gain 0.3\n";
+    const auto old = preset::deserialize("preset antigo\nitem stomp.green-siberian 6\nitem - 1\n"
+                                        + legacy + "module Gain 0\n");
+    check(old.modules.size() == 2 && old.chainItems[0].moduleCount == 1 && old.modules[0].bypassed
+          && old.modules[0].type == "GreenSiberian" && old.modules[1].type == "Gain",
+          "migra o fuzz agrupado, seu bypass e preserva o Gain vizinho");
+    const auto oldRig = preset::deserialize("preset rig\nrig stomp stomp.clean-boost\nrig stomp stomp.green-siberian\n"
+                                           "module Gain 0\nparam gain 2\n" + legacy + "module Limiter 0\n");
+    check(library.matchesRig(oldRig, oldRig.rig), "migra tambem os dois pedais em ordem no rig antigo");
+
+    ModuleChain chain;
+    preset::apply(old, chain);
+    checkClose(chain.moduleAt(0).findParameter("sustain")->value(), 2.0f / 7.0f, "Sustain mantem a posicao relativa");
+    checkClose(chain.moduleAt(0).findParameter("tone")->value(), 0.5f, "Tone antigo de fabrica vira o centro");
+    checkClose(chain.moduleAt(0).findParameter("volume")->value(), 0.6f, "Volume mantem a posicao relativa");
+    const auto recipe = library.buildSignalChain({"stomp.green-siberian"}, "Green Siberian");
+    const auto run = [&](double rate, int block, double hz, float peak, float tone, float sustain = 2.0f / 7.0f) {
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("tone")->setValue(tone);
+        chain.moduleAt(0).findParameter("sustain")->setValue(sustain);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = peak * static_cast<float>(std::sin(6.283185307179586 * hz * n / rate));
+        return offline::processFile(input, chain, block).channels.front();
+    };
+    const auto rms = [](const std::vector<float>& samples) {
+        double energy = 0.0;
+        for (std::size_t n = samples.size() / 2; n < samples.size(); ++n)
+            energy += static_cast<double>(samples[n]) * samples[n];
+        return std::sqrt(2.0 * energy / samples.size());
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto dark = rms(run(rate, 128, 880.0, 0.25f, 0.0f));
+        const auto middle = rms(run(rate, 128, 880.0, 0.25f, 0.5f));
+        const auto bright = rms(run(rate, 128, 880.0, 0.25f, 1.0f));
+        check(middle < std::min(dark, bright) * 0.8, "mistura central cava o medio perto de 880 Hz");
+        const auto bassDark = rms(run(rate, 128, 110.0, 0.0001f, 0.0f));
+        const auto bassBright = rms(run(rate, 128, 110.0, 0.0001f, 1.0f));
+        const auto trebleDark = rms(run(rate, 128, 4000.0, 0.0001f, 0.0f));
+        const auto trebleBright = rms(run(rate, 128, 4000.0, 0.0001f, 1.0f));
+        check(bassDark > bassBright * 4.0 && trebleBright > trebleDark * 3.0,
+              "ha troca entre grave e agudo ao girar o Tone");
+        const auto weak = rms(run(rate, 128, 220.0, 0.001f, 0.5f, 1.0f));
+        const auto strong = run(rate, 128, 220.0, 0.25f, 0.5f, 1.0f);
+        check(weak > 0.02 && rms(strong) < weak * 12.0,
+              "Sustain alto comprime o ataque e conserva a cauda fraca");
+        check(strong == run(rate, 64, 220.0, 0.25f, 0.5f, 1.0f),
+              "estado do circuito independe do tamanho do bloco");
+    }
+}
+
 // O tone stack é passivo e perde volume; a receita avulsa repõe com um
 // estágio de ganho, como os amplis. Com os knobs no meio, tons de 250 Hz,
 // 1 kHz e 3 kHz saem a até 4 dB do nível de entrada.
@@ -925,14 +984,14 @@ void testMetalCompressorEvensTheChugs()
 // Os drives do rig do Frusciante com os knobs no padrão: ligar o pedal com
 // uma palhetada forte (-12 dBFS) não muda o volume MÉDIO em mais de 3 dB,
 // tirando a média de uma nota grave, uma média e uma aguda. Nota a nota
-// eles não são planos de propósito — o Turbo sobe ~10 dB perto de 900 Hz,
-// o Siberian é escuro —, então o volume de uma nota só não diria nada.
+// eles não são planos de propósito. O Turbo sobe perto de 900 Hz, então
+// o volume de uma nota só não diria nada.
 void testFruscianteDrivesKeepTheLevel()
 {
     std::cout << "drives do rig do Frusciante mantem o volume medio\n";
 
     GearLibrary library;
-    for (const char* id : {"stomp.orange-turbo", "stomp.green-siberian", "stomp.bakersfield-fuzz"})
+    for (const char* id : {"stomp.orange-turbo", "stomp.bakersfield-fuzz"})
     {
         double sumDb = 0.0;
         for (double frequency : {110.0, 330.0, 880.0})
@@ -1172,6 +1231,7 @@ int main()
     testYellowDriveCircuitAndPresetMigration();
     testCleanBoostHeadroomAndPresetMigration();
     testRoundFuzzCircuitAndPresetMigration();
+    testGreenSiberianCircuitAndPresetMigration();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();

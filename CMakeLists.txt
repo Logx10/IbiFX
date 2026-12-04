@@ -174,6 +174,7 @@ add_library(ibifx_core STATIC
     src/YellowDrive.cpp
     src/CleanBoost.cpp
     src/RoundFuzz.cpp
+    src/GreenSiberian.cpp
     src/Limiter.cpp
     src/NoiseGate.cpp
     src/Compressor.cpp

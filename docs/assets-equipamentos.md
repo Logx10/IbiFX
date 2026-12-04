@@ -25,7 +25,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Black Rodent | `stomp.black-rodent` | Pro Co RAT2 com LM308 | Distortion, Filter, Volume |
 | Round Fuzz | `stomp.round-fuzz` | Dallas-Arbiter Fuzz Face de germânio, com dois AC128 | Fuzz, Level, Bias |
 | Orange Turbo | `stomp.orange-turbo` | Boss DS-2 Turbo Distortion, placa ET 7510952000 | Dist, Tone, Level, Turbo I/II |
-| Green Siberian | `stomp.green-siberian` | Electro-Harmonix Big Muff Pi russo "Green Russian" (rig de Californication). Dois estágios de clipagem e corte de médios raso em 1 kHz | Sustain, Tone, Volume |
+| Green Siberian | `stomp.green-siberian` | Sovtek Big Muff Pi V7C “Green Russian” Tall Font, com clipagem de diodos em dois estágios e Tone passivo | Sustain, Tone, Volume |
 | Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzzrite (rig de Stadium Arcadium). Dois transistores; Depth mistura os estágios fora de fase | Depth, Volume |
 | Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante) | Rate, Depth, Mix |
 | Chapel Reverb | `stomp.chapel-reverb` | Electro-Harmonix Holy Grail, modo hall (By the Way, Stadium Arcadium) | Decay, Damping, Mix |

@@ -207,26 +207,12 @@ void addStomps(std::vector<GearModel>& models)
                               control("Turbo", 0, "mode", 0.0f, 1.0f)};
     models.back().controls.back().choices = {"I", "II"};
 
-    // No espírito do Big Muff russo ("Green Russian") do board de
-    // Californication. Dois estágios de clipagem suave em cascata — o
-    // sustain enorme vem daí —, com o agudo aparado entre eles como os
-    // capacitores Miller do circuito fazem (~1,2 kHz). Depois, o corte de
-    // médios do tone stack em 1 kHz, mais raso que o dos Muffs americanos
-    // (~6 dB contra ~13 dB), e o grave cheio característico da versão russa.
     models.push_back(gear("stomp.green-siberian", "Green Siberian", GearCategory::Stomp, "Fuzz",
-        "Fuzz de sustain longo e grave gordo, com médio levemente cavado.",
-        {module("Gain", {{"gain", 3.0f}}),
-         module("SoftClipper", {{"drive", 4.0f}}),
-         module("GraphicEQ", {{"band3200", -6.0f}, {"band6400", -12.0f}}),
-         module("SoftClipper", {{"drive", 3.0f}}),
-         module("GraphicEQ", {{"band400", -3.0f}, {"band800", -6.0f},
-                              {"band1600", -4.0f}, {"band3200", -4.0f}, {"band6400", -12.0f}}),
-         module("Gain", {{"gain", 0.3f}})}));
-    // O Volume dosa a saída do fuzz. Com o EQ aberto, ganho 3 levava
-    // a saída do pedal avulso muito acima da escala do dispositivo.
-    models.back().controls = {control("Sustain", 0, "gain", 1.0f, 8.0f),
-                              control("Tone", 4, "band3200", -15.0f, 8.0f),
-                              control("Volume", 5, "gain", 0.0f, 0.50f)};
+        "Fuzz russo Tall Font com duas malhas de diodos e Tone passivo entre graves e agudos.",
+        {module("GreenSiberian")}));
+    models.back().controls = {control("Sustain", 0, "sustain", 0.0f, 1.0f),
+                              control("Tone", 0, "tone", 0.0f, 1.0f),
+                              control("Volume", 0, "volume", 0.0f, 1.0f)};
 
     // No espírito do Fuzzrite do board de Stadium Arcadium. Dois estágios
     // de transistor com o Depth misturando as saídas — fora de fase, então

@@ -170,6 +170,20 @@ O maior pico do pedal revisado na DI foi −4,75 dBFS. O DC residual medido fico
 
 Os WAVs em `audio/previews/round-fuzz-ac128/` tocam a receita anterior primeiro, com o RMS igualado após a caixa. Os WAVs separados mantêm os níveis originais, e os CSVs guardam as medições. Em um benchmark offline no mesmo Mac ARM64 com compilação otimizada, a mediana passou de 21 para 156 µs por bloco de 128 a 48 kHz. As duas receitas usam sobreamostragem de 4×, com cerca de 32 amostras de atraso, ou 0,66 ms a 48 kHz.
 
+## Rodada 2 — Green Siberian
+
+O `stomp.green-siberian` agora segue o Sovtek Big Muff Pi V7C Tall Font. O primeiro estágio de emissor comum alimenta o divisor de Sustain de 100 kΩ/1 kΩ. Os dois estágios seguintes têm diodos de silício em antiparalelo com 47 nF em série na realimentação. Os três estágios usam realimentação de 470 kΩ e 500 pF. O Tone mistura os ramos de 20 kΩ/10 nF e 22 kΩ/3,9 nF num potenciômetro de 100 kΩ, com a carga do estágio de recuperação. O último transistor recupera o nível antes do Volume de 100 kΩ. [Esquema do V7C Tall Font](https://www.bigmuffpage.com/images/schematics/V7BMP_Schematic_GreenCivilWar_TallFontRussian.jpg) · [Controles do Green Russian](https://www.ehx.com/wp-content/uploads/2021/01/green-russian-big-muff-pi-manual.pdf)
+
+O modelo usa ganho incremental dos transistores em torno do repouso, excursão limitada pela polarização e diodos com uma curva nominal de junção. Os estágios usam cargas fixas aproximadas. A escala nominal é de 1 V por unidade na entrada e 6 V por unidade na saída do estágio de recuperação do IbiFX. A escala de saída foi escolhida para manter margem em sinal forte. A comparação com um pedal físico fica pendente.
+
+Presets identificados como Green Siberian passam dos seis módulos antigos para `GreenSiberian`. A migração preserva o bypass, a posição relativa de Sustain e Volume e leva o Tone padrão antigo para o centro. Ganhos de Volume acima de 0,50, gravados antes da correção de headroom, passam ao máximo.
+
+Em 48 kHz com blocos de 128, foram medidos senos de 110, 220, 880 e 4.000 Hz com picos de 0,0001, 0,001 e 0,25. A janela usada foi a segunda metade de cada tom de 0,5 s. Com 880 Hz, pico de entrada de 0,25 e Sustain e Volume padrão, o Tone central ficou 6,57 dB abaixo do mínimo e 3,24 dB abaixo do máximo. Em sinal fraco, abrir o Tone do mínimo ao máximo reduziu 110 Hz em 14,89 dB e elevou 4 kHz em 11,11 dB. Os testes cobrem 44,1, 48 e 96 kHz e blocos de 64 e 128. Em um teste de estresse com senos, duas frequências simultâneas, ruído e automação, o maior pico medido com Volume máximo foi −0,08 dBFS.
+
+Na mesma DI em lá blues, com os ajustes padrão, o modelo revisado entregou 11,25 dB a menos antes do amp. Depois do Factory Brit 4x12, a diferença foi de 9,33 dB no American Clean e 2,57 dB no Tweed ’59. Os WAVs da DI e de um acorde A5 montado com duas notas CC0 do FreePats estão em `audio/previews/green-siberian-tall-font/`. O acorde soma A2 da corda 2 e E3 da corda 3 da pasta `samples/bridge`, com E3 atrasado em 11 ms, e usa Sustain no máximo. Os arquivos de comparação tocam a versão anterior primeiro com o RMS igualado após a caixa. Os arquivos separados mantêm o nível original.
+
+No CLI, o preset antigo com os ajustes de fábrica e o pedal inserido pelo catálogo produziram WAVs idênticos após a migração. No Mac ARM64, com compilação Release e o pedal isolado a 48 kHz, a mediana de sete passagens passou de 29,9 a 31,5 µs por bloco de 128. A revisão usa uma conversão 4× para os estágios do circuito, cerca de 0,66 ms de atraso dos filtros de conversão. Os dois clippers anteriores faziam duas conversões em série, cerca de 1,32 ms.
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
@@ -249,7 +263,7 @@ A inspeção da DI em lá blues reproduziu dois problemas distintos com os pedai
 | Bakersfield Fuzz | DI normal, Volume no máximo | 6.477 amostras acima de 0 dBFS | 0 |
 | Green Siberian | DI normal, Sustain, Tone e Volume no máximo | 251.971 amostras acima de 0 dBFS | 0 |
 
-Na receita anterior, o Round Fuzz usava Drive interno 8 e Bias entre 0 e 0,15. O Bakersfield usa Bias fixo 0,04 e Volume até 0,65. O Green Siberian usa Volume até 0,50. Essa calibração manteve os mesmos estágios de DSP de cada pedal. Os 26 casos medidos e os WAVs estão em `audio/previews/fuzz-correcao/`. Os WAVs usam o mesmo ajuste de escuta antes e depois de cada correção para evidenciar a diferença de nível e o corte de notas.
+Na receita anterior, o Round Fuzz usava Drive interno 8 e Bias entre 0 e 0,15, e o Green Siberian usava Volume até 0,50. O Bakersfield usa Bias fixo 0,04 e Volume até 0,65. Essa calibração manteve os mesmos estágios de DSP de cada pedal. Os 26 casos medidos e os WAVs estão em `audio/previews/fuzz-correcao/`. Os WAVs usam o mesmo ajuste de escuta antes e depois de cada correção para evidenciar a diferença de nível e o corte de notas.
 
 Presets anteriores guardam os parâmetros da época. O botão **Reset** no painel do pedal aplica a calibração nova aos módulos do preset aberto. Para um pedal avulso sem painel agrupado, reinsira o fuzz pelo catálogo. Salve uma nova versão do preset para manter o ajuste aplicado.
 

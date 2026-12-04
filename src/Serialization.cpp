@@ -4,6 +4,7 @@
 #include "GearLibrary.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -132,10 +133,31 @@ bool migrateRoundFuzzAt(Preset& preset, std::size_t first)
     return true;
 }
 
-void migrateLegacyBoostAndFuzz(Preset& preset)
+bool migrateGreenSiberianAt(Preset& preset, std::size_t first)
+{
+    constexpr std::array<const char*, 6> legacy{
+        "Gain", "SoftClipper", "GraphicEQ", "SoftClipper", "GraphicEQ", "Gain"
+    };
+    auto& modules = preset.modules;
+    if (first > modules.size() || legacy.size() > modules.size() - first) return false;
+    for (std::size_t i = 0; i < legacy.size(); ++i)
+        if (modules[first + i].type != legacy[i]) return false;
+
+    const float sustain = std::clamp((parameterOr(modules[first], "gain", 3.0f) - 1.0f) / 7.0f, 0.0f, 1.0f);
+    const float oldTone = std::clamp(parameterOr(modules[first + 4], "band3200", -4.0f), -15.0f, 8.0f);
+    const float tone = oldTone <= -4.0f ? (oldTone + 15.0f) / 22.0f : 0.5f + (oldTone + 4.0f) / 24.0f;
+    const float volume = std::clamp(parameterOr(modules[first + 5], "gain", 0.3f) * 2.0f, 0.0f, 1.0f);
+    modules[first].type = "GreenSiberian";
+    modules[first].parameters = {{"sustain", sustain}, {"tone", tone}, {"volume", volume}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + legacy.size()));
+    return true;
+}
+
+void migrateLegacyOrderedStomps(Preset& preset)
 {
     const auto needsOrderedMigration = [](const std::string& id) {
-        return id == "stomp.clean-boost" || id == "stomp.round-fuzz";
+        return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian";
     };
     if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
         return;
@@ -153,6 +175,7 @@ void migrateLegacyBoostAndFuzz(Preset& preset)
 
         if (id == "stomp.clean-boost") migrateCleanBoost(preset.modules[first]);
         if (id == "stomp.round-fuzz") migrateRoundFuzzAt(preset, first);
+        if (id == "stomp.green-siberian") migrateGreenSiberianAt(preset, first);
         for (std::size_t i = 0; i < model->modules.size(); ++i)
             if (preset.modules[first + i].type != model->modules[i].type)
                 return;
@@ -182,6 +205,9 @@ void migrateStomps(Preset& preset)
             if (item.gearId == "stomp.round-fuzz" && item.moduleCount == 2
                 && migrateRoundFuzzAt(preset, first))
                 item.moduleCount = 1;
+            if (item.gearId == "stomp.green-siberian" && item.moduleCount == 6
+                && migrateGreenSiberianAt(preset, first))
+                item.moduleCount = 1;
             first += item.moduleCount;
         }
         return;
@@ -207,7 +233,7 @@ void migrateStomps(Preset& preset)
             --yellows;
         ++first;
     }
-    migrateLegacyBoostAndFuzz(preset);
+    migrateLegacyOrderedStomps(preset);
 }
 }
 
