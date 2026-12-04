@@ -79,7 +79,7 @@ bool recipeSets(const Preset::ModuleState& state, const std::string& parameterId
 void addStomps(std::vector<GearModel>& models)
 {
     models.push_back(gear("stomp.gate", "Noise Gate", GearCategory::Stomp, "Dynamics",
-        "Corta o chiado entre as notas. Vai antes de qualquer ganho.",
+        "Supressor com detector rápido e VCA. Release ajusta a queda do sinal abaixo do limiar.",
         {module("NoiseGate", {{"threshold", 0.005f}, {"release", 0.15f}})}));
     // A faixa total do parâmetro vai até 0.3 para casos extremos, mas esse
     // painel concentra o knob nos níveis baixos usados por uma DI passiva.

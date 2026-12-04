@@ -198,6 +198,24 @@ Os testes cobrem 44,1, 48 e 96 kHz, com blocos de 64 e 128. Um teste de estresse
 
 Na mesma DI em lá blues, nos ajustes padrão, a saída revisada ficou 11,99 dB abaixo da anterior antes do amp. Depois da caixa Factory Brit 4x12, a diferença foi de 10,45 dB no American Clean e 6,24 dB no Tweed ’59. Os WAVs e CSVs estão em `audio/previews/bakersfield-fuzzrite/`. Os comparativos tocam a versão anterior primeiro com RMS igualado após a caixa. Os arquivos de Depth tocam mínimo, 0,55 e máximo com RMS igualado, e os arquivos separados de antes e depois preservam o nível original.
 
+## Rodada 3 — Noise Gate
+
+O `stomp.gate` usa um modelo reduzido do Boss NS-2 em série. O detector tem o passa-alta de 47 nF/47 kΩ, cerca de 72 Hz, seguido de retificação de onda completa. O capacitor equivalente a C19 (4,7 µF) recebe carga rápida e descarrega pelo ramo de 4,7 kΩ e Decay de 250 kΩ. A tensão controla um VCA linear inspirado no M5207L01. A revisão troca a comutação com hold fixo de 50 ms por atenuação progressiva. Os tempos de carga, os limiares do VCA, a faixa de bloqueio do diodo e a calibração da entrada são aproximações. A comparação com uma unidade física fica pendente. [Manual Boss](https://static.roland.com/assets/media/pdf/NS-2_e01_W.pdf) · [Esquema do NS-2](https://schematicsonline.com/wp-content/uploads/2022/11/Boss-NS-2-Noise-Supressor.pdf) · [Dados do VCA Mitsubishi](https://www.raffia.ch/content/datasheets/volume15/M5207L01-L05_DualVCA_Mitsubishi%282%29.pdf#page=3)
+
+Os presets conservam `NoiseGate`, Threshold em amplitude, Release na escala nominal de 0,01 a 1 s e os padrões de 0,005 e 0,15. A faixa nominal de Release percorre a constante RC de aproximadamente 22 ms a 1,20 s. O tempo até silenciar depende também do nível detectado. Threshold em zero deixa o sinal passar integralmente. No CLI, abrir um preset já salvo e inserir o pedal pelo catálogo produziu o mesmo WAV. O bypass preservou cada amostra da DI.
+
+Na bancada em 48 kHz, foi aplicado um tom de 220 Hz com pico 0,10 por 200 ms, seguido de zumbido de 60 Hz com pico 0,001. O tempo é contado a partir da troca de sinal até alcançar a atenuação indicada no RMS do zumbido, em janelas de 16,7 ms.
+
+| Threshold 0,005 | −3 dB antes | −3 dB revisado | −60 dB antes | −60 dB revisado |
+| --- | ---: | ---: | ---: | ---: |
+| Release 0,01 | 72 ms | 27 ms | 138 ms | 50 ms |
+| Release 0,15 | 122 ms | 172 ms | 1.105 ms | 323 ms |
+| Release 0,50 | 240 ms | 543 ms | 3.522 ms | 1.013 ms |
+
+Um tom de 220 Hz com pico 0,0065, tocado a partir do silêncio com os ajustes padrão, ficou mudo na receita anterior. No modelo revisado, a perda de nível foi de 1,77 dB nos primeiros 5 ms e de 0 dB após estabilizar. Num ensaio com DI em lá blues, uma nota A2 do banco CC0 FreePats, zumbido de 60 Hz e ruído, o pedal revisado silenciou a janela de pausa após a primeira frase. A receita anterior deixou −86,40 dBFS RMS na mesma janela. Entre 3,5 e 4 s da nota A2, a receita anterior entregou −57,29 dBFS RMS. O modelo revisado entregou −62,25 dBFS com Release em 0,15 e −60,21 dBFS com Release em 0,50. Os WAVs de `audio/previews/noise-gate-ns2/` incluem o pedal isolado e o Modern Hi-Gain com Factory Brit 4x12. A receita anterior toca primeiro, com os níveis originais preservados.
+
+Os testes conferem a curva RC, ataque, notas fracas, bend, silêncio e independência do tamanho de bloco em 44,1, 48 e 96 kHz. Em benchmark offline otimizado no Mac ARM64, a mediana de sete passagens passou de 0,53 para 0,31 µs por bloco de 128 a 48 kHz. O detector atua em tempo real sobre o áudio, sem buffer de antecipação.
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

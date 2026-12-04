@@ -16,7 +16,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 
 | Nome no IbiFX | Id | Provável referência | Knobs |
 |---|---|---|---|
-| Noise Gate | `stomp.gate` | Boss NS-2 (o Decay dele = nosso Release; sem o knob Mode) *(inferido)* | Threshold, Release |
+| Noise Gate | `stomp.gate` | Boss NS-2 em série, com detector retificado, controle Decay e VCA | Threshold, Release |
 | Orange Squeeze | `stomp.orange-squeeze` | MXR Dyna Comp (a versão laranja dos anos 70/80) | Sensitivity, Output |
 | Iron Clamp | `stomp.iron-clamp` | Original do IbiFX, no espírito dos compressores com blend usados antes de ampli high gain (Keeley Compressor Plus, Wampler Ego) *(inferido)* | Sensitivity, Blend, Output |
 | Clean Boost | `stomp.clean-boost` | MXR Micro Amp M133 | Gain |
