@@ -1,8 +1,7 @@
 #pragma once
 
-#include <array>
-
 #include "AudioModule.h"
+#include "CircuitMath.h"
 #include "Oversampler.h"
 #include "SmoothedValue.h"
 
@@ -17,8 +16,8 @@ public:
     void process(std::vector<float>& buffer) override;
 
 private:
-    using Voltages = std::array<double, 4>;
-    using Matrix = std::array<Voltages, 4>;
+    using Voltages = circuit::Voltages;
+    using Matrix = circuit::Matrix;
 
     struct Network
     {
@@ -35,7 +34,6 @@ private:
     float processSample(float input);
     double tapVoltage(const Network& network, double collector) const;
     bool solve(Voltages& nodes, const Network& network, int maxIterations) const;
-    static bool solveLinear(Matrix& matrix, Voltages& residual);
     static void addTransistor(const Voltages& nodes, Voltages& residual, Matrix& matrix,
                               std::size_t base, std::size_t collector, std::size_t emitter);
 

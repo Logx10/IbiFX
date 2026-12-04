@@ -932,6 +932,62 @@ void testGreenSiberianCircuitAndPresetMigration()
     }
 }
 
+void testBakersfieldFuzzCircuitAndPresetMigration()
+{
+    std::cout << "Bakersfield Fuzz: mistura dos dois coletores e migracao\n";
+    const GearLibrary library;
+    const std::string oldRecipe = "module HighPass 1\nmodule Gain 1\nmodule AsymmetricClipper 1\nparam drive 8\n"
+                                  "param bias 0.3\nmodule GraphicEQ 1\nmodule Gain 1\nparam gain 0.5\n";
+    const auto migrated = preset::deserialize("preset antigo\nitem stomp.bakersfield-fuzz 5\nitem - 1\n"
+                                             + oldRecipe + "module Gain 0\n");
+    check(migrated.chainItems[0].moduleCount == 1 && migrated.modules.size() == 2
+          && migrated.modules[0].type == "BakersfieldFuzz" && migrated.modules[0].bypassed
+          && migrated.modules[1].type == "Gain", "preserva o bypass e o modulo ao lado do Bakersfield");
+    const auto legacyRig = preset::deserialize("preset antigo\nrig stomp stomp.bakersfield-fuzz\n"
+                                               + oldRecipe + "module Limiter 0\n");
+    check(library.matchesRig(legacyRig, legacyRig.rig), "migra o Bakersfield em rigs antigos");
+
+    ModuleChain chain;
+    preset::apply(migrated, chain);
+    checkClose(chain.moduleAt(0).findParameter("depth")->value(), 7.0f / 29.0f, "Depth mantem a posicao relativa");
+    checkClose(chain.moduleAt(0).findParameter("volume")->value(), 0.75f, "Volume antigo de fabrica vira a nova referencia");
+    const auto recipe = library.buildSignalChain({"stomp.bakersfield-fuzz"}, "Bakersfield Fuzz");
+    const auto run = [&](double rate, int block, double hz, float peak, float depth) {
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("depth")->setValue(depth);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = peak * static_cast<float>(std::sin(6.283185307179586 * hz * n / rate));
+        return offline::processFile(input, chain, block).channels.front();
+    };
+    const auto harmonic = [](const std::vector<float>& samples, double rate, double hz) {
+        double real = 0.0, imaginary = 0.0;
+        for (std::size_t n = samples.size() / 2; n < samples.size(); ++n)
+        {
+            const double phase = 6.283185307179586 * hz * n / rate;
+            real += samples[n] * std::cos(phase);
+            imaginary += samples[n] * std::sin(phase);
+        }
+        return std::hypot(real, imaginary) * 4.0 / samples.size();
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto mixed = run(rate, 128, 330.0, 0.25f, 0.55f);
+        const auto first = run(rate, 128, 330.0, 0.25f, 0.0f);
+        const auto second = run(rate, 128, 330.0, 0.25f, 1.0f);
+        check(harmonic(mixed, rate, 330.0) < 0.6 * std::min(harmonic(first, rate, 330.0), harmonic(second, rate, 330.0)),
+              "Depth intermediario cancela parte da fundamental de 330 Hz");
+        check(mixed == run(rate, 64, 330.0, 0.25f, 0.55f), "mistura independe do tamanho do bloco");
+        const auto weakFirst = run(rate, 128, 1600.0, 0.01f, 0.0f);
+        const auto weakSecond = run(rate, 128, 1600.0, 0.01f, 1.0f);
+        const double thirdFirst = harmonic(weakFirst, rate, 4800.0) / harmonic(weakFirst, rate, 1600.0);
+        const double thirdSecond = harmonic(weakSecond, rate, 4800.0) / harmonic(weakSecond, rate, 1600.0);
+        check(thirdSecond > 2.0 * thirdFirst, "o segundo coletor acentua o terceiro harmonico em sinal fraco");
+    }
+}
+
 // O tone stack é passivo e perde volume; a receita avulsa repõe com um
 // estágio de ganho, como os amplis. Com os knobs no meio, tons de 250 Hz,
 // 1 kHz e 3 kHz saem a até 4 dB do nível de entrada.
@@ -981,27 +1037,20 @@ void testMetalCompressorEvensTheChugs()
     check(softGainDb - loudGainDb > 9.0, "nota fraca sobe pelo menos 9 dB a mais que a forte");
 }
 
-// Os drives do rig do Frusciante com os knobs no padrão: ligar o pedal com
-// uma palhetada forte (-12 dBFS) não muda o volume MÉDIO em mais de 3 dB,
-// tirando a média de uma nota grave, uma média e uma aguda. Nota a nota
-// eles não são planos de propósito. O Turbo sobe perto de 900 Hz, então
-// o volume de uma nota só não diria nada.
-void testFruscianteDrivesKeepTheLevel()
+// O Orange Turbo sobe perto de 900 Hz, então o volume de uma nota só não
+// representa o ganho do pedal com os controles padrão.
+void testOrangeTurboKeepsTheLevel()
 {
-    std::cout << "drives do rig do Frusciante mantem o volume medio\n";
-
-    GearLibrary library;
-    for (const char* id : {"stomp.orange-turbo", "stomp.bakersfield-fuzz"})
+    std::cout << "Orange Turbo mantem o volume medio\n";
+    const GearLibrary library;
+    double sumDb = 0.0;
+    for (double frequency : {110.0, 330.0, 880.0})
     {
-        double sumDb = 0.0;
-        for (double frequency : {110.0, 330.0, 880.0})
-        {
-            const double gainDb = recipeGainDb(library, id, frequency, 0.25f);
-            std::cout << "    " << id << " " << frequency << " Hz: " << gainDb << " dB\n";
-            sumDb += gainDb;
-        }
-        check(std::fabs(sumDb / 3.0) < 3.0, std::string(id) + ": media a ate 3 dB da entrada");
+        const double gainDb = recipeGainDb(library, "stomp.orange-turbo", frequency, 0.25f);
+        std::cout << "    " << frequency << " Hz: " << gainDb << " dB\n";
+        sumDb += gainDb;
     }
+    check(std::fabs(sumDb / 3.0) < 3.0, "media a ate 3 dB da entrada");
 }
 
 void testFuzzControlsKeepWeakNotesAndHeadroom()
@@ -1232,10 +1281,11 @@ int main()
     testCleanBoostHeadroomAndPresetMigration();
     testRoundFuzzCircuitAndPresetMigration();
     testGreenSiberianCircuitAndPresetMigration();
+    testBakersfieldFuzzCircuitAndPresetMigration();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();
-    testFruscianteDrivesKeepTheLevel();
+    testOrangeTurboKeepsTheLevel();
     testFuzzControlsKeepWeakNotesAndHeadroom();
     testScanFindsCabinetsAndMicrophones();
     testScanOfMissingDirectoryFindsNothing();

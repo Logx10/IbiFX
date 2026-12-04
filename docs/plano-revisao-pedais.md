@@ -184,6 +184,20 @@ Na mesma DI em lá blues, com os ajustes padrão, o modelo revisado entregou 11,
 
 No CLI, o preset antigo com os ajustes de fábrica e o pedal inserido pelo catálogo produziram WAVs idênticos após a migração. No Mac ARM64, com compilação Release e o pedal isolado a 48 kHz, a mediana de sete passagens passou de 29,9 a 31,5 µs por bloco de 128. A revisão usa uma conversão 4× para os estágios do circuito, cerca de 0,66 ms de atraso dos filtros de conversão. Os dois clippers anteriores faziam duas conversões em série, cerca de 1,32 ms.
 
+## Rodada 2 — Bakersfield Fuzz
+
+O `stomp.bakersfield-fuzz` agora segue o Mosrite Fuzz-Rite de silício do esquema com dois TZ82. Cada estágio de emissor comum usa alimentação de 9 V e resistores de 470 kΩ no coletor e na realimentação para a base. Os capacitores de entrada e de acoplamento entre os estágios são de 50 nF. Depth mistura os dois coletores em oposição de fase por uma rede com dois capacitores de 2 nF e um potenciômetro de 350 kΩ. O potenciômetro de Volume de 33 kΩ carrega o cursor do Depth. [Esquema do Mosrite Fuzz-Rite](https://www.experimentalistsanonymous.com/diy/Schematics/Fuzz%20and%20Fuzzy%20Noisemakers/Mosrite%20Fuzz-Rite.pdf)
+
+O modelo resolve as correntes dos dois transistores de silício e dos capacitores com sobreamostragem de 4×. Usa parâmetros nominais de junção, resistência de fonte fixa de 5 kΩ, potenciômetros lineares e uma carga seguinte de alta impedância. A escala nominal do IbiFX usa 1 V por unidade na entrada e 3 V por unidade na saída. Volume começa em 0,75. A comparação com um pedal físico segue pendente.
+
+Presets identificados como Bakersfield Fuzz migram dos cinco módulos antigos para `BakersfieldFuzz`. A migração preserva o bypass e a posição relativa de Depth. Para Volume, preserva os extremos e leva os valores de fábrica das duas receitas anteriores ao novo padrão. O CLI gerou WAVs idênticos pelo catálogo e pelo preset antigo migrado com os valores de fábrica.
+
+Em 48 kHz e blocos de 128, foram medidos senos de 110, 330, 880 e 1.600 Hz, com picos de 0,001, 0,01 e 0,25, na segunda metade de cada tom de 0,5 s. Com Depth em 0,55 e entrada de 330 Hz com pico de 0,25, a fundamental ficou 13,94 dB abaixo da saída em Depth mínimo e 10,93 dB abaixo da saída em Depth máximo. Nesse ponto, o terceiro harmônico ficou 3,31 dB acima da fundamental. Em 1.600 Hz e pico de entrada de 0,01, o terceiro harmônico passou de −27,17 a −12,09 dBc do mínimo ao máximo de Depth.
+
+Os testes cobrem 44,1, 48 e 96 kHz, com blocos de 64 e 128. Um teste de estresse instrumentado com senos, ruído e varredura de Depth convergiu em todos os 13,82 milhões de passos e atingiu pico equivalente a −1,25 dBFS na escala de saída revisada. Em Release no Mac ARM64, a mediana de sete passagens passou de 16,8 a 85,5 µs por bloco de 128 em 48 kHz. Ambas as receitas usam um estágio de conversão 4×, com cerca de 0,66 ms de atraso dos filtros de conversão.
+
+Na mesma DI em lá blues, nos ajustes padrão, a saída revisada ficou 11,99 dB abaixo da anterior antes do amp. Depois da caixa Factory Brit 4x12, a diferença foi de 10,45 dB no American Clean e 6,24 dB no Tweed ’59. Os WAVs e CSVs estão em `audio/previews/bakersfield-fuzzrite/`. Os comparativos tocam a versão anterior primeiro com RMS igualado após a caixa. Os arquivos de Depth tocam mínimo, 0,55 e máximo com RMS igualado, e os arquivos separados de antes e depois preservam o nível original.
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
@@ -263,7 +277,7 @@ A inspeção da DI em lá blues reproduziu dois problemas distintos com os pedai
 | Bakersfield Fuzz | DI normal, Volume no máximo | 6.477 amostras acima de 0 dBFS | 0 |
 | Green Siberian | DI normal, Sustain, Tone e Volume no máximo | 251.971 amostras acima de 0 dBFS | 0 |
 
-Na receita anterior, o Round Fuzz usava Drive interno 8 e Bias entre 0 e 0,15, e o Green Siberian usava Volume até 0,50. O Bakersfield usa Bias fixo 0,04 e Volume até 0,65. Essa calibração manteve os mesmos estágios de DSP de cada pedal. Os 26 casos medidos e os WAVs estão em `audio/previews/fuzz-correcao/`. Os WAVs usam o mesmo ajuste de escuta antes e depois de cada correção para evidenciar a diferença de nível e o corte de notas.
+Após essa calibração, o Round Fuzz usava Drive interno 8 e Bias entre 0 e 0,15, o Green Siberian usava Volume até 0,50 e o Bakersfield usava Bias fixo 0,04 e Volume até 0,65. A calibração manteve os mesmos estágios de DSP de cada pedal. Os 26 casos medidos e os WAVs estão em `audio/previews/fuzz-correcao/`. Os WAVs usam o mesmo ajuste de escuta antes e depois de cada correção para evidenciar a diferença de nível e o corte de notas.
 
 Presets anteriores guardam os parâmetros da época. O botão **Reset** no painel do pedal aplica a calibração nova aos módulos do preset aberto. Para um pedal avulso sem painel agrupado, reinsira o fuzz pelo catálogo. Salve uma nova versão do preset para manter o ajuste aplicado.
 

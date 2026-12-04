@@ -1,5 +1,6 @@
 #include "Serialization.h"
 
+#include "BakersfieldFuzz.h"
 #include "CleanBoost.h"
 #include "GearLibrary.h"
 
@@ -154,10 +155,35 @@ bool migrateGreenSiberianAt(Preset& preset, std::size_t first)
     return true;
 }
 
+bool migrateBakersfieldFuzzAt(Preset& preset, std::size_t first)
+{
+    constexpr std::array<const char*, 5> legacy{"HighPass", "Gain", "AsymmetricClipper", "GraphicEQ", "Gain"};
+    auto& modules = preset.modules;
+    if (first > modules.size() || legacy.size() > modules.size() - first) return false;
+    for (std::size_t i = 0; i < legacy.size(); ++i)
+        if (modules[first + i].type != legacy[i]) return false;
+
+    const auto& clipper = modules[first + 2];
+    const bool early = parameterOr(clipper, "bias", 0.04f) >= 0.15f;
+    const float oldDefault = early ? 0.5f : 0.24f;
+    const float oldMax = early ? 3.0f : 0.65f;
+    const float oldVolume = std::clamp(parameterOr(modules[first + 4], "gain", oldDefault), 0.0f, oldMax);
+    constexpr float defaultVolume = BakersfieldFuzz::kDefaultVolume;
+    const float volume = oldVolume <= oldDefault ? (oldVolume / oldDefault) * defaultVolume
+        : defaultVolume + (oldVolume - oldDefault) * (1.0f - defaultVolume) / (oldMax - oldDefault);
+    const float depth = std::clamp((parameterOr(clipper, "drive", 8.0f) - 1.0f) / 29.0f, 0.0f, 1.0f);
+    modules[first].type = "BakersfieldFuzz";
+    modules[first].parameters = {{"depth", depth}, {"volume", volume}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + legacy.size()));
+    return true;
+}
+
 void migrateLegacyOrderedStomps(Preset& preset)
 {
     const auto needsOrderedMigration = [](const std::string& id) {
-        return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian";
+        return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian"
+            || id == "stomp.bakersfield-fuzz";
     };
     if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
         return;
@@ -176,6 +202,7 @@ void migrateLegacyOrderedStomps(Preset& preset)
         if (id == "stomp.clean-boost") migrateCleanBoost(preset.modules[first]);
         if (id == "stomp.round-fuzz") migrateRoundFuzzAt(preset, first);
         if (id == "stomp.green-siberian") migrateGreenSiberianAt(preset, first);
+        if (id == "stomp.bakersfield-fuzz") migrateBakersfieldFuzzAt(preset, first);
         for (std::size_t i = 0; i < model->modules.size(); ++i)
             if (preset.modules[first + i].type != model->modules[i].type)
                 return;
@@ -207,6 +234,9 @@ void migrateStomps(Preset& preset)
                 item.moduleCount = 1;
             if (item.gearId == "stomp.green-siberian" && item.moduleCount == 6
                 && migrateGreenSiberianAt(preset, first))
+                item.moduleCount = 1;
+            if (item.gearId == "stomp.bakersfield-fuzz" && item.moduleCount == 5
+                && migrateBakersfieldFuzzAt(preset, first))
                 item.moduleCount = 1;
             first += item.moduleCount;
         }

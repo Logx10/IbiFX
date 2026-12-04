@@ -214,21 +214,11 @@ void addStomps(std::vector<GearModel>& models)
                               control("Tone", 0, "tone", 0.0f, 1.0f),
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
 
-    // No espírito do Fuzzrite do board de Stadium Arcadium. Dois estágios
-    // de transistor com o Depth misturando as saídas — fora de fase, então
-    // a mistura cancela parte da fundamental e sobram os harmônicos: o som
-    // fino, rasgado, "de mosquito". Aqui: o capacitor pequeno de entrada
-    // (HighPass alto), clipagem assimétrica e Depth no ganho dessa curva.
-    // O bias é pequeno para que drive*bias fique até 1,2 no Depth máximo.
     models.push_back(gear("stomp.bakersfield-fuzz", "Bakersfield Fuzz", GearCategory::Stomp, "Fuzz",
-        "Fuzz dos anos 60, fino e rasgado: mais rosnado que saturado.",
-        {module("HighPass", {{"frequency", 300.0f}}),
-         module("Gain", {{"gain", 3.0f}}),
-         module("AsymmetricClipper", {{"drive", 8.0f}, {"bias", 0.04f}}),
-         module("GraphicEQ", {{"band1600", 3.0f}, {"band3200", 2.0f}}),
-         module("Gain", {{"gain", 0.24f}})}));
-    models.back().controls = {control("Depth", 2, "drive", 1.0f, 30.0f),
-                              control("Volume", 4, "gain", 0.0f, 0.65f)};
+        "Fuzz de silício dos anos 60. Depth mistura as saídas dos dois transistores em oposição de fase.",
+        {module("BakersfieldFuzz")}));
+    models.back().controls = {control("Depth", 0, "depth", 0.0f, 1.0f),
+                              control("Volume", 0, "volume", 0.0f, 1.0f)};
 
     // No espírito do Ibanez WH-10, o wah dele desde o fim dos anos 80:
     // 350 Hz a 2,2 kHz, pico largo de filtro com amplificador operacional

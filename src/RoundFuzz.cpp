@@ -150,34 +150,6 @@ void RoundFuzz::addTransistor(const Voltages& nodes, Voltages& residual, Matrix&
     if (emitter != kGround) add(emitter, reverse - f.current, -f.conductance, reverseSlope);
 }
 
-bool RoundFuzz::solveLinear(Matrix& matrix, Voltages& residual)
-{
-    for (std::size_t column = 0; column < residual.size(); ++column)
-    {
-        std::size_t pivot = column;
-        for (std::size_t row = column + 1; row < residual.size(); ++row)
-            if (std::abs(matrix[row][column]) > std::abs(matrix[pivot][column])) pivot = row;
-        if (std::abs(matrix[pivot][column]) < 1e-14) return false;
-        std::swap(matrix[column], matrix[pivot]);
-        std::swap(residual[column], residual[pivot]);
-
-        for (std::size_t row = column + 1; row < residual.size(); ++row)
-        {
-            const double scale = matrix[row][column] / matrix[column][column];
-            for (std::size_t j = column + 1; j < residual.size(); ++j)
-                matrix[row][j] -= scale * matrix[column][j];
-            residual[row] -= scale * residual[column];
-        }
-    }
-    for (std::size_t row = residual.size(); row-- > 0;)
-    {
-        for (std::size_t column = row + 1; column < residual.size(); ++column)
-            residual[row] -= matrix[row][column] * residual[column];
-        residual[row] /= matrix[row][row];
-    }
-    return true;
-}
-
 bool RoundFuzz::solve(Voltages& nodes, const Network& network, int maxIterations) const
 {
     for (int iteration = 0; iteration < maxIterations; ++iteration)
@@ -201,7 +173,7 @@ bool RoundFuzz::solve(Voltages& nodes, const Network& network, int maxIterations
 
         if (std::all_of(currents.begin(), currents.end(), [](double current) { return std::abs(current) < kTolerance; }))
             return true;
-        if (!solveLinear(jacobian, currents)) return false;
+        if (!circuit::solveLinear(jacobian, currents)) return false;
 
         // Limite o avanço na região em que a corrente é exponencial.
         // Uma junção ainda reversamente polarizada pode mudar vários volts

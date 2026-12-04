@@ -33,6 +33,7 @@
 #include "Rotovibe.h"
 #include "RoundFuzz.h"
 #include "GreenSiberian.h"
+#include "BakersfieldFuzz.h"
 #include "ScreamerDrive.h"
 #include "ScreamerTone.h"
 #include "SoftClipper.h"
@@ -62,6 +63,7 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "CleanBoost") return std::make_unique<CleanBoost>();
     if (type == "RoundFuzz") return std::make_unique<RoundFuzz>();
     if (type == "GreenSiberian") return std::make_unique<GreenSiberian>();
+    if (type == "BakersfieldFuzz") return std::make_unique<BakersfieldFuzz>();
     if (type == "AsymmetricClipper") return std::make_unique<AsymmetricClipper>();
     if (type == "NoiseGate") return std::make_unique<NoiseGate>();
     if (type == "Compressor") return std::make_unique<Compressor>();
