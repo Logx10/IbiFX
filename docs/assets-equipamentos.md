@@ -19,12 +19,12 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Noise Gate | `stomp.gate` | Boss NS-2 (o Decay dele = nosso Release; sem o knob Mode) *(inferido)* | Threshold, Release |
 | Orange Squeeze | `stomp.orange-squeeze` | MXR Dyna Comp (a versão laranja dos anos 70/80) | Sensitivity, Output |
 | Iron Clamp | `stomp.iron-clamp` | Original do IbiFX, no espírito dos compressores com blend usados antes de ampli high gain (Keeley Compressor Plus, Wampler Ego) *(inferido)* | Sensitivity, Blend, Output |
-| Clean Boost | `stomp.clean-boost` | MXR Micro Amp / booster limpo *(inferido)* | Gain |
+| Clean Boost | `stomp.clean-boost` | MXR Micro Amp M133 | Gain |
 | Green Screamer | `stomp.green-screamer` | Ibanez Tube Screamer (TS808/TS9) *(inferido)* | Drive, Low Cut, Level |
-| Yellow Drive | `stomp.yellow-drive` | Boss SD-1 pela cor; o som (simétrico, transparente) lembra um overdrive transparente *(inferido)* | Drive, Level |
-| Black Rodent | `stomp.black-rodent` | ProCo RAT *(inferido)* | Distortion, Low Cut, Level |
-| Round Fuzz | `stomp.round-fuzz` | Dallas Arbiter Fuzz Face *(inferido)* | Fuzz, Bias |
-| Orange Turbo | `stomp.orange-turbo` | Boss DS-2 Turbo Distortion (rig do John Frusciante). Turbo II medido: +10 dB em ~900 Hz e -10 dB em ~2,5 kHz | Dist, Tone, Level, Turbo |
+| Yellow Drive | `stomp.yellow-drive` | Boss SD-1 original, placa ET5212-510A | Drive, Tone, Level |
+| Black Rodent | `stomp.black-rodent` | Pro Co RAT2 com LM308 | Distortion, Filter, Volume |
+| Round Fuzz | `stomp.round-fuzz` | Dallas-Arbiter Fuzz Face de germânio, com dois AC128 | Fuzz, Level, Bias |
+| Orange Turbo | `stomp.orange-turbo` | Boss DS-2 Turbo Distortion, placa ET 7510952000 | Dist, Tone, Level, Turbo I/II |
 | Green Siberian | `stomp.green-siberian` | Electro-Harmonix Big Muff Pi russo "Green Russian" (rig de Californication). Dois estágios de clipagem e corte de médios raso em 1 kHz | Sustain, Tone, Volume |
 | Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzzrite (rig de Stadium Arcadium). Dois transistores; Depth mistura os estágios fora de fase | Depth, Volume |
 | Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante) | Rate, Depth, Mix |

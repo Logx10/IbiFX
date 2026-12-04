@@ -1,5 +1,10 @@
 #include "Serialization.h"
 
+#include "CleanBoost.h"
+#include "GearLibrary.h"
+
+#include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
@@ -15,6 +20,194 @@ std::string trim(const std::string& text)
 
     const std::size_t end = text.find_last_not_of(" \t\r");
     return text.substr(begin, end - begin + 1);
+}
+
+float parameterOr(const Preset::ModuleState& module, const char* key, float fallback)
+{
+    for (const auto& [id, value] : module.parameters)
+        if (id == key && std::isfinite(value)) return value;
+    return fallback;
+}
+
+bool migrateBlackRodentAt(Preset& preset, std::size_t first)
+{
+    auto& modules = preset.modules;
+    if (first > modules.size() || modules.size() - first < 5
+        || modules[first].type != "HighPass" || modules[first + 1].type != "Gain"
+        || modules[first + 2].type != "Clipper" || modules[first + 4].type != "Gain")
+        return false;
+
+    auto& filter = modules[first + 3];
+    if (filter.type == "LowPass")
+    {
+        // Aproxima o corte salvo invertendo o mapeamento do filtro RC.
+        constexpr double capacitance = 3.3e-9;
+        constexpr double seriesResistance = 1500.0;
+        constexpr double potResistance = 100000.0;
+        const double hz = std::clamp(parameterOr(filter, "frequency", 2200.0f), 400.0f, 8000.0f);
+        const double resistance = std::clamp(1.0 / (2.0 * 3.14159265358979323846 * hz * capacitance)
+                                             - seriesResistance, 0.0, potResistance);
+        const float position = static_cast<float>(std::log1p(80.0 * resistance / potResistance) / std::log(81.0));
+        filter.type = "RodentFilter";
+        filter.parameters = {{"position", position}};
+    }
+    if (filter.type != "RodentFilter") return false;
+
+    // As faixas mudaram. Preserve a posição relativa de Distortion e Volume.
+    const float drive = std::clamp((parameterOr(modules[first + 1], "gain", 4.0f) - 1.0f) / 7.0f, 0.0f, 1.0f);
+    const float volume = std::clamp(parameterOr(modules[first + 4], "gain", 2.0f) / 4.0f, 0.0f, 1.0f);
+    modules[first].type = "RodentDrive";
+    modules[first].parameters = {{"distortion", drive}};
+    modules[first + 4].parameters = {{"gain", volume}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + 3));
+    return true;
+}
+
+bool migrateOrangeTurboAt(Preset& preset, std::size_t first)
+{
+    auto& modules = preset.modules;
+    if (first > modules.size() || modules.size() - first < 5
+        || modules[first].type != "HighPass" || modules[first + 1].type != "Gain"
+        || modules[first + 2].type != "Clipper" || modules[first + 3].type != "GraphicEQ"
+        || modules[first + 4].type != "Gain")
+        return false;
+
+    const auto& eq = modules[first + 3];
+    // Os ajustes padrão da receita anterior mapeiam para a regulagem padrão nova.
+    const float dist = std::clamp(parameterOr(modules[first + 1], "gain", 6.0f), 1.0f, 8.0f);
+    const float oldTone = std::clamp(parameterOr(eq, "band6400", -8.0f), -15.0f, 6.0f);
+    const float level = std::clamp(parameterOr(modules[first + 4], "gain", 0.5f) * 0.5f, 0.0f, 1.0f);
+    const float mode = parameterOr(eq, "band800", 10.0f) >= 5.0f ? 1.0f : 0.0f;
+    const float distortion = dist <= 6.0f ? (dist - 1.0f) / 10.0f : 0.5f + (dist - 6.0f) / 4.0f;
+    const float tone = oldTone <= -8.0f ? (oldTone + 15.0f) / 14.0f : 0.5f + (oldTone + 8.0f) / 28.0f;
+    modules[first].type = "OrangeTurbo";
+    modules[first].parameters = {{"distortion", distortion}, {"tone", tone}, {"level", level}, {"mode", mode}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + 5));
+    return true;
+}
+
+bool migrateYellowDriveAt(Preset& preset, std::size_t first)
+{
+    auto& modules = preset.modules;
+    if (first > modules.size() || modules.size() - first < 2
+        || modules[first].type != "SoftClipper" || modules[first + 1].type != "Gain")
+        return false;
+
+    const float drive = std::clamp((parameterOr(modules[first], "drive", 3.0f) - 0.5f) / 9.5f, 0.0f, 1.0f);
+    const float level = std::clamp(parameterOr(modules[first + 1], "gain", 1.0f) / 2.5f, 0.0f, 1.0f);
+    modules[first].type = "YellowDrive";
+    modules[first].parameters = {{"drive", drive}, {"tone", 0.5f}};
+    modules[first + 1].parameters = {{"gain", level}};
+    return true;
+}
+
+void migrateCleanBoost(Preset::ModuleState& module)
+{
+    if (module.type != "Gain") return;
+    const float oldGain = parameterOr(module, "gain", 2.0f);
+    module.type = "CleanBoost";
+    module.parameters = {{"gain", CleanBoost::positionForGain(oldGain)}};
+}
+
+bool migrateRoundFuzzAt(Preset& preset, std::size_t first)
+{
+    auto& modules = preset.modules;
+    if (first > modules.size() || modules.size() - first < 2
+        || modules[first].type != "Gain" || modules[first + 1].type != "AsymmetricClipper")
+        return false;
+
+    const auto& clipper = modules[first + 1];
+    const bool early = parameterOr(clipper, "drive", 8.0f) > 8.0f;
+    const float center = early ? 0.5f : 0.1f;
+    const float maximum = early ? 0.9f : 0.15f;
+    const float oldBias = std::clamp(parameterOr(clipper, "bias", center), 0.0f, maximum);
+    const float bias = oldBias <= center ? oldBias / (2.0f * center)
+                                        : 0.5f + (oldBias - center) / (2.0f * (maximum - center));
+    const float fuzz = std::clamp((parameterOr(modules[first], "gain", 6.0f) - 1.0f) / 7.0f, 0.0f, 1.0f);
+    modules[first].type = "RoundFuzz";
+    modules[first].parameters = {{"fuzz", fuzz}, {"bias", bias}, {"level", 1.0f}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1));
+    return true;
+}
+
+void migrateLegacyBoostAndFuzz(Preset& preset)
+{
+    const auto needsOrderedMigration = [](const std::string& id) {
+        return id == "stomp.clean-boost" || id == "stomp.round-fuzz";
+    };
+    if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
+        return;
+
+    // As receitas antigas usam módulos genéricos. Use a ordem do rig
+    // para identificar só os pedais que precisam ser atualizados.
+    const GearLibrary library;
+    std::size_t first = 0;
+    for (const std::string& id : preset.rig.stomps)
+    {
+        const auto* model = library.find(id);
+        if (model == nullptr || model->category != GearCategory::Stomp
+            || model->modules.size() > preset.modules.size() - first)
+            return;
+
+        if (id == "stomp.clean-boost") migrateCleanBoost(preset.modules[first]);
+        if (id == "stomp.round-fuzz") migrateRoundFuzzAt(preset, first);
+        for (std::size_t i = 0; i < model->modules.size(); ++i)
+            if (preset.modules[first + i].type != model->modules[i].type)
+                return;
+        first += model->modules.size();
+    }
+}
+
+void migrateStomps(Preset& preset)
+{
+    if (!preset.chainItems.empty())
+    {
+        std::size_t first = 0;
+        for (auto& item : preset.chainItems)
+        {
+            if (first > preset.modules.size() || item.moduleCount > preset.modules.size() - first)
+                return;
+            if (item.gearId == "stomp.black-rodent" && item.moduleCount == 5
+                && migrateBlackRodentAt(preset, first))
+                item.moduleCount = 3;
+            if (item.gearId == "stomp.orange-turbo" && item.moduleCount == 5
+                && migrateOrangeTurboAt(preset, first))
+                item.moduleCount = 1;
+            if (item.gearId == "stomp.yellow-drive" && item.moduleCount == 2)
+                migrateYellowDriveAt(preset, first);
+            if (item.gearId == "stomp.clean-boost" && item.moduleCount == 1)
+                migrateCleanBoost(preset.modules[first]);
+            if (item.gearId == "stomp.round-fuzz" && item.moduleCount == 2
+                && migrateRoundFuzzAt(preset, first))
+                item.moduleCount = 1;
+            first += item.moduleCount;
+        }
+        return;
+    }
+
+    // Nos rigs antigos, converta até o número de pedais identificado no rig.
+    auto rodents = std::count(preset.rig.stomps.begin(), preset.rig.stomps.end(), "stomp.black-rodent");
+    auto turbos = std::count(preset.rig.stomps.begin(), preset.rig.stomps.end(), "stomp.orange-turbo");
+    auto yellows = std::count(preset.rig.stomps.begin(), preset.rig.stomps.end(), "stomp.yellow-drive");
+    for (std::size_t first = 0; first < preset.modules.size() && (rodents > 0 || turbos > 0 || yellows > 0);)
+    {
+        if (preset.modules[first].type == "RodentDrive" && rodents > 0)
+            --rodents;
+        else if (preset.modules[first].type == "OrangeTurbo" && turbos > 0)
+            --turbos;
+        else if (preset.modules[first].type == "YellowDrive" && yellows > 0)
+            --yellows;
+        else if (rodents > 0 && migrateBlackRodentAt(preset, first))
+            --rodents;
+        else if (turbos > 0 && migrateOrangeTurboAt(preset, first))
+            --turbos;
+        else if (yellows > 0 && migrateYellowDriveAt(preset, first))
+            --yellows;
+        ++first;
+    }
+    migrateLegacyBoostAndFuzz(preset);
 }
 }
 
@@ -175,6 +368,7 @@ Preset deserialize(const std::string& text)
         }
     }
 
+    migrateStomps(result);
     return result;
 }
 }

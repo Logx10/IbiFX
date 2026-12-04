@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <filesystem>
 #include <iostream>
 #include <set>
@@ -198,7 +199,7 @@ void testRigOrderIsStompAmpCabinetRackLimiter()
 
     check(result.name == "Teste", "nome do preset");
     check(result.modules.front().type == "NoiseGate", "primeiro e o gate");
-    check(result.modules[1].type == "SoftClipper", "depois o drive");
+    check(result.modules[1].type == "YellowDrive", "depois o drive");
     check(result.modules[result.modules.size() - 2].type == "Reverb", "rack logo antes do limiter");
     check(result.modules.back().type == "Limiter", "sempre termina no limiter");
 
@@ -478,6 +479,397 @@ void testGreenScreamer808ActiveToneMatchesCircuit()
             }
         }
         check(matchesCurve, "curvas em ate 0,35 dB da rede analogica em " + std::to_string(static_cast<int>(rate)) + " Hz");
+    }
+}
+
+void testBlackRodentFilterFollowsRatCircuit()
+{
+    std::cout << "Black Rodent substitui Filter e migra presets antigos\n";
+    const GearLibrary library;
+    check(library.find("stomp.black-rodent-rc") == nullptr, "catalogo tem um so Black Rodent");
+    const Preset revised = preset::deserialize(preset::serialize(
+        library.buildSignalChain({"stomp.black-rodent"}, "Rodent revisado")));
+    const std::string oldModules =
+        "module HighPass 1\nparam frequency 400\nmodule Gain 1\nparam gain 4\n"
+        "module Clipper 1\nparam threshold 0.4\nmodule LowPass 1\nparam frequency 2200\n"
+        "module Gain 1\nparam gain 3\n";
+    const Preset migrated = preset::deserialize("preset antigo\nitem stomp.black-rodent 5\n" + oldModules);
+    ModuleChain chain;
+    preset::apply(migrated, chain);
+    check(chain.size() == 3 && migrated.chainItems.at(0).moduleCount == 3
+          && std::string(chain.moduleAt(0).name()) == "RodentDrive"
+          && std::string(chain.moduleAt(1).name()) == "RodentFilter", "preset antigo usa os estagios revisados");
+    const float migratedPosition = chain.moduleAt(1).findParameter("position")->value();
+    check(migratedPosition > 0.6f && migratedPosition < 0.7f,
+          "frequencia antiga vira posicao com corte proximo");
+    check(chain.isBypassed(0) && chain.isBypassed(1) && chain.isBypassed(2),
+          "bypass do pedal sobrevive a migracao");
+    checkClose(chain.moduleAt(0).findParameter("distortion")->value(), 3.0f / 7.0f,
+               "posicao de Distortion preservada");
+    checkClose(chain.moduleAt(2).findParameter("gain")->value(), 0.75f, "posicao de Volume preservada");
+    const auto oldRig = preset::deserialize("preset rig\nrig stomp stomp.black-rodent\n" + oldModules
+                                             + "module Limiter 0\n");
+    check(library.matchesRig(oldRig, oldRig.rig), "preset antigo so com rig tambem migra");
+    const auto mixed = preset::deserialize(
+        "preset misto\nitem stomp.clean-boost 1\nitem stomp.black-rodent 5\nitem stomp.black-rodent 5\nitem - 1\n"
+        "module Gain 0\nparam gain 2\n" + oldModules + oldModules + "module LowPass 0\n");
+    check(mixed.modules.size() == 8 && mixed.modules[1].type == "RodentDrive"
+          && mixed.modules[4].type == "RodentDrive" && mixed.modules[7].type == "LowPass",
+          "dois Rodents migram e preservam os modulos vizinhos");
+    const auto intermediate = preset::deserialize(
+        "preset RC\nitem stomp.black-rodent 5\n"
+        "module HighPass 0\nmodule Gain 0\nmodule Clipper 0\n"
+        "module RodentFilter 0\nparam position 0.8\nmodule Gain 0\n");
+    check(intermediate.modules.size() == 3 && intermediate.modules[1].type == "RodentFilter"
+          && intermediate.modules[1].parameters[0].second == 0.8f, "preset RC conserva o Filter salvo");
+    preset::apply(revised, chain);
+    check(std::string(chain.moduleAt(1).name()) == "RodentFilter", "preset novo restaura Filter RC");
+
+    Preset standalone;
+    Preset::ModuleState standaloneFilter;
+    standaloneFilter.type = "LowPass";
+    standaloneFilter.parameters = {{"frequency", 2200.0f}};
+    standalone.modules.push_back(standaloneFilter);
+    check(preset::deserialize(preset::serialize(standalone)).modules[0].type == "LowPass",
+          "LowPass avulso nao sofre migracao");
+
+    // Medir o modulo isolado, sem a clipagem nao linear do restante do pedal.
+    const auto measure = [&](double rate, float position, double frequency, int blockSize) {
+        ModuleChain isolated;
+        auto filter = preset::cloneModule(chain.moduleAt(1));
+        filter->findParameter("position")->setValue(position);
+        isolated.add(std::move(filter));
+        WavFile input;
+        input.sampleRate = rate;
+        auto& samples = input.channels.emplace_back(static_cast<std::size_t>(rate));
+        for (std::size_t n = 0; n < samples.size(); ++n)
+            samples[n] = static_cast<float>(0.1 * std::sin(2.0 * 3.14159265358979323846
+                                      * frequency * static_cast<double>(n) / rate));
+        const auto output = offline::processFile(input, isolated, blockSize);
+        const auto& result = output.channels.front();
+        double energy = 0.0;
+        for (std::size_t n = result.size() / 2; n < result.size(); ++n)
+            energy += static_cast<double>(result[n]) * result[n];
+        const double rms = std::sqrt(energy / static_cast<double>(result.size() / 2));
+        return 20.0 * std::log10(rms / (0.1 / std::sqrt(2.0)));
+    };
+
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const double open = measure(rate, 0.0f, 4000.0, 128);
+        const double middle = measure(rate, 0.5f, 4000.0, 128);
+        const double closed = measure(rate, 1.0f, 4000.0, 128);
+        const double closedShortBlock = measure(rate, 1.0f, 4000.0, 64);
+        check(open > middle + 2.5 && middle > closed + 14.0,
+              "girar Filter a direita corta agudos em " + std::to_string(static_cast<int>(rate)) + " Hz");
+        const double analog = -10.0 * std::log10(1.0 + std::pow(2.0 * 3.14159265358979323846
+                                     * 4000.0 * 101500.0 * 3.3e-9, 2.0));
+        check(std::abs(closed - analog) < 0.4 && std::abs(closedShortBlock - closed) < 0.05,
+              "extremo fechado acompanha RC e independe do bloco");
+    }
+}
+
+void testBlackRodentDriveFollowsFeedbackNetwork()
+{
+    std::cout << "Black Rodent: realimentacao do LM308 e resposta a palhetada\n";
+    const GearLibrary library;
+    const auto measure = [&](double rate, int blockSize, double frequency, float amplitude, float distortion) {
+        const auto recipe = library.buildSignalChain({"stomp.black-rodent"}, "Black Rodent");
+        ModuleChain chain;
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("distortion")->setValue(distortion);
+        chain.remove(2);
+        chain.remove(1);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 5));
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = amplitude * static_cast<float>(std::sin(6.283185307179586 * frequency * n / rate));
+        const auto result = offline::processFile(input, chain, blockSize);
+        const auto& samples = result.channels.front();
+        const std::size_t start = samples.size() / 2;
+        double energy = 0.0;
+        for (std::size_t n = start; n < samples.size(); ++n)
+            energy += static_cast<double>(samples[n]) * samples[n];
+        return std::sqrt(2.0 * energy / (samples.size() - start)) / amplitude;
+    };
+
+    // Analise AC da rede continua, usando as impedancias em paralelo.
+    // No meio do curso, o potenciometro aproximado fica perto de 10 kOhm.
+    const auto analogGain = [](double frequency) {
+        const std::complex<double> s(0.0, 6.283185307179586 * frequency);
+        const auto feedback = 1.0 / (1.0 / 10001.0 + s * 100e-12);
+        const auto ground = 1.0 / (47.0 + 1.0 / (s * 2.2e-6))
+                          + 1.0 / (560.0 + 1.0 / (s * 4.7e-6));
+        const auto openLoop = 6.283185307179586 * 1e6 / s;
+        const auto input = s * 0.022 / (1.0 + s * 0.022);
+        return std::abs(input / (1.0 / openLoop + 1.0 / (1.0 + feedback * ground)));
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        for (double hz : {80.0, 220.0, 1000.0, 4000.0})
+        {
+            const double gain = measure(rate, 128, hz, 1e-5f, 0.5f);
+            check(std::abs(20.0 * std::log10(gain / analogGain(hz))) < 0.6,
+                  "ganho de pequeno sinal acompanha a rede analogica");
+        }
+        const double hot = measure(rate, 128, 1000.0, 0.25f, 1.0f);
+        check(hot > 1.0 && hot < 4.0, "diodos limitam o ganho em sinal forte");
+        check(std::abs(hot - measure(rate, 64, 1000.0, 0.25f, 1.0f)) < 1e-6,
+              "clipagem nao muda com tamanho do bloco");
+    }
+}
+
+void testOrangeTurboModesAndPresetMigration()
+{
+    std::cout << "Orange Turbo: modos I/II e migracao do EQ antigo\n";
+    const GearLibrary library;
+    const std::string oldModules =
+        "module HighPass 1\nmodule Gain 1\nparam gain 6\nmodule Clipper 1\n"
+        "module GraphicEQ 1\nparam band800 4\nparam band6400 -8\nmodule Gain 1\nparam gain 0.5\n";
+    const auto old = preset::deserialize(
+        "preset antigo\nitem stomp.clean-boost 1\nitem stomp.orange-turbo 5\nitem - 1\n"
+        "module Gain 0\n" + oldModules + "module GraphicEQ 0\n");
+    ModuleChain chain;
+    preset::apply(old, chain);
+    check(chain.size() == 3 && old.chainItems.at(1).moduleCount == 1
+          && std::string(chain.moduleAt(1).name()) == "OrangeTurbo"
+          && std::string(chain.moduleAt(2).name()) == "GraphicEQ",
+          "converte o pedal e preserva a posicao do EQ vizinho");
+    check(chain.isBypassed(1), "bypass do Orange Turbo preservado");
+    checkClose(chain.moduleAt(1).findParameter("mode")->value(), 0.0f, "Turbo abaixo da metade vira I");
+    checkClose(chain.moduleAt(1).findParameter("distortion")->value(), 0.5f, "Dist antigo migrado");
+    checkClose(chain.moduleAt(1).findParameter("tone")->value(), 0.5f, "Tone antigo migrado");
+    checkClose(chain.moduleAt(1).findParameter("level")->value(), 0.25f, "Level antigo migrado");
+    const auto oldRig = preset::deserialize("preset rig\nrig stomp stomp.orange-turbo\n" + oldModules
+                                             + "module Limiter 0\n");
+    check(library.matchesRig(oldRig, oldRig.rig), "formato antigo de rig tambem converge para o mesmo pedal");
+
+    const auto newPreset = preset::deserialize(preset::serialize(
+        library.buildSignalChain({"stomp.orange-turbo"}, "Orange Turbo")));
+    const auto gainDb = [&](double rate, double hz, float mode, float tone, int blockSize) {
+        preset::apply(newPreset, chain);
+        chain.moduleAt(0).findParameter("mode")->setValue(mode);
+        chain.moduleAt(0).findParameter("tone")->setValue(tone);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 5));
+        constexpr float peak = 0.0001f;
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = peak * static_cast<float>(std::sin(6.283185307179586 * hz * n / rate));
+        const auto result = offline::processFile(input, chain, blockSize);
+        const auto& samples = result.channels.front();
+        double energy = 0.0;
+        for (std::size_t n = samples.size() / 2; n < samples.size(); ++n)
+            energy += static_cast<double>(samples[n]) * samples[n];
+        return 10.0 * std::log10(4.0 * energy / (samples.size() * peak * peak));
+    };
+
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const double mid = gainDb(rate, 1050.0, 1.0f, 0.5f, 128);
+        const double high = gainDb(rate, 2500.0, 1.0f, 0.5f, 128);
+        check(mid > gainDb(rate, 1050.0, 0.0f, 0.5f, 128) + 8.0
+              && high < gainDb(rate, 2500.0, 0.0f, 0.5f, 128) - 8.0,
+              "modo II realca 1 kHz e cava 2,5 kHz comparado ao I");
+        check(gainDb(rate, 4000.0, 0.0f, 1.0f, 128) > gainDb(rate, 4000.0, 0.0f, 0.0f, 128) + 8.0,
+              "Tone abre os agudos");
+        check(std::abs(mid - gainDb(rate, 1050.0, 1.0f, 0.5f, 64)) < 0.001,
+              "resposta dos modos independe do bloco");
+    }
+}
+
+void testYellowDriveCircuitAndPresetMigration()
+{
+    std::cout << "Yellow Drive: curva assimetrica do SD-1 e migracao\n";
+    const GearLibrary library;
+    const std::string oldModules =
+        "module SoftClipper 1\nparam drive 5.25\nmodule Gain 1\nparam gain 1.25\n";
+    const auto mixed = preset::deserialize(
+        "preset misto\nitem - 1\nitem stomp.yellow-drive 2\nitem - 1\n"
+        "module Gain 0\n" + oldModules + "module SoftClipper 0\n");
+    ModuleChain chain;
+    preset::apply(mixed, chain);
+    check(chain.size() == 4 && mixed.chainItems.at(1).moduleCount == 2
+          && std::string(chain.moduleAt(1).name()) == "YellowDrive"
+          && std::string(chain.moduleAt(3).name()) == "SoftClipper",
+          "converte apenas o grupo do Yellow Drive");
+    check(chain.isBypassed(1) && chain.isBypassed(2), "bypass dos dois modulos preservado");
+    checkClose(chain.moduleAt(1).findParameter("drive")->value(), 0.5f, "posicao de Drive preservada");
+    checkClose(chain.moduleAt(1).findParameter("tone")->value(), 0.5f, "Tone novo entra no meio");
+    checkClose(chain.moduleAt(2).findParameter("gain")->value(), 0.5f, "posicao de Level preservada");
+    const auto oldRig = preset::deserialize("preset rig\nrig stomp stomp.yellow-drive\n"
+                                             + oldModules + "module Limiter 0\n");
+    check(library.matchesRig(oldRig, oldRig.rig), "preset com rig antigo conserva o agrupamento");
+
+    const auto revised = preset::deserialize(preset::serialize(
+        library.buildSignalChain({"stomp.yellow-drive"}, "Yellow Drive")));
+    const auto harmonics = [&](double rate, int blockSize, double hz, double peak, float tone, float drive) {
+        preset::apply(revised, chain);
+        chain.moduleAt(0).findParameter("tone")->setValue(tone);
+        chain.moduleAt(0).findParameter("drive")->setValue(drive);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 5));
+        constexpr double twoPi = 6.283185307179586;
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = static_cast<float>(peak * std::sin(twoPi * hz * n / rate));
+        const auto result = offline::processFile(input, chain, blockSize);
+        const auto& samples = result.channels.front();
+        const auto magnitude = [&](double frequency) {
+            std::complex<double> sum{};
+            for (std::size_t n = samples.size() / 2; n < samples.size(); ++n)
+                sum += static_cast<double>(samples[n]) * std::polar(1.0, twoPi * frequency * n / rate);
+            return 4.0 * std::abs(sum) / samples.size();
+        };
+        return std::array{magnitude(hz), magnitude(2.0 * hz)};
+    };
+
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        constexpr float drive = 2.5f / 9.5f;
+        const auto bass = harmonics(rate, 128, 80.0, 0.0001, 0.5f, drive);
+        const auto mid = harmonics(rate, 128, 1000.0, 0.0001, 0.5f, drive);
+        check(mid[0] > 4.0 * bass[0], "ganho com sinal fraco favorece os medios");
+        const auto overdriven = harmonics(rate, 128, 1000.0, 0.005, 0.5f, drive);
+        check(overdriven[1] > 0.02 * overdriven[0], "diodos assimetricos geram segundo harmonico");
+        const auto hot = harmonics(rate, 128, 1000.0, 0.25, 0.5f, drive);
+        check(hot[0] / 0.25 < mid[0] / 0.001, "clipagem comprime a fundamental");
+        const auto hotShort = harmonics(rate, 64, 1000.0, 0.25, 0.5f, drive);
+        check(std::abs(hot[0] - hotShort[0]) < 1e-6 && std::abs(hot[1] - hotShort[1]) < 1e-6,
+              "fundamental e segundo harmonico independem do bloco");
+        const auto dark = harmonics(rate, 128, 4000.0, 0.0001, 0.0f, drive);
+        const auto bright = harmonics(rate, 128, 4000.0, 0.0001, 1.0f, drive);
+        check(bright[0] > 2.0 * dark[0], "Tone ativo abre os agudos");
+    }
+}
+
+void testCleanBoostHeadroomAndPresetMigration()
+{
+    std::cout << "Clean Boost: ganho, margem antes da clipagem e migracao\n";
+    const GearLibrary library;
+    Rig rig;
+    rig.stomps = {"stomp.orange-squeeze", "stomp.clean-boost"};
+    auto legacy = library.buildPreset(rig, "Rig antigo");
+    legacy.rig = rig;
+    legacy.modules[3].type = "Gain";
+    legacy.modules[3].parameters = {{"gain", 2.0f}};
+    legacy.modules[3].bypassed = true;
+    const auto oldRig = preset::deserialize(preset::serialize(legacy));
+    check(library.matchesRig(oldRig, rig) && oldRig.modules[0].type == "Gain"
+          && oldRig.modules[3].bypassed, "migra o boost no rig sem trocar o ganho do compressor");
+
+    const auto mixed = preset::deserialize(
+        "preset misto\nitem - 1\nitem stomp.clean-boost 1\nitem stomp.clean-boost 1\n"
+        "module Gain 0\nparam gain -2\nmodule Gain 1\nparam gain 2\nmodule Gain 0\nparam gain 0\n");
+    check(mixed.modules[0].type == "Gain" && mixed.modules[0].parameters[0].second == -2.0f
+          && mixed.modules[1].type == "CleanBoost" && mixed.modules[1].bypassed
+          && mixed.modules[2].type == "CleanBoost" && mixed.modules[2].parameters[0].second == 0.0f,
+          "migra somente boosts identificados e limita valores abaixo da unidade");
+
+    const auto recipe = library.buildSignalChain({"stomp.clean-boost"}, "Clean Boost");
+    const auto measure = [&](double rate, int blockSize, double hz, float amplitude, float control) {
+        ModuleChain chain;
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("gain")->setValue(control);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
+        constexpr double twoPi = 6.283185307179586;
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = amplitude * static_cast<float>(std::sin(twoPi * hz * n / rate));
+        const auto result = offline::processFile(input, chain, blockSize);
+        const auto& samples = result.channels.front();
+        std::complex<double> fundamental{}, third{};
+        for (std::size_t n = samples.size() / 2; n < samples.size(); ++n)
+        {
+            const double phase = twoPi * hz * n / rate;
+            fundamental += static_cast<double>(samples[n]) * std::polar(1.0, phase);
+            third += static_cast<double>(samples[n]) * std::polar(1.0, 3.0 * phase);
+        }
+        const double h1 = 4.0 * std::abs(fundamental) / samples.size();
+        return std::array{20.0 * std::log10(h1 / amplitude), std::abs(third) / std::abs(fundamental)};
+    };
+
+    const float migratedGain = mixed.modules[1].parameters[0].second;
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto minimum = measure(rate, 128, 1000.0, 0.02f, 0.0f);
+        const auto previousDefault = measure(rate, 128, 1000.0, 0.02f, migratedGain);
+        const auto maximum = measure(rate, 128, 1000.0, 0.02f, 1.0f);
+        check(std::abs(minimum[0] - 0.52) < 0.1 && std::abs(previousDefault[0] - 6.02) < 0.1
+              && std::abs(maximum[0] - 26.34) < 0.1,
+              "ganho minimo, 2x migrado e maximo seguem a rede de resistores");
+        const auto bass = measure(rate, 128, 80.0, 0.02f, 1.0f);
+        check(std::abs(bass[0] - maximum[0]) < 0.3 && maximum[1] < 0.0001,
+              "resposta plana na guitarra e sem harmonicos relevantes abaixo do limite");
+        const auto hot = measure(rate, 128, 1000.0, 0.25f, 1.0f);
+        const auto hotShort = measure(rate, 64, 1000.0, 0.25f, 1.0f);
+        check(hot[0] < maximum[0] - 2.0 && hot[1] > 0.08
+              && std::abs(hot[0] - hotShort[0]) < 1e-6,
+              "atingir a margem do op amp limita ganho e gera harmonicos");
+    }
+}
+
+void testRoundFuzzCircuitAndPresetMigration()
+{
+    std::cout << "Round Fuzz: realimentacao, bias e transientes fortes\n";
+    const GearLibrary library;
+    const std::string original = "module Gain 1\nparam gain 6\n"
+                                 "module AsymmetricClipper 1\nparam drive 20\nparam bias 0.5\n";
+    const auto mixed = preset::deserialize(
+        "preset misto\nitem - 1\nitem stomp.round-fuzz 2\nitem - 1\nmodule Gain 0\n"
+        + original + "module AsymmetricClipper 0\n");
+    check(mixed.modules.size() == 3 && mixed.chainItems[1].moduleCount == 1
+          && mixed.modules[0].type == "Gain" && mixed.modules[2].type == "AsymmetricClipper"
+          && mixed.modules[1].type == "RoundFuzz" && mixed.modules[1].bypassed,
+          "migra o fuzz identificado e conserva bypass e modulos vizinhos");
+    const auto oldRig = preset::deserialize(
+        "preset antigo\nrig stomp stomp.round-fuzz\n" + original + "module Limiter 0\n");
+    check(library.matchesRig(oldRig, oldRig.rig), "tambem migra preset com metadados de rig");
+
+    ModuleChain chain;
+    preset::apply(mixed, chain);
+    checkClose(chain.moduleAt(1).findParameter("fuzz")->value(), 5.0f / 7.0f, "posicao de Fuzz preservada");
+    checkClose(chain.moduleAt(1).findParameter("bias")->value(), 0.5f, "Bias de fabrica antigo vira centro");
+    const auto recipe = library.buildSignalChain({"stomp.round-fuzz"}, "Round Fuzz");
+    const auto run = [&](double rate, int block, float fuzz, float bias, float amplitude) {
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("fuzz")->setValue(fuzz);
+        chain.moduleAt(0).findParameter("bias")->setValue(bias);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
+        constexpr double twoPi = 6.283185307179586;
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = amplitude * static_cast<float>(std::sin(twoPi * 1000.0 * n / rate));
+        return offline::processFile(input, chain, block).channels.front();
+    };
+    const auto levels = [](const std::vector<float>& samples) {
+        double dc = 0.0, energy = 0.0;
+        for (std::size_t i = samples.size() / 2; i < samples.size(); ++i)
+        {
+            const double sample = samples[i];
+            dc += sample;
+            energy += sample * sample;
+        }
+        return std::pair{std::sqrt(2.0 * energy / samples.size()), 2.0 * dc / samples.size()};
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto minFuzz = levels(run(rate, 128, 0.0f, 0.5f, 0.01f));
+        const auto maxFuzz = levels(run(rate, 128, 1.0f, 0.5f, 0.01f));
+        check(minFuzz.first > 0.008 && maxFuzz.first > minFuzz.first * 3.0,
+              "Fuzz aumenta ganho sem apagar a nota fraca no minimo");
+        const auto hot = run(rate, 128, 1.0f, 0.5f, 0.75f);
+        const auto [rms, dc] = levels(hot);
+        check(rms > 0.04 && rms < 0.6 && std::abs(dc) < 0.0001,
+              "sinal forte continua audivel e sem DC depois do acoplamento");
+        check(hot == run(rate, 64, 1.0f, 0.5f, 0.75f), "estado do circuito independe do tamanho do bloco");
+        const auto lowBias = levels(run(rate, 128, 1.0f, 0.0f, 0.25f));
+        const auto highBias = levels(run(rate, 128, 1.0f, 1.0f, 0.25f));
+        check(lowBias.first > highBias.first * 1.3 && highBias.first > 0.04,
+              "Bias muda a excursao sem suprimir a saida");
     }
 }
 
@@ -774,6 +1166,12 @@ int main()
     testGreenScreamerSymmetricSuppressesTheSecondHarmonic();
     testGreenScreamer808RetainsBassAndFavorsMids();
     testGreenScreamer808ActiveToneMatchesCircuit();
+    testBlackRodentFilterFollowsRatCircuit();
+    testBlackRodentDriveFollowsFeedbackNetwork();
+    testOrangeTurboModesAndPresetMigration();
+    testYellowDriveCircuitAndPresetMigration();
+    testCleanBoostHeadroomAndPresetMigration();
+    testRoundFuzzCircuitAndPresetMigration();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();

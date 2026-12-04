@@ -168,6 +168,12 @@ add_library(ibifx_core STATIC
     src/TapeFinish.cpp
     src/ScreamerDrive.cpp
     src/ScreamerTone.cpp
+    src/RodentFilter.cpp
+    src/RodentDrive.cpp
+    src/OrangeTurbo.cpp
+    src/YellowDrive.cpp
+    src/CleanBoost.cpp
+    src/RoundFuzz.cpp
     src/Limiter.cpp
     src/NoiseGate.cpp
     src/Compressor.cpp
@@ -318,6 +324,10 @@ target_link_libraries(ibifx_amp_audit PRIVATE ibifx_core)
 add_executable(ibifx_screamer_audit tools/screamer_audit.cpp)
 target_compile_options(ibifx_screamer_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_screamer_audit PRIVATE ibifx_core)
+
+add_executable(ibifx_rodent_audit tools/rodent_audit.cpp)
+target_compile_options(ibifx_rodent_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_rodent_audit PRIVATE ibifx_core)
 
 # O frontend desktop (Fase 12, AI_GUIDELINES §36) — Dear ImGui + SDL3, a
 # escolha registrada em docs/adr/0001-portabilidade-desktop-e-web.md: é a
