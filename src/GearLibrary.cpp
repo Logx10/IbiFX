@@ -224,7 +224,7 @@ void addStomps(std::vector<GearModel>& models)
     // chorus do original sai mono com a mistura fixa em 50%.
     models.push_back(gear("stomp.ensemble-chorus", "Ensemble Chorus", GearCategory::Stomp, "Modulation",
         "Chorus lento e largo dos anos 70, para limpos com brilho.",
-        {module("Chorus", {{"rate", 0.5f}, {"depth", 0.65f}, {"mix", 0.5f}})}));
+        {module("Chorus", {{"rate", 0.8f}, {"depth", 1.0f}, {"mix", 0.5f}})}));
 
     // No espírito do Holy Grail (By the Way, Stadium Arcadium) no modo hall:
     // cauda longa e escura, por baixo do som.
@@ -242,7 +242,7 @@ void addStomps(std::vector<GearModel>& models)
     // do próprio Chorus — ver o construtor de GearLibrary.
     models.push_back(gear("stomp.blue-chorus", "Blue Chorus", GearCategory::Stomp, "Modulation",
         "Chorus clássico dos anos 80: uma cópia levemente desafinada que ondula junto com o som.",
-        {module("Chorus", {{"rate", 0.8f}, {"depth", 0.5f}, {"mix", 0.5f}})}));
+        {module("Chorus", {{"rate", 1.5f}, {"depth", 0.8f}, {"mix", 0.5f}})}));
 
     models.push_back(gear("stomp.rotovibe", "Rotovibe", GearCategory::Stomp, "Modulation",
         "Vibe de quatro estágios: prancha controla a velocidade; alterna Chorus e Vibrato.",

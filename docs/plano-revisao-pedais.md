@@ -413,7 +413,14 @@ O atraso foi medido com impulsos a cada 10 ms, Mix 1 e interpolação parabólic
 | Atraso mínimo / máximo | 5,00 / 9,55 ms | 4,00 / 5,55 ms | 5,00 / 8,50 ms | 4,14 / 5,31 ms |
 | Desafinação máxima | 12,33 cents | 4,10 cents | 15,16 cents | 5,22 cents |
 
-Pela fórmula, a desafinação revisada é de 3,75 e 4,23 cents, e a diferença vem da derivada medida em passos de 10 ms. Com Rate e Depth no máximo, a varredura chega a cerca de 49 cents. Os padrões ficaram mais sutis que antes, e a escuta deve dizer se Rate ou Depth padrão precisam subir. Na DI com notas A2 e D3, o RMS ficou 3,51 dB abaixo da entrada no Ensemble e 3,49 dB no Blue, como esperado na soma de seco e molhado meio a meio. O arquivo `ensemble-depois-blue.wav`, em `audio/previews/chorus/medicoes/`, toca os dois padrões em sequência. [Ferramenta de auditoria](../tools/chorus_audit.cpp)
+Pela fórmula, a desafinação revisada é de 3,75 e 4,23 cents, e a diferença vem da derivada medida em passos de 10 ms. Com Rate e Depth no máximo, a varredura chega a cerca de 49 cents. Na DI com notas A2 e D3, o RMS ficou 3,51 dB abaixo da entrada no Ensemble e 3,49 dB no Blue, como esperado na soma de seco e molhado meio a meio. O arquivo `ensemble-depois-blue.wav`, em `audio/previews/chorus/medicoes/`, toca os dois padrões em sequência. [Ferramenta de auditoria](../tools/chorus_audit.cpp)
+
+Com o clock do BBD, os padrões anteriores desafinavam só 4 a 5 cents. Para voltar à faixa de antes e separar os dois pedais, o Ensemble passou a Rate 0,8 Hz e Depth 1, lento e largo, e o Blue a Rate 1,5 Hz e Depth 0,8, mais ondulado. Os dois valores de Rate ficam na faixa de 0,3 a 3,5 Hz do CE-2. Presets salvos guardam os próprios valores e não mudam. Medição com os novos padrões:
+
+| Pedal | Rate / Depth | Atraso mínimo / máximo | Desafinação máxima | RMS na DI |
+| --- | ---: | ---: | ---: | ---: |
+| Ensemble | 0,8 Hz / 1 | 3,73 / 6,21 ms | 11,86 cents | −3,43 dB |
+| Blue | 1,5 Hz / 0,8 | 3,89 / 5,79 ms | 14,72 cents | −3,51 dB |
 
 ```sh
 cmake --build build-release --target ibifx_chorus_audit
