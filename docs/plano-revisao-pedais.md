@@ -420,6 +420,29 @@ cmake --build build-release --target ibifx_chorus_audit
 ./build-release/ibifx_chorus_audit audio/previews/chorus/medicoes-nova <di-mono.wav>
 ```
 
+## Rodada 4 — Rotovibe
+
+O `stomp.rotovibe` segue o Uni-Vibe com prancha de velocidade. A referência é o modelo de Darabundit, Wedelich e Bischoff, medido num Shin-ei original. Os quatro estágios têm capacitores de 15 nF, 220 nF, 470 pF e 4,7 nF, cada um com seu LDR em série com um resistor, todos iluminados pela mesma lâmpada. Cada estágio soma o lado invertido, com ganho β perto de 1,1, e o não invertido, com ganho α perto de 1, pelo capacitor de bloqueio. Com α diferente de β e o bloqueio finito, a resposta vira uma prateleira de agudos. Os autores ligam essa prateleira à pulsação do modo chorus. A prancha vai de 0 a 7,6 Hz, e Intensity escala a tensão do LFO na lâmpada. [Digital Grey Box Model of the Uni-Vibe, DAFx 2019](https://ccrma.stanford.edu/~champ/files/DAFx2019_paper_31.pdf) · [A tecnologia do Univibe](http://www.geofex.com/article_folders/univibe/univtech.htm)
+
+A receita anterior usava quatro all-pass ideais com cortes a 0,55, 0,9, 1,45 e 2,3 vezes um centro de 700 Hz, varrido em oitavas por um seno, com a prancha de 0,3 a 7 Hz. O módulo `Rotovibe` agora usa por estágio o capacitor, α, β e a faixa de resistência dos LDRs da tabela 1 do artigo, com 4,7 kΩ em série e capacitor de bloqueio de 1 µF. O bloqueio foi estimado a partir da resposta do primeiro estágio publicada no artigo. Cada estágio é discretizado pela transformada bilinear com pré-distorção no seu corte. A luz da lâmpada segue o LFO senoidal multiplicado por Intensity, com 10 ms para acender e 50 ms para apagar. A resistência do LDR cai em escala logarítmica do máximo ao mínimo medidos. Os coeficientes são atualizados a cada 16 amostras com interpolação linear. A prancha vai agora de 0,3 a 7,6 Hz. As tabelas de resistência medidas, a interação entre Speed e Intensity e a clipagem dos estágios ficaram fora do modelo, e as constantes da lâmpada são aproximações. Os parâmetros mantêm nomes e faixas.
+
+Os vales do modo Chorus foram medidos como no Orange Swirl. A velocidade e a desafinação vêm do modo Vibrato, com um seno de 1 kHz e a fase demodulada em janelas de um período.
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Velocidade com a prancha em 0 / 0,35 / 1 | 0,30 / 0,90 / 7,00 Hz | 0,30 / 0,93 / 7,60 Hz |
+| Desafinação no Vibrato, prancha em 0 / 0,35 / 1 | 1,59 / 4,79 / 37,40 cents | 1,38 / 4,25 / 27,81 cents |
+| Desafinação com Intensity 0,3 / 0,7 / 1 | 2,05 / 4,79 / 6,85 cents | 0,95 / 4,25 / 6,51 cents |
+| Vale grave no Chorus, prancha em 0,35 | 117 a 727 Hz | 47 a 867 Hz |
+| RMS da DI no Chorus / Vibrato | −3,40 / 0,00 dB | −1,71 / +1,81 dB |
+
+Na velocidade máxima a lâmpada não apaga por inteiro entre os ciclos, e a desafinação cai de 37 para 28 cents. Com Intensity 0,3, nenhum vale passou de −6 dB, e a modulação ficou suave. Os estágios espalhados fazem os vales entrarem e saírem do espectro, como descreve o artigo, e o vale mais fundo muitas vezes fica perto do limite inferior de 47 Hz da análise. A prateleira dos quatro estágios levanta os agudos e o nível da DI. O pedal original compensa isso com o controle Volume, que o IbiFX não tem. O arquivo `chorus-depois-vibrato.wav`, em `audio/previews/rotovibe/medicoes/`, toca os dois modos com a mesma DI. [Ferramenta de auditoria](../tools/rotovibe_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_rotovibe_audit
+./build-release/ibifx_rotovibe_audit audio/previews/rotovibe/medicoes-nova <di-mono.wav>
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
