@@ -26,6 +26,7 @@
 #include "Preset.h"
 #include "DiLooper.h"
 #include "PresetManager.h"
+#include "Rotovibe.h"
 #include "Wah.h"
 
 namespace
@@ -2022,10 +2023,14 @@ void DesktopUI::drawGearPanel(std::size_t segmentIndex, const GearModel& model)
                               static_cast<double>(std::fabs(value) * 100.0f));
         }
         else if (model.id == "stomp.rotovibe" && control.parameterId == "position")
-            std::snprintf(scale, sizeof(scale), "%.1f Hz",
-                          0.3 * std::pow(7.0 / 0.3, static_cast<double>(value)));
+            std::snprintf(scale, sizeof(scale), "%.1f Hz", Rotovibe::rateForPosition(value));
         else if (model.id == "stomp.chrome-wah" && control.parameterId == "position")
-            std::snprintf(scale, sizeof(scale), "%.0f Hz", static_cast<double>(Wah::centerFrequency(value)));
+        {
+            // A chave Baixo desce a varredura uma oitava.
+            std::size_t rangeParameter = 0, rangeIndex = 0;
+            const float range = flatIndexFor(moduleIndex, "range", rangeParameter, rangeIndex) ? m_targets[rangeIndex] : 0.0f;
+            std::snprintf(scale, sizeof(scale), "%.0f Hz", static_cast<double>(Wah::centerFrequency(value, range)));
+        }
         else if (model.id == "stomp.gate" && control.parameterId == "release")
             std::snprintf(scale, sizeof(scale), "%.0f ms", static_cast<double>(value) * 1000.0);
         else

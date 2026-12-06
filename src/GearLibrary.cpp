@@ -126,7 +126,11 @@ void addStomps(std::vector<GearModel>& models)
                                                     module("Gain", {{"gain", 1.2f}})};
     const std::vector<GearControl> screamerControls{control("Drive", 1, "drive", 0.0f, 1.0f),
                                                     control("Tone", 2, "tone", 0.0f, 1.0f),
-                                                    control("Level", 3, "gain", 0.0f, 3.0f)};
+                                                    control("Level", 3, "gain", 0.0f, 3.0f),
+                                                    // Opção do IbiFX, fora do TS808: em 20 Hz só
+                                                    // bloqueia DC; subindo, enxuga o grave antes da
+                                                    // clipagem para um amp já saturado.
+                                                    control("Low Cut", 0, "frequency", 20.0f, 900.0f)};
     models.push_back(gear("stomp.green-screamer", "Green Screamer", GearCategory::Stomp, "Overdrive",
         "Overdrive de médios salientes: clipagem suave simétrica e Tone ativo do circuito do TS808.", screamer));
     models.back().controls = screamerControls;

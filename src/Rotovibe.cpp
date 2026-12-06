@@ -28,10 +28,11 @@ constexpr double kBlockCap = 1e-6;
 constexpr double kLightRise = 0.010;
 constexpr double kLightFall = 0.050;
 
-double rateForPosition(float position)
+}
+
+double Rotovibe::rateForPosition(float position)
 {
     return kMinRate * std::pow(kMaxRate / kMinRate, static_cast<double>(std::clamp(position, 0.0f, 1.0f)));
-}
 }
 
 Rotovibe::Rotovibe()

@@ -26,6 +26,9 @@ public:
     void reset() override;
     void process(std::vector<float>& buffer) override;
 
+    // Velocidade do LFO, em Hz, na posição da prancha (0,3 a 7,6 Hz).
+    static double rateForPosition(float position);
+
 private:
     struct Stage
     {

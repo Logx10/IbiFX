@@ -560,7 +560,7 @@ O `estagios.csv` registra pico, RMS, média do sinal, amostras acima de 0 dBFS e
 
 ### Consolidação no ID principal
 
-A rodada 1 fecha com uma só receita no `stomp.green-screamer`, a do Green Screamer 808 com Tone ativo: passa-alta de DC em 20 Hz, `ScreamerDrive`, `ScreamerTone` e `Gain`. Os controles são Drive, Tone e Level, como no TS808, com padrões 0,25, 0,5 e 1,2. O Low Cut ajustável saiu do painel, porque o passa-alta de 720 Hz na realimentação já faz o papel que o filtro de 400 Hz aproximava. As variantes `stomp.green-screamer-symmetric` e `stomp.green-screamer-808` saíram do catálogo. O ID `stomp.green-screamer-808-circuit` continua resolvendo para a mesma receita, fora do navegador, para receitas que ainda o citam.
+A rodada 1 fecha com uma só receita no `stomp.green-screamer`, a do Green Screamer 808 com Tone ativo: passa-alta de DC em 20 Hz, `ScreamerDrive`, `ScreamerTone` e `Gain`. Os controles são Drive, Tone e Level, como no TS808, com padrões 0,25, 0,5 e 1,2. O Low Cut continua como opção do IbiFX, de 20 a 900 Hz no passa-alta de entrada. O padrão de 20 Hz só bloqueia DC, porque o passa-alta de 720 Hz na realimentação já faz o papel que o filtro fixo de 400 Hz aproximava. Subir o Low Cut enxuga o grave antes da clipagem, para empurrar um amp já saturado. As variantes `stomp.green-screamer-symmetric` e `stomp.green-screamer-808` saíram do catálogo. O ID `stomp.green-screamer-808-circuit` continua resolvendo para a mesma receita, fora do navegador, para receitas que ainda o citam.
 
 Presets com qualquer uma das quatro variantes, por item da cadeia ou por rig antigo, abrem como `stomp.green-screamer`:
 

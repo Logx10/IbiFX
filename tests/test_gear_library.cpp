@@ -446,6 +446,9 @@ void testGreenScreamerVariantsMigrateToOneModel()
     check(listed == 1 && library.find("stomp.green-screamer-symmetric") == nullptr
           && library.find("stomp.green-screamer-808") == nullptr && alias != nullptr && alias->hidden,
           "catalogo lista um Green Screamer e mantem o ID do 808 fora do navegador");
+    const auto& controls = library.find("stomp.green-screamer")->controls;
+    check(controls.size() == 4 && controls[3].label == "Low Cut" && controls[3].moduleOffset == 0
+          && controls[3].minValue == 20.0f, "Low Cut opcional parte do bloqueio de DC");
 
     const auto parameter = [](const Preset& preset, std::size_t module, const char* id) {
         for (const auto& [key, value] : preset.modules.at(module).parameters)
