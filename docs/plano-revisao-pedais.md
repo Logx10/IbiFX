@@ -469,6 +469,27 @@ cmake --build build-release --target ibifx_echo_audit
 ./build-release/ibifx_echo_audit audio/previews/analog-echo/medicoes-nova
 ```
 
+## Rodada 5 — Chapel Reverb e Spring Room
+
+O `stomp.chapel-reverb`, inspirado no modo hall do Holy Grail, e o `stomp.spring-room`, inspirado num reverb de mola de amplificador, usam o mesmo módulo `Reverb`. É um Schroeder com quatro combs amortecidos em paralelo e dois all-pass em série, com tempos do Freeverb. O Chapel usa Decay 0,8, Damping 0,45 e Mix 0,3. O Spring Room usa Decay 0,45, Damping 0,72 e Mix 0,22. Os reverbs de rack usam o mesmo módulo. A rodada mediu os dois pedais sem mudar o DSP.
+
+A resposta ao impulso foi gravada com Mix 1 a 48 kHz. O RT60 vem da reta entre −5 e −25 dB da integração reversa de Schroeder, em passa-faixas com Q 1,4. A densidade conta os picos acima de 1% do maior valor nos primeiros 100 ms. O instante de meia energia por banda mostra se uma faixa chega antes da outra, como no "chirp" de dispersão de uma mola real.
+
+| Medição | Chapel Reverb | Spring Room |
+| --- | ---: | ---: |
+| RT60 em 250 Hz / 1 kHz / 4 kHz | 0,91 / 0,79 / 0,56 s | 0,22 / 0,23 / 0,17 s |
+| Picos distintos nos primeiros 100 ms | 153 | 144 |
+| Meia energia em 500 Hz / 4 kHz | 80,5 / 62,3 ms | 53,4 / 51,7 ms |
+
+A cauda do Chapel escurece, com 4 kHz caindo 39% mais rápido que 250 Hz. A duração fica abaixo de um segundo, curta para um hall descrito como de cauda longa. O Spring Room cumpre a proposta de ambiência curta. As duas bandas chegam juntas, porém, e o módulo não reproduz a dispersão nem o "drip" de uma mola. Cerca de 150 reflexões distintas nos primeiros 100 ms é pouco para um reverb denso, efeito dos quatro combs. As respostas ao impulso estão em `audio/previews/reverbs/medicoes/`.
+
+Ficam em aberto três decisões. Alongar o hall, com Decay maior ou mais combs, muda também os reverbs de rack se for feito no módulo compartilhado. Dar caráter de mola ao Spring Room pede um DSP dedicado, com all-pass dispersivos. Medir uma unidade de Holy Grail ajudaria a fixar o alvo do hall. [Ferramenta de auditoria](../tools/reverb_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_reverb_audit
+./build-release/ibifx_reverb_audit audio/previews/reverbs/medicoes-nova
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
