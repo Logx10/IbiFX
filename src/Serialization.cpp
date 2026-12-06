@@ -192,6 +192,14 @@ void migrateAnalogEcho(Preset::ModuleState& module)
         if (id == "time") value = std::clamp(value, 0.02f, 0.6f);
 }
 
+// O Chapel Reverb e o Spring Room deixaram o Reverb compartilhado com os
+// racks: o primeiro virou o HallReverb e o segundo o SpringReverb, com os
+// mesmos parâmetros.
+void migrateStompReverb(Preset::ModuleState& module, const char* type)
+{
+    if (module.type == "Reverb") module.type = type;
+}
+
 void migrateCleanBoost(Preset::ModuleState& module)
 {
     if (module.type != "Gain") return;
@@ -328,7 +336,8 @@ void migrateLegacyOrderedStomps(Preset& preset)
     const auto needsOrderedMigration = [](const std::string& id) {
         return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian"
             || id == "stomp.bakersfield-fuzz" || id == "stomp.orange-squeeze"
-            || id == "stomp.iron-clamp" || id == "stomp.analog-echo" || isGreenScreamer(id);
+            || id == "stomp.iron-clamp" || id == "stomp.analog-echo" || isGreenScreamer(id)
+            || id == "stomp.chapel-reverb" || id == "stomp.spring-room";
     };
     if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
         return;
@@ -352,6 +361,8 @@ void migrateLegacyOrderedStomps(Preset& preset)
         if (id == "stomp.orange-squeeze") migrateOrangeSqueezeAt(preset, first);
         if (id == "stomp.iron-clamp") migrateIronClampAt(preset, first);
         if (id == "stomp.analog-echo") migrateAnalogEcho(preset.modules[first]);
+        if (id == "stomp.chapel-reverb") migrateStompReverb(preset.modules[first], "HallReverb");
+        if (id == "stomp.spring-room") migrateStompReverb(preset.modules[first], "SpringReverb");
         for (std::size_t i = 0; i < model->modules.size(); ++i)
             if (preset.modules[first + i].type != model->modules[i].type)
                 return;
@@ -382,6 +393,10 @@ void migrateStomps(Preset& preset)
                 migrateCleanBoost(preset.modules[first]);
             if (item.gearId == "stomp.analog-echo" && item.moduleCount == 1)
                 migrateAnalogEcho(preset.modules[first]);
+            if (item.gearId == "stomp.chapel-reverb" && item.moduleCount == 1)
+                migrateStompReverb(preset.modules[first], "HallReverb");
+            if (item.gearId == "stomp.spring-room" && item.moduleCount == 1)
+                migrateStompReverb(preset.modules[first], "SpringReverb");
             if (item.gearId == "stomp.round-fuzz" && item.moduleCount == 2
                 && migrateRoundFuzzAt(preset, first))
                 item.moduleCount = 1;

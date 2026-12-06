@@ -230,7 +230,7 @@ void addStomps(std::vector<GearModel>& models)
     // cauda longa e escura, por baixo do som.
     models.push_back(gear("stomp.chapel-reverb", "Chapel Reverb", GearCategory::Stomp, "Reverb",
         "Reverb de pedal com cauda longa e escura, no modo hall.",
-        {module("Reverb", {{"decay", 0.8f}, {"damping", 0.45f}, {"mix", 0.3f}})}));
+        {module("HallReverb", {{"decay", 0.8f}, {"damping", 0.45f}, {"mix", 0.3f}})}));
 
     // Um módulo só: os oito knobs (sete bandas + Level) saem automáticos das
     // faixas do próprio GraphicEQ. Tudo em 0 dB é o pedal flat.
@@ -254,9 +254,11 @@ void addStomps(std::vector<GearModel>& models)
         "Delay de pedal escuro e curto para base e solos.",
         {module("AnalogEcho", {{"time", 0.32f}, {"feedback", 0.38f}, {"mix", 0.28f}})}));
 
+    // Tanque de duas molas pelo modelo paramétrico de Välimäki, Parker e
+    // Abel: cada passagem chega como um chirp, graves antes dos agudos.
     models.push_back(gear("stomp.spring-room", "Spring Room", GearCategory::Stomp, "Reverb",
-        "Ambiência curta inspirada em reverb de mola de amplificador.",
-        {module("Reverb", {{"decay", 0.45f}, {"damping", 0.72f}, {"mix", 0.22f}})}));
+        "Reverb de mola de amplificador, curto e com o drip das molas.",
+        {module("SpringReverb", {{"decay", 0.45f}, {"damping", 0.72f}, {"mix", 0.22f}})}));
 }
 
 // Os amplis: a MESMA estrutura (filtro de entrada -> ganho -> Preamp ->

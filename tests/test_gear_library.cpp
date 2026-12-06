@@ -25,6 +25,7 @@
 #include "IronClamp.h"
 #include "OrangeSqueeze.h"
 #include "Preset.h"
+#include "HallReverb.h"
 #include "ScreamerDrive.h"
 #include "ScreamerTone.h"
 #include "Serialization.h"
@@ -1334,6 +1335,91 @@ void testIronClampDetectorBlendAndPresetMigration()
     check(finite, "saida finita com rajadas e automacao");
 }
 
+void testStompReverbsHaveTheirOwnTails()
+{
+    std::cout << "Chapel Reverb e Spring Room: hall longo, chirp de mola e migracao\n";
+    const GearLibrary library;
+    const auto migrated = preset::deserialize(
+        "preset antigo\nitem stomp.chapel-reverb 1\nitem stomp.spring-room 1\nitem rack.hall 1\n"
+        "module Reverb 1\nparam decay 0.8\nparam damping 0.45\nparam mix 0.3\n"
+        "module Reverb 0\nparam decay 0.45\nparam damping 0.72\nparam mix 0.22\n"
+        "module Reverb 0\nparam decay 0.85\nparam damping 0.3\nparam mix 0.35\n");
+    check(migrated.modules[0].type == "HallReverb" && migrated.modules[0].bypassed
+          && migrated.modules[1].type == "SpringReverb" && migrated.modules[2].type == "Reverb"
+          && migrated.modules[1].parameters[0].second == 0.45f,
+          "pedais trocam de modulo com os mesmos valores e o rack fica no Reverb");
+
+    // Passa-faixa RBJ (Q = 1,4) e RT60 pela reta de -5 a -25 dB de Schroeder.
+    const auto band = [](const std::vector<float>& x, double rate, double hz) {
+        const double w0 = 6.283185307179586 * hz / rate;
+        const double alpha = std::sin(w0) / 2.8;
+        const double a0 = 1.0 + alpha;
+        const double b0 = alpha / a0, a1 = -2.0 * std::cos(w0) / a0, a2 = (1.0 - alpha) / a0;
+        std::vector<double> y(x.size());
+        double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+        for (std::size_t i = 0; i < x.size(); ++i)
+        {
+            y[i] = b0 * x[i] - b0 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x[i];
+            y2 = y1;
+            y1 = y[i];
+        }
+        return y;
+    };
+    const auto rt60 = [](const std::vector<double>& y, double rate) {
+        std::vector<double> curve(y.size());
+        double sum = 0.0;
+        for (std::size_t i = y.size(); i-- > 0;) curve[i] = sum += y[i] * y[i];
+        double t5 = -1.0;
+        for (std::size_t i = 0; i < curve.size(); ++i)
+        {
+            const double level = 10.0 * std::log10(std::max(curve[i] / curve.front(), 1e-30));
+            if (t5 < 0.0 && level <= -5.0) t5 = static_cast<double>(i) / rate;
+            if (level <= -25.0) return 3.0 * (static_cast<double>(i) / rate - t5);
+        }
+        return 0.0;
+    };
+    const auto halfEnergy = [](const std::vector<double>& y) {
+        double total = 0.0;
+        for (double v : y) total += v * v;
+        double sum = 0.0;
+        for (std::size_t i = 0; i < y.size(); ++i)
+            if ((sum += y[i] * y[i]) >= 0.5 * total) return i;
+        return y.size();
+    };
+    const auto impulse = [&](const char* id, double rate, int blockSize, float decay) {
+        ModuleChain chain;
+        preset::apply(library.buildSignalChain({id}, id), chain);
+        chain.moduleAt(0).findParameter("mix")->setValue(1.0f);
+        if (decay >= 0.0f) chain.moduleAt(0).findParameter("decay")->setValue(decay);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& x = input.channels.emplace_back(static_cast<std::size_t>(5.0 * rate), 0.0f);
+        x[0] = 1.0f;
+        return offline::processFile(input, chain, blockSize).channels.front();
+    };
+
+    for (const double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const std::string hz = " em " + std::to_string(static_cast<int>(rate)) + " Hz";
+        const auto hall = impulse("stomp.chapel-reverb", rate, 128, -1.0f);
+        const double mid = rt60(band(hall, rate, 1000.0), rate);
+        const double treble = rt60(band(hall, rate, 4000.0), rate);
+        check(std::abs(mid / HallReverb::rt60ForDecay(0.8f) - 1.0) < 0.15 && treble < 0.85 * mid,
+              "hall com o RT60 do Decay e cauda mais escura nos agudos" + hz);
+
+        const auto spring = impulse("stomp.spring-room", rate, 64, -1.0f);
+        check(halfEnergy(band(spring, rate, 4000.0)) > halfEnergy(band(spring, rate, 500.0)) + rate * 0.003,
+              "na mola os agudos chegam pelo menos 3 ms depois dos graves" + hz);
+
+        bool finite = true;
+        for (const char* id : {"stomp.chapel-reverb", "stomp.spring-room"})
+            for (float v : impulse(id, rate, 128, 1.0f)) finite = finite && std::isfinite(v) && std::abs(v) < 4.0f;
+        check(finite, "Decay maximo continua finito e limitado" + hz);
+    }
+}
+
 void testAnalogEchoDarkensRepeatsAndGlides()
 {
     std::cout << "Analog Echo: repeticoes escurecem, Time desliza e migracao\n";
@@ -1695,6 +1781,7 @@ int main()
     testOrangeSqueezeCircuitAndPresetMigration();
     testIronClampDetectorBlendAndPresetMigration();
     testAnalogEchoDarkensRepeatsAndGlides();
+    testStompReverbsHaveTheirOwnTails();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();

@@ -490,12 +490,34 @@ A resposta ao impulso foi gravada com Mix 1 a 48 kHz. O RT60 vem da reta entre �
 
 A cauda do Chapel escurece, com 4 kHz caindo 39% mais rápido que 250 Hz. A duração fica abaixo de um segundo, curta para um hall descrito como de cauda longa. O Spring Room cumpre a proposta de ambiência curta. As duas bandas chegam juntas, porém, e o módulo não reproduz a dispersão nem o "drip" de uma mola. Cerca de 150 reflexões distintas nos primeiros 100 ms é pouco para um reverb denso, efeito dos quatro combs. As respostas ao impulso estão em `audio/previews/reverbs/medicoes/`.
 
-Ficam em aberto três decisões. Alongar o hall, com Decay maior ou mais combs, muda também os reverbs de rack se for feito no módulo compartilhado. Dar caráter de mola ao Spring Room pede um DSP dedicado, com all-pass dispersivos. Medir uma unidade de Holy Grail ajudaria a fixar o alvo do hall. [Ferramenta de auditoria](../tools/reverb_audit.cpp)
+Alongar o hall no módulo compartilhado mudaria também os reverbs de rack, e o caráter de mola pedia DSP dedicado. A revisão abaixo deu um módulo próprio a cada pedal. [Ferramenta de auditoria](../tools/reverb_audit.cpp)
 
 ```sh
 cmake --build build-release --target ibifx_reverb_audit
-./build-release/ibifx_reverb_audit audio/previews/reverbs/medicoes-nova
+./build-release/ibifx_reverb_audit audio/previews/reverbs/medicoes-nova \
+  audio/previews/orange-squeeze-dynacomp/medicoes/frase-di.wav
 ```
+
+### DSP próprio para o Chapel e o Spring Room
+
+Os dois pedais deixaram o `Reverb`, que continua só nos racks. Os parâmetros mantêm nomes, faixas e padrões, e Decay passou a valer RT60 = 0,4 × 10^Decay segundos, de 0,4 a 4 s.
+
+O Chapel usa o `HallReverb`. É uma rede de atrasos com realimentação de oito linhas, de 32 a 74 ms, com matriz de Householder. Antes da rede entram um pré-atraso de 12 ms e quatro all-pass difusores com os tempos de Dattorro. Cada linha tem um filtro de um polo calculado para dar o RT60 do Decay em DC e, pelo Damping, um RT60 menor em 4 kHz, até 15% do primeiro. Duas linhas variam o tempo em 0,25 ms a 0,37 Hz para desfazer o timbre metálico. [Dattorro, "Effect Design, Part 1"](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) · [Jot, redes com filtros de absorção](https://ccrma.stanford.edu/~jos/pasp/FDN_Reverberation.html)
+
+O Spring Room usa o `SpringReverb`, pelo modelo paramétrico de Välimäki, Parker e Abel. Cada uma das duas molas, com trânsito de 36,7 e 43,1 ms, é uma realimentação com uma cascata de 100 all-pass de primeira ordem esticados, com z^-1 trocado por z^-K. Com K = fs/(2 × 4,4 kHz) e coeficiente 0,4, o atraso de grupo cresce de DC até a transição, então cada passagem pela mola chega como um chirp ascendente: graves antes, agudos depois. Um passa-baixa de segunda ordem logo abaixo da transição tira a parte refletida acima dela. O Damping é um passa-baixa de um polo na realimentação, de 8 kHz a 1,2 kHz, e um passa-alta de 120 Hz na entrada imita o transdutor. A transição de 4,4 kHz e o coeficiente são valores típicos, não medidos num tanque. [Parametric Spring Reverberation Effect](https://aes.org/publications/elibrary/elibrary-page/?id=15511) · [Calibração automática do modelo, DAFx-11](https://www.dafx.de/paper-archive/2011/Papers/39_e.pdf) · [Estruturas eficientes de dispersão](https://www.semanticscholar.org/paper/Efficient-Dispersion-Generation-Structures-for-Parker/76eee55195020e2833dd29b5965c0d4b3a82f355)
+
+O ganho do molhado de cada módulo iguala o RMS do molhado puro na frase DI ao do `Reverb` anterior nos padrões, para o Mix manter o mesmo peso. Presets com os dois pedais, por item da cadeia ou rig antigo, trocam de módulo ao abrir, com os mesmos valores e o bypass preservado. Os presets com reverbs de rack não mudam.
+
+| Medição, padrões do catálogo | Chapel anterior | Chapel revisado | Spring anterior | Spring revisado |
+| --- | ---: | ---: | ---: | ---: |
+| RT60 em 250 Hz / 1 kHz / 4 kHz | 0,91 / 0,79 / 0,56 s | 2,52 / 2,41 / 1,72 s | 0,22 / 0,23 / 0,17 s | 0,95 / 0,75 / 0,41 s |
+| Picos distintos nos primeiros 100 ms | 153 | 500 | 144 | 322 |
+| Meia energia em 500 Hz / 4 kHz | 80,5 / 62,3 ms | 176,0 / 138,8 ms | 53,4 / 51,7 ms | 49,5 / 56,1 ms |
+| RMS do molhado na frase DI | −21,51 dBFS | −21,51 dBFS | −27,29 dBFS | −27,29 dBFS |
+
+O hall passou a durar cerca de 2,5 s, com os 4 kHz caindo 32% mais rápido que os 250 Hz, e a densidade inicial triplicou. Na mola, os 4 kHz agora chegam 6,7 ms depois dos 500 Hz, onde antes chegavam 1,7 ms antes. A cauda fica perto de 1 s, a de um tanque curto. Os testes conferem o RT60 do hall pelo Decay, a cauda mais escura, o atraso dos agudos na mola e a saída finita com Decay máximo, em 44,1, 48 e 96 kHz.
+
+Na frase de 17,8 s, o render pelo CLI levou 0,16 s com o hall e 0,43 s com a mola, contra 0,085 s com o `Reverb`. As 200 seções all-pass da mola custam cerca de 2% de um núcleo. Em `audio/previews/reverbs/revisao/` ficam as respostas ao impulso e a frase de cada versão. Lá estão também `etereo-anterior.wav` e `etereo-revisado.wav`, o preset do usuário com Spring Room antes e depois da migração.
 
 ## Piloto Green Screamer
 

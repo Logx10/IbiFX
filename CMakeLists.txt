@@ -168,6 +168,8 @@ add_library(ibifx_core STATIC
     src/TapeFinish.cpp
     src/ScreamerDrive.cpp
     src/ScreamerTone.cpp
+    src/HallReverb.cpp
+    src/SpringReverb.cpp
     src/RodentFilter.cpp
     src/RodentDrive.cpp
     src/OrangeTurbo.cpp

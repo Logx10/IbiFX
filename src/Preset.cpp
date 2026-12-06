@@ -39,6 +39,8 @@
 #include "BakersfieldFuzz.h"
 #include "ScreamerDrive.h"
 #include "ScreamerTone.h"
+#include "HallReverb.h"
+#include "SpringReverb.h"
 #include "SoftClipper.h"
 #include "TapeFinish.h"
 #include "ToneStack.h"
@@ -59,6 +61,8 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "TapeFinish") return std::make_unique<TapeFinish>();
     if (type == "ScreamerDrive") return std::make_unique<ScreamerDrive>();
     if (type == "ScreamerTone") return std::make_unique<ScreamerTone>();
+    if (type == "HallReverb") return std::make_unique<HallReverb>();
+    if (type == "SpringReverb") return std::make_unique<SpringReverb>();
     if (type == "RodentFilter") return std::make_unique<RodentFilter>();
     if (type == "RodentDrive") return std::make_unique<RodentDrive>();
     if (type == "OrangeTurbo") return std::make_unique<OrangeTurbo>();
