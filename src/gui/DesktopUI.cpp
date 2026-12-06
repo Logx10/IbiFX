@@ -2541,10 +2541,10 @@ void DesktopUI::drawSkinnedGear(std::size_t segmentIndex, const GearModel& model
         if (ImGui::IsItemHovered() || ImGui::IsItemActive())
         {
             if (model.id == "stomp.gate" && control.parameterId == "release")
-                ImGui::SetTooltip("Release: %.0f ms\nMaior = fechamento mais lento, preservando a cauda.",
+                ImGui::SetTooltip("Release nominal: %.0f ms\nMaior = fechamento mais lento, preservando a cauda.",
                                   static_cast<double>(value) * 1000.0);
             else if (model.id == "stomp.gate" && control.parameterId == "threshold")
-                ImGui::SetTooltip("Threshold: %.1f dBFS\nAbaixe se notas fracas forem cortadas.",
+                ImGui::SetTooltip("Threshold: %.1f dBFS no detector\nAbaixe se notas fracas forem atenuadas.",
                                   static_cast<double>(amplitudeToDb(value)));
             else
             ImGui::SetTooltip("%s  %.1f", control.label.c_str(),
