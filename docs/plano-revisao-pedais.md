@@ -377,6 +377,27 @@ cmake --build build-release --target ibifx_phaser_audit
 ./build-release/ibifx_phaser_audit audio/previews/orange-swirl/medicoes-nova <di-mono.wav>
 ```
 
+## Rodada 4 — Silver Siren
+
+O `stomp.silver-siren` usa o `Flanger`: linha de atraso com interpolação de Hermite, LFO triangular de 0,07 a 10 Hz, atraso de 0,8 ms até 0,8 + Range × 5,2 ms, Color como realimentação positiva até 0,9 e mistura fixa meio a meio. A referência é o Deluxe Electric Mistress. Medições publicadas de uma unidade dão de 0,8 a 6 ms no modo flanger e LFO triangular de 0,07 a 10 Hz. A descrição do circuito coloca um passa-alta antes do BBD, tira a realimentação depois do passa-alta da saída do BBD, pelo trimmer e pelo potenciômetro COLOR, e filtra a mistura final para recuperar a resposta plana. Os cortes desses filtros e o máximo do trimmer não estão publicados, por isso a rodada mediu o módulo sem mudar o DSP. [Medições de uma unidade](https://forum.fractalaudio.com/threads/moaee-electric-mistress-flanger.76166/page-5) · [Como o Mistress funciona](http://www.metzgerralf.de/elekt/stomp/mistress/how.shtml)
+
+A medição repete o método do Orange Swirl: ruído branco, 24 realizações e janelas de Hann de 2.048 amostras a cada 10 ms. O primeiro vale do pente fica em 1/(2·atraso) e o segundo em 3/(2·atraso). A resolução de 23,4 Hz por bin limita o primeiro vale no grave, por isso o atraso máximo também foi estimado pelo segundo vale. Com Rate 0,3 Hz:
+
+| Range | Atraso mínimo | Atraso máximo pelo segundo vale | Atraso máximo nominal | Período |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0,79 ms | 0,80 ms | 0,80 ms | — |
+| 0,7 | 0,82 ms | 4,57 ms | 4,44 ms | 3,36 s |
+| 1 | 0,82 ms | 5,82 ms | 6,00 ms | 3,34 s |
+
+O segundo vale ficou em média 2,97 a 3,01 vezes o primeiro, como num pente de atraso simples. Color muda a ressonância. Com Range 0,7, o maior ganho entre os vales foi de +1,38, +4,37 e +14,45 dB com Color em 0, 0,5 e 0,9. A conta da mistura, 0,5·(1 + 1/(1 − Color)), dá +14,8 dB em 0,9. Os vales mais fundos ficaram em −29,58, −16,41 e −13,72 dB, porque a realimentação positiva enche os vales enquanto levanta os picos. Na DI, o RMS ficou em −3,94, −4,43 e −2,18 dB em relação à entrada, e o pico subiu de −10,18 para −5,13 dBFS entre Color 0 e 0,9.
+
+Com Rate 10 Hz, Range 1 e Color 0,9, rajadas de ruído com amplitude 1 produziram saída finita, com pico de 2,23. A ressonância de Color 0,9 chega ao topo do espectro porque o modelo não tem os filtros do BBD. A fonte não dá os cortes nem o máximo da realimentação para incluí-los, e a questão segue em aberto. [Ferramenta de auditoria](../tools/flanger_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_flanger_audit
+./build-release/ibifx_flanger_audit audio/previews/silver-siren/medicoes-nova <di-mono.wav>
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

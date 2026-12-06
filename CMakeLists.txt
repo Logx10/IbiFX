@@ -358,6 +358,11 @@ add_executable(ibifx_phaser_audit tools/phaser_audit.cpp)
 target_compile_options(ibifx_phaser_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_phaser_audit PRIVATE ibifx_core)
 
+# Mede atraso, Color e estabilidade do Silver Siren.
+add_executable(ibifx_flanger_audit tools/flanger_audit.cpp)
+target_compile_options(ibifx_flanger_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_flanger_audit PRIVATE ibifx_core)
+
 # O frontend desktop (Fase 12, AI_GUIDELINES §36) — Dear ImGui + SDL3, a
 # escolha registrada em docs/adr/0001-portabilidade-desktop-e-web.md: é a
 # única dupla em que o mesmo código C++ de interface roda numa janela
