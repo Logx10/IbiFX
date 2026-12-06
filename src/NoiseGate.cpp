@@ -1,54 +1,40 @@
 #include "NoiseGate.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "OnePole.h"
 
 namespace
 {
-// 2 ms: rápido o bastante para o ataque de uma nota tocada normalmente não
-// ser percebido como atrasado, devagar o bastante para não soar como um
-// clique de liga/desliga instantâneo. Não é ajustável ainda porque nenhum
-// caso de uso real pediu isso — abre-se um parâmetro quando houver um
-// problema concreto, não por antecipação.
-constexpr float kAttackSeconds = 0.002f;
+// C12/R22 condicionam apenas o detector. O áudio continua no caminho do VCA.
+constexpr float kDetectorTime = 47e-9f * 47000.0f;
+constexpr float kDecayCapacitance = 4.7e-6f; // C19
+constexpr float kDecaySeriesResistance = 4700.0f; // R29
+constexpr float kDecayPotResistance = 250000.0f; // VR2
+constexpr float kChargeTime = 0.00025f; // aproxima a carga rápida por IC4a/D11
+constexpr float kMinimumRelease = 0.01f;
+constexpr float kMaximumRelease = 1.0f;
 
-// 5 ms: curto o bastante para não atrasar perceptivelmente o
-// reconhecimento de uma nota nova, longo o bastante para filtrar o ripple
-// de retificação (|amostra|) até da corda mais grave da guitarra (Mi
-// grave, ~82 Hz — um ciclo inteiro dura 12 ms, e o sinal retificado tem
-// dois picos por ciclo, a cada 6 ms; 5 ms já atenua isso de forma
-// audível). Ver o comentário "A decisão é tomada em cima de um envelope"
-// em NoiseGate.h para o porquê deste estágio existir.
-constexpr float kEnvelopeSeconds = 0.005f;
+// Referência de nível do IbiFX para a retificação e o limite de excursão
+// de IC3b, expressos em relação ao Threshold do painel.
+constexpr float kDetectorScale = 0.92f;
+constexpr float kDetectorHeadroom = 1.8f;
+constexpr float kVcaClosedRatio = 0.5f;
+constexpr float kDischargeOffset = 0.12f; // aproxima a região de bloqueio de D9
 
-// O limiar de FECHAR é esta fração do limiar de abrir — metade da amplitude
-// é ~6 dB abaixo, a largura de banda de histerese típica de um gate de
-// hardware. Ver "HISTERESE" em NoiseGate.h.
-constexpr float kHysteresisRatio = 0.5f;
-
-// 50 ms totalmente aberto antes de o release começar — o bastante para o
-// espaço entre notas de uma passagem rápida não fechar o gate, curto o
-// bastante para o ruído não vazar perceptivelmente depois da última nota.
-// Ver "HOLD" em NoiseGate.h. Fixo pelo mesmo motivo de kAttackSeconds.
-constexpr float kHoldSeconds = 0.05f;
-
-// Só exige um novo ataque depois de a cauda ficar praticamente inaudível
-// (-100 dB de ganho). Durante o release uma nota ainda pode se recuperar.
-constexpr float kClosedGain = 0.00001f;
+float controlValue(const Parameter& parameter)
+{
+    const float value = parameter.value();
+    return std::isfinite(value) ? value : parameter.defaultValue();
+}
 }
 
 NoiseGate::NoiseGate()
 {
-    // -46 dBFS de amplitude é um ponto de partida mais permissivo para
-    // captadores passivos e palhetadas leves. O ruído da entrada varia:
-    // ajuste o threshold acima do piso real do seu instrumento, se preciso.
     m_parameters.emplace_back("threshold", "Threshold", 0.0f, 0.3f, 0.005f);
-
-    // 150 ms é rápido o bastante para não deixar o ruído ecoar por muito
-    // tempo depois que a nota para, devagar o bastante para a cauda de uma
-    // nota decaindo não ser cortada no meio.
-    m_parameters.emplace_back("release", "Release", 0.01f, 1.0f, 0.15f);
+    m_parameters.emplace_back("release", "Release", kMinimumRelease, kMaximumRelease, 0.15f);
+    prepare(44100.0, 0);
 }
 
 void NoiseGate::setThreshold(float newThreshold)
@@ -78,64 +64,52 @@ const char* NoiseGate::name() const
 
 void NoiseGate::prepare(double sampleRate, int /*blockSize*/)
 {
-    m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
-    m_attackCoeff = onePoleCoefficient(kAttackSeconds, m_sampleRate);
-    m_envelopeCoeff = onePoleCoefficient(kEnvelopeSeconds, m_sampleRate);
-    m_holdSamplesTotal = static_cast<int>(kHoldSeconds * m_sampleRate + 0.5);
+    m_sampleRate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 44100.0;
+    m_detectorPole = onePoleCoefficient(kDetectorTime, m_sampleRate);
+    m_chargeCoeff = onePoleCoefficient(kChargeTime, m_sampleRate);
+    m_threshold.prepare(m_sampleRate, kDefaultRampSeconds, controlValue(m_parameters[0]));
+    reset();
 }
 
 void NoiseGate::reset()
 {
-    m_gain = 0.0f;
-    m_envelope = 0.0f;
-    m_open = false;
-    m_holdSamplesLeft = 0;
+    m_threshold.snapTo(controlValue(m_parameters[0]));
+    m_detectorLow = m_controlVoltage = 0.0f;
 }
 
 void NoiseGate::process(std::vector<float>& buffer)
 {
-    const float thresholdValue = m_parameters[0].value();
-    const float closeThreshold = thresholdValue * kHysteresisRatio;
-
-    // Recalculado uma vez por bloco, não por amostra: o parâmetro só muda
-    // quando alguém mexe no controle, o que é raro comparado ao número de
-    // amostras num bloco (recalcular por amostra seria trabalho jogado
-    // fora, embora não seja errado).
-    const float releaseCoeff = onePoleCoefficient(m_parameters[1].value(), m_sampleRate);
+    m_threshold.setTarget(controlValue(m_parameters[0]));
+    const float position = (controlValue(m_parameters[1]) - kMinimumRelease) / (kMaximumRelease - kMinimumRelease);
+    const float decayTime = kDecayCapacitance * (kDecaySeriesResistance + kDecayPotResistance * position);
+    const float dischargeCoeff = onePoleCoefficient(decayTime, m_sampleRate);
 
     for (float& sample : buffer)
     {
-        // Segue o NÍVEL do sinal, não a amostra instantânea — é isto que
-        // evita o gate abrir/fechar a cada cruzamento de zero da onda. Ver
-        // o comentário em NoiseGate.h.
-        m_envelope += m_envelopeCoeff * (std::fabs(sample) - m_envelope);
+        if (!std::isfinite(sample)) sample = 0.0f;
+        const float detectorInput = std::clamp(sample, -9.0f, 9.0f);
+        const float ac = detectorInput - m_detectorLow;
+        m_detectorLow += m_detectorPole * ac;
 
-        // Uma nota já reconhecida pode recuperar volume acima do limiar
-        // inferior, inclusive DURANTE o release. Exigir de novo o limiar
-        // superior cortava bends que voltavam mais fracos depois de um vale.
-        const bool sustaining = m_envelope > thresholdValue
-            || (m_open && m_envelope >= closeThreshold);
-        if (sustaining)
+        const float level = m_threshold.nextValue();
+        if (level <= 0.0f)
         {
-            m_open = true;
-            m_holdSamplesLeft = m_holdSamplesTotal;
+            m_controlVoltage = 0.0f;
+            continue;
         }
 
-        // O nível precisa ficar abaixo do limiar de FECHAR por 50 ms
-        // CONSECUTIVOS. Vales isolados não podem consumir um hold acumulado.
-        const bool holding = m_open && m_holdSamplesLeft > 0;
-        const float target = sustaining || holding ? 1.0f : 0.0f;
-        if (!sustaining && m_holdSamplesLeft > 0)
-            --m_holdSamplesLeft;
-        const float coeff = target > m_gain ? m_attackCoeff : releaseCoeff;
+        // A tensão retificada carrega C19 por um caminho rápido e descarrega
+        // pelo resistor em série com Decay. A mesma tensão controla o VCA.
+        const float rectified = std::min(std::abs(ac) * kDetectorScale, level * kDetectorHeadroom);
+        if (rectified > m_controlVoltage)
+            m_controlVoltage += m_chargeCoeff * (rectified - m_controlVoltage);
+        else
+            m_controlVoltage += dischargeCoeff * std::min(0.0f, rectified + kDischargeOffset * level - m_controlVoltage);
 
-        m_gain += coeff * (target - m_gain);
-        if (target == 0.0f && m_gain < kClosedGain)
-        {
-            m_gain = 0.0f;
-            m_open = false;
-        }
-
-        sample *= m_gain;
+        // Aproxima a excursão linear do M5207L01 em torno da referência de
+        // abertura. Abaixo da faixa útil, o caminho de áudio fecha.
+        const float closedLevel = level * kVcaClosedRatio;
+        const float gain = std::clamp((m_controlVoltage - closedLevel) / (level - closedLevel), 0.0f, 1.0f);
+        sample *= gain;
     }
 }

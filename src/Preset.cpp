@@ -8,6 +8,7 @@
 #include "AsymmetricClipper.h"
 #include "Cabinet.h"
 #include "Chorus.h"
+#include "CleanBoost.h"
 #include "Clipper.h"
 #include "Compressor.h"
 #include "Delay.h"
@@ -21,18 +22,25 @@
 #include "LowPassFilter.h"
 #include "NoiseGate.h"
 #include "NamModel.h"
+#include "OrangeTurbo.h"
 #include "ParallelMarker.h"
 #include "Phaser.h"
 #include "Preamp.h"
 #include "PowerAmp.h"
 #include "Reverb.h"
+#include "RodentDrive.h"
+#include "RodentFilter.h"
 #include "Rotovibe.h"
+#include "RoundFuzz.h"
+#include "GreenSiberian.h"
+#include "BakersfieldFuzz.h"
 #include "ScreamerDrive.h"
 #include "ScreamerTone.h"
 #include "SoftClipper.h"
 #include "TapeFinish.h"
 #include "ToneStack.h"
 #include "Wah.h"
+#include "YellowDrive.h"
 
 namespace
 {
@@ -48,6 +56,14 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "TapeFinish") return std::make_unique<TapeFinish>();
     if (type == "ScreamerDrive") return std::make_unique<ScreamerDrive>();
     if (type == "ScreamerTone") return std::make_unique<ScreamerTone>();
+    if (type == "RodentFilter") return std::make_unique<RodentFilter>();
+    if (type == "RodentDrive") return std::make_unique<RodentDrive>();
+    if (type == "OrangeTurbo") return std::make_unique<OrangeTurbo>();
+    if (type == "YellowDrive") return std::make_unique<YellowDrive>();
+    if (type == "CleanBoost") return std::make_unique<CleanBoost>();
+    if (type == "RoundFuzz") return std::make_unique<RoundFuzz>();
+    if (type == "GreenSiberian") return std::make_unique<GreenSiberian>();
+    if (type == "BakersfieldFuzz") return std::make_unique<BakersfieldFuzz>();
     if (type == "AsymmetricClipper") return std::make_unique<AsymmetricClipper>();
     if (type == "NoiseGate") return std::make_unique<NoiseGate>();
     if (type == "Compressor") return std::make_unique<Compressor>();

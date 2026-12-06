@@ -1,6 +1,6 @@
 # Plano de revisão dos pedais do IbiFX
 
-Revisar os 21 pedais do [catálogo inicial](../src/GearLibrary.cpp) em rodadas pequenas, começando pelo Green Screamer. Cada rodada parte de um comportamento que queremos melhorar, registra como o pedal soa hoje e compara uma mudança com essa versão antes de incorporá-la.
+Revisar os 21 pedais do [catálogo inicial](../src/GearLibrary.cpp) em rodadas pequenas, começando pelo Green Screamer. Cada rodada parte de um comportamento que queremos melhorar, registra como o pedal soa hoje e compara uma mudança com essa versão antes de incorporá-la. A versão revisada substitui o mesmo ID no catálogo; as receitas antigas são usadas apenas nas auditorias e os presets salvos recebem migração quando a estrutura mudar.
 
 Para pedais inspirados em hardware, escolher a versão de referência e os comportamentos que queremos reproduzir. Usar manual para conferir controles, esquema ou estudo de circuito para orientar o DSP e medições de uma unidade física quando disponíveis. Quando a referência for inferida ou o pedal tiver proposta própria, definir primeiro o som e a função esperados no IbiFX. A [lista de assets](assets-equipamentos.md) serve como ponto de partida para identificar referências.
 
@@ -14,15 +14,15 @@ Para pedais inspirados em hardware, escolher a versão de referência e os compo
 
 ## Ordem de revisão
 
-Cada linha indica o que investigar e o que deve aparecer na medição ou na escuta. Um pedal pode sair da rodada com uma correção, uma variante ou apenas com o comportamento atual documentado.
+Cada linha indica o que investigar e o que deve aparecer na medição ou na escuta. Um pedal pode sair da rodada com uma correção incorporada ao mesmo modelo ou apenas com o comportamento atual documentado.
 
 | Rodada | Pedal | O que conferir |
 | --- | --- | --- |
 | 1 | Green Screamer | Simetria da clipagem, resposta dos graves sob Drive, faixa do Tone e uso como boost. Executar o piloto abaixo. |
 | 2 | Black Rodent | Varrer Distortion e Filter. Verificar direção do Filter, perda de agudos e aliasing com ganho alto. |
 | 2 | Orange Turbo | Medir Turbo baixo e alto com o mesmo Dist e Level. Ouvir se a mudança dos médios e agudos aparece em bases e solos. |
-| 2 | Yellow Drive | Definir se a meta é o drive transparente atual ou um modelo de hardware específico. Medir graves, harmônicos e dinâmica com Drive baixo e alto. |
-| 2 | Clean Boost | Conferir volume perto da unidade e aumento de nível sem distorção no pedal isolado enquanto houver headroom. Testar quanto empurra o amp. |
+| 2 | Yellow Drive | Usar o Boss SD-1 original como referência. Medir graves, harmônicos e dinâmica com Drive baixo e alto. |
+| 2 | Clean Boost | Usar o MXR Micro Amp como referência. Conferir ganho perto da unidade, clipagem no limite e nível na entrada e na saída do amp. |
 | 2 | Round Fuzz | Varrer Fuzz e Bias com DI fraca e forte. Medir nível, DC residual e se há regiões quase mudas no curso útil. |
 | 2 | Green Siberian | Medir o vale de médios com Tone em três posições. Ouvir sustain e definição de acordes com Sustain alto. |
 | 2 | Bakersfield Fuzz | Conferir como Depth muda a fundamental, os harmônicos e o volume. Se a meta for o Fuzzrite, avaliar a contribuição dos dois estágios antes de mudar a receita. |
@@ -40,13 +40,189 @@ Cada linha indica o que investigar e o que deve aparecer na medição ou na escu
 | 5 | Chapel Reverb | Medir duração e escurecimento da cauda com impulso. Ouvir se acordes e ataques continuam claros com Mix alto. |
 | 5 | Spring Room | Comparar a cauda com a do Chapel. Ambos usam `Reverb`. Avaliar se a ambiência curta cumpre a proposta ou se o caráter de mola pede DSP dedicado. |
 
+## Rodada 2 — Black Rodent
+
+### Primeira comparação do Filter
+
+O [manual do RAT2](https://www.americanmusical.com/media/manuals_rebates/PRORAT2_Manual.pdf) especifica que girar o **Filter** no sentido horário reduz os agudos. A receita inicial `stomp.black-rodent` faz o contrário: o controle aumenta o corte de 400 para 8.000 Hz. A [análise do circuito](https://acris.aalto.fi/ws/portalfiles/portal/147602087/s13636-024-00347-5.pdf) identifica a rede passiva após os diodos: potenciômetro de 100 kΩ, resistor de 1,5 kΩ e capacitor de 3,3 nF. Isso dá uma frequência de corte analógica de cerca de 32 kHz no extremo aberto e 475 Hz no fechado.
+
+O `RodentFilter` substituiu o passa-baixa genérico. O controle vai de 0 (aberto) a 1 (fechado), com uma aproximação de taper de áudio que coloca 10% da resistência no meio. A rede RC foi discretizada por transformada bilinear, e o controle tem rampa de 20 ms. Nesta primeira comparação os estágios de ganho e clipagem permaneceram iguais, com o passa-alta de 150 Hz fixo.
+
+Com seno de pico 0,005, a 48 kHz, blocos de 128 amostras, medindo RMS da segunda metade de 1 s, o brilho de 4 kHz relativo a 1 kHz foi:
+
+| Posição do Filter | Passa-baixa original | Rede RC |
+| --- | ---: | ---: |
+| 0 | −11,29 dB | +0,02 dB |
+| 0,5 | −3,30 dB | −2,58 dB |
+| 1 | −1,54 dB | −11,32 dB |
+
+Os números incluem os outros estágios do pedal em sinal fraco. O teste do filtro isolado confere o extremo fechado contra a curva RC analógica com erro menor que 0,4 dB em 44,1, 48 e 96 kHz, em blocos de 64 e 128 amostras, além de conferir o sentido do controle e a migração de presets antigos.
+
+Os resultados dessa primeira comparação ficaram em `audio/previews/black-rodent-revisao/`, com RMS e pico do rig e um A/B após American Clean e Factory Brit 4x12.
+
+### Ganho, clipagem e nível de saída
+
+O mesmo `stomp.black-rodent` usa agora `RodentDrive → RodentFilter → Volume`. O drive modela o acoplamento de entrada de 22 nF e 1 MΩ, os ramos de 47 Ω e 2,2 µF e de 560 Ω e 4,7 µF na realimentação, e o capacitor de 100 pF em paralelo com Distortion. O modelo reduzido do LM308 inclui largura de banda, slew rate e excursão limitada. Os dois diodos de silício usam uma curva de junção com resistor série de 1 kΩ. O motor resolve ganho e clipagem a quatro vezes a taxa de amostragem. Volume representa o divisor passivo e vai de silêncio à unidade. [Esquema de referência, figura 4](https://acris.aalto.fi/ws/portalfiles/portal/147602087/s13636-024-00347-5.pdf) · [Datasheet do LM308](https://www.analog.com/media/en/technical-documentation/data-sheets/lt0108.pdf)
+
+O modelo usa uma unidade digital por volt como escala nominal. O taper de Distortion e os limites do LM308 são aproximados. O divisor de Volume usa posição elétrica linear, e o seguidor JFET é ideal. O acoplamento entre amplificador operacional e diodos e a carga do captador ficam fora deste modelo. A comparação usa a análise do circuito como referência. A escuta final e a comparação com uma unidade física estão pendentes.
+
+A migração dos presets de cinco módulos preserva bypass, estima o corte antigo de Filter e converte a posição relativa dos controles Distortion e Volume. A troca de topologia muda o timbre e o nível mesmo com o mesmo preset. O teste cobre também dois Black Rodents na mesma cadeia e módulos vizinhos. O antigo ajuste Low Cut dá lugar à resposta de entrada e realimentação do circuito.
+
+Em 48 kHz, blocos de 128 e medição na segunda metade de senos de 1 s, Distortion em 0,35 e Filter em 0,5:
+
+| Medição na saída do pedal | Receita com Filter RC e clipper genérico | Ganho e diodos do circuito |
+| --- | ---: | ---: |
+| Ganho da fundamental em 82 Hz, entrada de pico 0,001 | +10,38 dB | +14,92 dB |
+| Ganho da fundamental em 1 kHz, entrada de pico 0,001 | +16,36 dB | +29,46 dB |
+| Ganho da fundamental em 1 kHz, entrada de pico 0,25 | +11,62 dB | +3,88 dB |
+
+Com Distortion no máximo, Filter aberto e seno de 7 kHz com pico 0,25, a soma de produtos de aliasing entre 1 e 23 kHz ficou em −41,78 dBc na receita anterior e −34,52 dBc na atual. Como a fundamental também caiu, o aliasing absoluto caiu 0,82 dB nesse teste. Os testes de ganho de pequeno sinal conferem a curva analógica entre 80 Hz e 4 kHz com tolerância de 0,6 dB em 44,1, 48 e 96 kHz. O teste de clipagem forte também compara blocos de 64 e 128.
+
+Para reproduzir as medições e os A/B com a mesma DI em American Clean e Tweed ’59, use uma pasta nova. Os A/B tocam receita anterior seguida da atual, com RMS igualado após o gabinete. Os arquivos separados preservam a diferença de volume entre as receitas. [Ferramenta de auditoria](../tools/rodent_audit.cpp)
+
+```sh
+cmake --build build-macos26 --target ibifx_rodent_audit
+./build-macos26/ibifx_rodent_audit audio/previews/green-screamer-di-real/la-blues-di.wav audio/previews/black-rodent-drive
+```
+
+## Rodada 2 — Orange Turbo
+
+O Orange Turbo conserva o ID `stomp.orange-turbo`. **Turbo** agora seleciona I ou II. O modo I usa o caminho direto para o estágio de ganho, diodos no ramo de realimentação dos agudos e uma rede de saída que atenua a região de 1 kHz. O modo II usa o caminho ressonante de Q23 antes da clipagem, junto com o ramo de agudos, e retira a atenuação da saída. O controle **Tone** usa a rede de entrada e realimentação de Q13, com o cursor do potenciômetro e o capacitor de 6,8 nF. [Controles do DS-2](https://www.boss.info/us/products/ds-2/) · [Esquema da placa ET 7510952000](https://civade.com/AudioPro/Boss/boss_ds2_turbodist.pdf)
+
+O modelo resolve as redes RC com buffers ideais e aproxima o booster, o amplificador discreto e os diodos. A clipagem roda com sobreamostragem de 4×. O modelo usa uma unidade digital por volt como escala nominal, cargas equivalentes para a mistura do ramo de Q23 e um taper estimado para Dist. A resposta tonal e os limites elétricos ainda devem ser comparados com uma unidade física. O modo padrão continua II e a troca tem uma rampa de 20 ms para evitar degraus.
+
+Presets com a receita de cinco módulos passam para o novo módulo ao abrir. O valor antigo de Turbo de 0 a 10 seleciona I abaixo de 5 e II a partir de 5. Os valores originais padrão de Dist, Tone e Level viram 0,5, 0,5 e 0,25. O bypass do pedal e os módulos vizinhos são preservados. O mapeamento conserva a ordem dos ajustes, com diferenças de timbre e volume entre as receitas.
+
+Em 48 kHz, blocos de 128 e medição da fundamental na metade final de senos de 0,2 s, com Dist e Tone em 0,5 e Level em 0,25 na receita revisada:
+
+| Seno e pico de entrada | Diferença II − I na receita inicial | Diferença II − I na receita revisada |
+| --- | ---: | ---: |
+| 330 Hz, 0,0001 | +1,29 dB | −6,09 dB |
+| 900 Hz, 0,0001 | +8,86 dB | +7,71 dB |
+| 1.050 Hz, 0,0001 | +6,15 dB | +9,57 dB |
+| 2.500 Hz, 0,0001 | +0,71 dB | −10,68 dB |
+| 900 Hz, 0,25 | +8,86 dB | +6,12 dB |
+
+Os testes conferem a reabertura dos presets, o realce e o corte do modo II e a direção de Tone. As medições dos filtros passaram em 44,1, 48 e 96 kHz. Na DI em lá blues com Factory Brit 4x12, trocar I por II elevou o RMS após a caixa em 2,82 dB no American Clean e 0,44 dB no Tweed ’59. Os WAVs em `audio/previews/orange-turbo-ds2/` incluem os dois modos com RMS igualado, o modo II antes e depois da revisão e os renders com nível original. A escuta e a calibração com hardware ficam pendentes.
+
+Em um benchmark offline no mesmo Mac ARM64, com compilação otimizada, 48 kHz e blocos de 128, o modo II isolado passou de 20 para 43 µs por bloco na mediana de sete passagens. As duas receitas usam um estágio de sobreamostragem de 4×.
+
+## Rodada 2 — Yellow Drive
+
+O `stomp.yellow-drive` usa como referência o Boss SD-1 original, placa ET5212-510A. O estágio de Drive resolve a corrente na realimentação de 33 kΩ mais o potenciômetro de 1 MΩ, com um ramo RC de 4,7 kΩ e 47 nF que dá menos ganho aos graves. O sinal direto se soma à tensão da realimentação. Um diodo conduz em um sentido e dois em série no outro, o que produz o segundo harmônico durante a clipagem. O **Tone** usa a rede ativa de 20 kΩ, incluindo C6 de 10 nF em paralelo com a realimentação. O **Level** ajusta a fração da saída entregue ao amp. [Esquema original do Boss SD-1](https://www.synfo.nl/servicemanuals/Boss/BOSS_SD-1_SERVICE_NOTES.pdf#page=2) · [Descrição dos controles e da clipagem](https://www.boss.info/global/products/sd-1/)
+
+Os amplificadores operacionais e buffers são ideais. O modelo usa diodos de silício nominais, posição elétrica linear para Tone e Level e acoplamento de saída aproximado. A solução de clipagem roda com sobreamostragem de 4×. Presets antigos convertem a posição relativa de Drive e Level e recebem Tone em 0,5 ao abrir. O mesmo ID preserva a ordem e o bypass. A troca dos estágios muda o timbre e o volume dos presets.
+
+Senoides de 0,2 s a 48 kHz, em blocos de 128, com análise dos últimos 0,1 s. No painel revisado, Drive está em 0,263, Tone em 0,5 e Level em 0,4. Esses valores correspondem à migração dos ajustes padrão anteriores.
+
+| Medição na saída do pedal | Receita anterior | Receita revisada |
+| --- | ---: | ---: |
+| Ganho a 80 Hz com pico de entrada 0,0001 | +9,54 dB | +1,83 dB |
+| Ganho a 1 kHz com pico de entrada 0,0001 | +9,54 dB | +19,77 dB |
+| Segundo harmônico a 1 kHz com pico de entrada 0,005 | Abaixo de −100 dBc | −29,38 dBc |
+| Ganho da fundamental a 1 kHz com pico de entrada 0,25 | +8,45 dB | −2,07 dB |
+
+Em sinal fraco, abrir Tone do mínimo ao máximo levantou 4 kHz em 18,18 dB. Os testes conferem que a nova curva favorece os médios em sinal fraco, comprime a fundamental sob clipagem e produz segundo harmônico. A verificação inclui blocos de 64 e 128, em 44,1, 48 e 96 kHz. No CLI, a receita nova e a migração de um preset com os ajustes padrão produziram WAVs idênticos.
+
+Os arquivos em `audio/previews/yellow-drive-sd1/` usam a mesma DI em lá blues, com American Clean ou Tweed ’59 e Factory Brit 4x12. Há comparativos com os ajustes padrão e com Drive no mínimo e Level no máximo, sempre com a receita anterior primeiro e RMS igualado depois do gabinete. Os arquivos separados guardam o nível original. Na regulagem de boost, o RMS do rig revisado ficou 3,01 dB acima da receita anterior no American Clean e 0,78 dB no Tweed ’59. A escuta e a calibração com uma unidade física ficam pendentes.
+
+Em um benchmark offline no mesmo Mac ARM64, com compilação otimizada, 48 kHz e blocos de 128, o pedal isolado passou de 19 para 29 µs por bloco na mediana de sete passagens. As duas receitas usam um estágio de sobreamostragem de 4×.
+
+## Rodada 2 — Clean Boost
+
+O mesmo `stomp.clean-boost` passa a usar o circuito não inversor do MXR Micro Amp clássico como referência. Os resistores de 56 kΩ e 2,7 kΩ, o potenciômetro reverso de 500 kΩ e o capacitor de 4,7 µF determinam o ganho e a resposta nos graves. O modelo inclui os capacitores de acoplamento e realimentação e aproxima a largura de banda do TL061. Uma unidade digital representa um volt na escala nominal. A excursão máxima segue os +6 dBV de saída especificados pela Dunlop, com um joelho simétrico estimado. O modelo aproxima um pedal a 9 V com a carga de saída fixa. A transição do amplificador operacional para a saturação e o taper do potenciômetro ainda precisam de comparação com uma unidade física. [Manual do M133](https://www.jimdunlop.com/content/manuals/M133.pdf#page=2) · [Esquema de referência](https://generalguitargadgets.com/pdf/ggg_mamp_sc.pdf) · [Dados do TL061](https://www.ti.com/product/TL061)
+
+O Gain nominal padrão continua perto de +6 dB. Os presets que identificam o pedal convertem o multiplicador antigo para uma posição que aproxima o mesmo ganho em banda média. Configurações antigas abaixo da faixa, incluindo zero e valores negativos, passam ao mínimo de +0,52 dB. O pedal permanece na mesma posição da cadeia e conserva o bypass salvo.
+
+Com o pedal isolado em 48 kHz e blocos de 128, foram medidos senos de 0,5 s na metade final. Em 1 kHz, a fundamental ganhou 0,52 dB no mínimo, 6,02 dB no padrão e 26,34 dB no máximo com pico de entrada 0,02. No máximo, com pico 0,25, a fundamental ganhou 22,69 dB e o terceiro harmônico ficou em −13,66 dBc. Com pico 0,10 ou menor nessa frequência, o terceiro harmônico ficou abaixo de −100 dBc. Os testes cobrem 44,1, 48 e 96 kHz, em blocos de 64 e 128, e verificam a migração de presets.
+
+Na mesma DI em lá blues, a diferença de RMS em relação ao bypass foi medida na entrada do amp e depois do amp com Factory Brit 4x12.
+
+| Ponto de medição | Gain padrão | Gain máximo |
+| --- | ---: | ---: |
+| Entrada do amp | +6,02 dB | +25,81 dB |
+| Após American Clean e caixa | +4,52 dB | +11,97 dB |
+| Após Tweed ’59 e caixa | +1,68 dB | +3,29 dB |
+| Após Modern Hi-Gain e caixa | +0,54 dB | +1,16 dB |
+
+Os WAVs em `audio/previews/clean-boost-micro-amp/` tocam bypass, padrão e máximo nessa ordem, com o RMS igualado depois da caixa. Os arquivos separados preservam as diferenças de volume. No American Clean, todos receberam −0,35 dB para caber no WAV inteiro. O CSV conserva os níveis antes desse ajuste. Picos acima de 0 dBFS antes do amp foram medidos no buffer em ponto flutuante. A escuta de validação com hardware fica pendente.
+
+Em um benchmark offline no mesmo Mac ARM64, com compilação otimizada, 48 kHz e blocos de 128, o pedal isolado passou de 0,27 para 20,34 µs por bloco na mediana de sete passagens. A sobreamostragem de 4× para conter aliasing quando o estágio clipa acrescenta cerca de 32 amostras, ou 0,66 ms a 48 kHz.
+
+## Rodada 2 — Round Fuzz
+
+O `stomp.round-fuzz` agora usa um modelo do Fuzz Face de germânio com dois transistores AC128, alimentação de 9 V e realimentação de 100 kΩ. O potenciômetro Fuzz de 1 kΩ regula quanto o capacitor de 20 µF desvia a realimentação em áudio. A saída vem da derivação de 470 Ω, passa pelo capacitor de 10 nF e usa o potenciômetro Level de 500 kΩ. Bias é um ajuste do IbiFX que varia o resistor do coletor do segundo transistor de 5,6 a 10,8 kΩ, com 8,2 kΩ no centro. [Dunlop Fuzz Face](https://www.jimdunlop.com/fuzz-face-distortion/) · [Esquema e análise do circuito, pp. 117–121](https://www.hsu-hh.de/ant/wp-content/uploads/sites/699/2019/10/Dempwolf_Diss_Druckversion.pdf#page=126) · [Modelo dos AC128, figura 7 e tabelas 3–4](https://re.public.polimi.it/retrieve/4a5df4ec-4ef9-46a0-b989-17241e5ccf5c/Explicit_Modeling_of_Audio_Circuits_with_Multiple_Nonlinearities_for_Virtual_Analog_Applications.pdf#page=7)
+
+O DSP calcula o ponto de repouso do circuito e resolve a interação entre os transistores e os capacitores com sobreamostragem de 4×. Uma unidade digital representa um volt na escala nominal. A impedância do captador é aproximada por uma resistência de fonte fixa de 5 kΩ. Os transistores têm parâmetros nominais e Level usa posição elétrica linear. A escuta e a calibração com uma unidade física ficam pendentes.
+
+Presets antigos identificados como Round Fuzz passam de `Gain → AsymmetricClipper` para `RoundFuzz`. A conversão preserva a posição relativa de Fuzz e o bypass, leva o Bias de fábrica das duas receitas antigas para o centro e começa com Level no máximo. No CLI, inserir o pedal pelo catálogo e migrar um preset com os ajustes de fábrica gerou WAVs idênticos.
+
+O pedal isolado foi medido a 48 kHz em blocos de 128. A varredura usou três posições de Fuzz e três de Bias com a mesma DI em lá blues no nível original e a −20 dB. Também foram medidos senos de 80, 220 e 1.000 Hz com picos de 0,001, 0,01 e 0,25, em janelas de 0,25 s após 0,25 s de acomodação.
+
+| Medição na mesma DI | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| DI a −20 dB, Fuzz mínimo e Bias máximo, antes do amp | −44,44 dBFS RMS | −37,95 dBFS RMS |
+| DI no nível original, ajustes padrão, antes do amp | −9,07 dBFS RMS | −18,62 dBFS RMS |
+| Ajustes padrão, após American Clean e Factory Brit 4x12 | −13,05 dBFS RMS | −16,62 dBFS RMS |
+| Ajustes padrão, após Tweed ’59 e Factory Brit 4x12 | −15,82 dBFS RMS | −15,93 dBFS RMS |
+
+O maior pico do pedal revisado na DI foi −4,75 dBFS. O DC residual medido ficou abaixo de −159 dBFS nos senos e na DI em todas as posições testadas. Os testes cobrem 44,1, 48 e 96 kHz, em blocos de 64 e 128, incluindo notas fracas, transientes e migração. Um teste de estresse instrumentado com senos, ruído e automação convergiu em todos os 6,22 milhões de passos do circuito testados.
+
+Os WAVs em `audio/previews/round-fuzz-ac128/` tocam a receita anterior primeiro, com o RMS igualado após a caixa. Os WAVs separados mantêm os níveis originais, e os CSVs guardam as medições. Em um benchmark offline no mesmo Mac ARM64 com compilação otimizada, a mediana passou de 21 para 156 µs por bloco de 128 a 48 kHz. As duas receitas usam sobreamostragem de 4×, com cerca de 32 amostras de atraso, ou 0,66 ms a 48 kHz.
+
+## Rodada 2 — Green Siberian
+
+O `stomp.green-siberian` agora segue o Sovtek Big Muff Pi V7C Tall Font. O primeiro estágio de emissor comum alimenta o divisor de Sustain de 100 kΩ/1 kΩ. Os dois estágios seguintes têm diodos de silício em antiparalelo com 47 nF em série na realimentação. Os três estágios usam realimentação de 470 kΩ e 500 pF. O Tone mistura os ramos de 20 kΩ/10 nF e 22 kΩ/3,9 nF num potenciômetro de 100 kΩ, com a carga do estágio de recuperação. O último transistor recupera o nível antes do Volume de 100 kΩ. [Esquema do V7C Tall Font](https://www.bigmuffpage.com/images/schematics/V7BMP_Schematic_GreenCivilWar_TallFontRussian.jpg) · [Controles do Green Russian](https://www.ehx.com/wp-content/uploads/2021/01/green-russian-big-muff-pi-manual.pdf)
+
+O modelo usa ganho incremental dos transistores em torno do repouso, excursão limitada pela polarização e diodos com uma curva nominal de junção. Os estágios usam cargas fixas aproximadas. A escala nominal é de 1 V por unidade na entrada e 6 V por unidade na saída do estágio de recuperação do IbiFX. A escala de saída foi escolhida para manter margem em sinal forte. A comparação com um pedal físico fica pendente.
+
+Presets identificados como Green Siberian passam dos seis módulos antigos para `GreenSiberian`. A migração preserva o bypass, a posição relativa de Sustain e Volume e leva o Tone padrão antigo para o centro. Ganhos de Volume acima de 0,50, gravados antes da correção de headroom, passam ao máximo.
+
+Em 48 kHz com blocos de 128, foram medidos senos de 110, 220, 880 e 4.000 Hz com picos de 0,0001, 0,001 e 0,25. A janela usada foi a segunda metade de cada tom de 0,5 s. Com 880 Hz, pico de entrada de 0,25 e Sustain e Volume padrão, o Tone central ficou 6,57 dB abaixo do mínimo e 3,24 dB abaixo do máximo. Em sinal fraco, abrir o Tone do mínimo ao máximo reduziu 110 Hz em 14,89 dB e elevou 4 kHz em 11,11 dB. Os testes cobrem 44,1, 48 e 96 kHz e blocos de 64 e 128. Em um teste de estresse com senos, duas frequências simultâneas, ruído e automação, o maior pico medido com Volume máximo foi −0,08 dBFS.
+
+Na mesma DI em lá blues, com os ajustes padrão, o modelo revisado entregou 11,25 dB a menos antes do amp. Depois do Factory Brit 4x12, a diferença foi de 9,33 dB no American Clean e 2,57 dB no Tweed ’59. Os WAVs da DI e de um acorde A5 montado com duas notas CC0 do FreePats estão em `audio/previews/green-siberian-tall-font/`. O acorde soma A2 da corda 2 e E3 da corda 3 da pasta `samples/bridge`, com E3 atrasado em 11 ms, e usa Sustain no máximo. Os arquivos de comparação tocam a versão anterior primeiro com o RMS igualado após a caixa. Os arquivos separados mantêm o nível original.
+
+No CLI, o preset antigo com os ajustes de fábrica e o pedal inserido pelo catálogo produziram WAVs idênticos após a migração. No Mac ARM64, com compilação Release e o pedal isolado a 48 kHz, a mediana de sete passagens passou de 29,9 a 31,5 µs por bloco de 128. A revisão usa uma conversão 4× para os estágios do circuito, cerca de 0,66 ms de atraso dos filtros de conversão. Os dois clippers anteriores faziam duas conversões em série, cerca de 1,32 ms.
+
+## Rodada 2 — Bakersfield Fuzz
+
+O `stomp.bakersfield-fuzz` agora segue o Mosrite Fuzz-Rite de silício do esquema com dois TZ82. Cada estágio de emissor comum usa alimentação de 9 V e resistores de 470 kΩ no coletor e na realimentação para a base. Os capacitores de entrada e de acoplamento entre os estágios são de 50 nF. Depth mistura os dois coletores em oposição de fase por uma rede com dois capacitores de 2 nF e um potenciômetro de 350 kΩ. O potenciômetro de Volume de 33 kΩ carrega o cursor do Depth. [Esquema do Mosrite Fuzz-Rite](https://www.experimentalistsanonymous.com/diy/Schematics/Fuzz%20and%20Fuzzy%20Noisemakers/Mosrite%20Fuzz-Rite.pdf)
+
+O modelo resolve as correntes dos dois transistores de silício e dos capacitores com sobreamostragem de 4×. Usa parâmetros nominais de junção, resistência de fonte fixa de 5 kΩ, potenciômetros lineares e uma carga seguinte de alta impedância. A escala nominal do IbiFX usa 1 V por unidade na entrada e 3 V por unidade na saída. Volume começa em 0,75. A comparação com um pedal físico segue pendente.
+
+Presets identificados como Bakersfield Fuzz migram dos cinco módulos antigos para `BakersfieldFuzz`. A migração preserva o bypass e a posição relativa de Depth. Para Volume, preserva os extremos e leva os valores de fábrica das duas receitas anteriores ao novo padrão. O CLI gerou WAVs idênticos pelo catálogo e pelo preset antigo migrado com os valores de fábrica.
+
+Em 48 kHz e blocos de 128, foram medidos senos de 110, 330, 880 e 1.600 Hz, com picos de 0,001, 0,01 e 0,25, na segunda metade de cada tom de 0,5 s. Com Depth em 0,55 e entrada de 330 Hz com pico de 0,25, a fundamental ficou 13,94 dB abaixo da saída em Depth mínimo e 10,93 dB abaixo da saída em Depth máximo. Nesse ponto, o terceiro harmônico ficou 3,31 dB acima da fundamental. Em 1.600 Hz e pico de entrada de 0,01, o terceiro harmônico passou de −27,17 a −12,09 dBc do mínimo ao máximo de Depth.
+
+Os testes cobrem 44,1, 48 e 96 kHz, com blocos de 64 e 128. Um teste de estresse instrumentado com senos, ruído e varredura de Depth convergiu em todos os 13,82 milhões de passos e atingiu pico equivalente a −1,25 dBFS na escala de saída revisada. Em Release no Mac ARM64, a mediana de sete passagens passou de 16,8 a 85,5 µs por bloco de 128 em 48 kHz. Ambas as receitas usam um estágio de conversão 4×, com cerca de 0,66 ms de atraso dos filtros de conversão.
+
+Na mesma DI em lá blues, nos ajustes padrão, a saída revisada ficou 11,99 dB abaixo da anterior antes do amp. Depois da caixa Factory Brit 4x12, a diferença foi de 10,45 dB no American Clean e 6,24 dB no Tweed ’59. Os WAVs e CSVs estão em `audio/previews/bakersfield-fuzzrite/`. Os comparativos tocam a versão anterior primeiro com RMS igualado após a caixa. Os arquivos de Depth tocam mínimo, 0,55 e máximo com RMS igualado, e os arquivos separados de antes e depois preservam o nível original.
+
+## Rodada 3 — Noise Gate
+
+O `stomp.gate` usa um modelo reduzido do Boss NS-2 em série. O detector tem o passa-alta de 47 nF/47 kΩ, cerca de 72 Hz, seguido de retificação de onda completa. O capacitor equivalente a C19 (4,7 µF) recebe carga rápida e descarrega pelo ramo de 4,7 kΩ e Decay de 250 kΩ. A tensão controla um VCA linear inspirado no M5207L01. A revisão troca a comutação com hold fixo de 50 ms por atenuação progressiva. Os tempos de carga, os limiares do VCA, a faixa de bloqueio do diodo e a calibração da entrada são aproximações. A comparação com uma unidade física fica pendente. [Manual Boss](https://static.roland.com/assets/media/pdf/NS-2_e01_W.pdf) · [Esquema do NS-2](https://schematicsonline.com/wp-content/uploads/2022/11/Boss-NS-2-Noise-Supressor.pdf) · [Dados do VCA Mitsubishi](https://www.raffia.ch/content/datasheets/volume15/M5207L01-L05_DualVCA_Mitsubishi%282%29.pdf#page=3)
+
+Os presets conservam `NoiseGate`, Threshold em amplitude, Release na escala nominal de 0,01 a 1 s e os padrões de 0,005 e 0,15. A faixa nominal de Release percorre a constante RC de aproximadamente 22 ms a 1,20 s. O tempo até silenciar depende também do nível detectado. Threshold em zero deixa o sinal passar integralmente. No CLI, abrir um preset já salvo e inserir o pedal pelo catálogo produziu o mesmo WAV. O bypass preservou cada amostra da DI.
+
+Na bancada em 48 kHz, foi aplicado um tom de 220 Hz com pico 0,10 por 200 ms, seguido de zumbido de 60 Hz com pico 0,001. O tempo é contado a partir da troca de sinal até alcançar a atenuação indicada no RMS do zumbido, em janelas de 16,7 ms.
+
+| Threshold 0,005 | −3 dB antes | −3 dB revisado | −60 dB antes | −60 dB revisado |
+| --- | ---: | ---: | ---: | ---: |
+| Release 0,01 | 72 ms | 27 ms | 138 ms | 50 ms |
+| Release 0,15 | 122 ms | 172 ms | 1.105 ms | 323 ms |
+| Release 0,50 | 240 ms | 543 ms | 3.522 ms | 1.013 ms |
+
+Um tom de 220 Hz com pico 0,0065, tocado a partir do silêncio com os ajustes padrão, ficou mudo na receita anterior. No modelo revisado, a perda de nível foi de 1,77 dB nos primeiros 5 ms e de 0 dB após estabilizar. Num ensaio com DI em lá blues, uma nota A2 do banco CC0 FreePats, zumbido de 60 Hz e ruído, o pedal revisado silenciou a janela de pausa após a primeira frase. A receita anterior deixou −86,40 dBFS RMS na mesma janela. Entre 3,5 e 4 s da nota A2, a receita anterior entregou −57,29 dBFS RMS. O modelo revisado entregou −62,25 dBFS com Release em 0,15 e −60,21 dBFS com Release em 0,50. Os WAVs de `audio/previews/noise-gate-ns2/` incluem o pedal isolado e o Modern Hi-Gain com Factory Brit 4x12. A receita anterior toca primeiro, com os níveis originais preservados.
+
+Os testes conferem a curva RC, ataque, notas fracas, bend, silêncio e independência do tamanho de bloco em 44,1, 48 e 96 kHz. Em benchmark offline otimizado no Mac ARM64, a mediana de sete passagens passou de 0,53 para 0,31 µs por bloco de 128 a 48 kHz. O detector atua em tempo real sobre o áudio, sem buffer de antecipação.
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
 2. **Capturar a linha de base.** Usar senos de 82, 220 e 1.000 Hz em três níveis de entrada documentados. Com Drive e Tone no mínimo, no meio e no máximo, registrar ganho da fundamental, segundo e terceiro harmônicos e nível de saída. Fazer também uma varredura em nível baixo para ver o perfil de médios antes da saturação. Guardar o preset e os WAVs da DI com Drive baixo e Level alto, além de uma regulagem de overdrive.
 3. **Comparar candidatos.** Isolar primeiro a mudança de simetria. Em seguida, avaliar ganho que favoreça os médios e preserve parte do sinal de entrada mesmo quando o estágio satura. Avaliar o Tone em uma comparação própria. Tratar o Low Cut ajustável como opção do IbiFX na decisão sobre o painel.
 4. **Decidir pela medição e pela escuta.** A variante deve reduzir a contribuição do segundo harmônico atribuída à assimetria, mostrar menos ganho nos graves que nos médios em nível baixo e responder de forma progressiva ao Drive e ao Tone. Conferir que funciona como boost, com ataque audível e graves controlados antes do amp. Comparar a curva e os harmônicos com a referência disponível. Havendo só esquema ou simulação, registrar a validação nesse nível. Descrever equivalência com hardware somente a partir de comparação com uma unidade medida.
-5. **Validar a compatibilidade.** Começar a comparação como variante. Se a nova topologia for adotada no catálogo, verificar o painel e o áudio ao abrir presets anteriores. O preset grava a lista de módulos e seu agrupamento, enquanto o painel consulta o modelo pelo ID. Uma troca de módulos sob o mesmo ID exige mapeamento compatível, migração explícita ou ID distinto. Conferir também as rotas de inserção novas no desktop e via CLI. [Presets](../src/Preset.h) · [Painel desktop](../src/gui/DesktopUI.cpp)
+5. **Validar a compatibilidade.** Se a nova topologia for adotada no catálogo, substituir a receita sob o mesmo ID e verificar o painel e o áudio ao abrir presets anteriores. O preset grava a lista de módulos e seu agrupamento, enquanto o painel consulta o modelo pelo ID. Uma troca de módulos exige migração explícita dos presets salvos. Conferir também as rotas de inserção novas no desktop e via CLI. As variantes do Green Screamer registradas abaixo antecedem essa decisão e deverão ser consolidadas no ID principal ao fechar a rodada 1. [Presets](../src/Preset.h) · [Painel desktop](../src/gui/DesktopUI.cpp)
 
 ### Primeira comparação de clipagem
 
@@ -119,7 +295,7 @@ A inspeção da DI em lá blues reproduziu dois problemas distintos com os pedai
 | Bakersfield Fuzz | DI normal, Volume no máximo | 6.477 amostras acima de 0 dBFS | 0 |
 | Green Siberian | DI normal, Sustain, Tone e Volume no máximo | 251.971 amostras acima de 0 dBFS | 0 |
 
-O Round Fuzz usa Drive interno 8 e Bias entre 0 e 0,15. O Bakersfield usa Bias fixo 0,04 e Volume até 0,65. O Green Siberian usa Volume até 0,50. A calibração mantém os mesmos estágios de DSP de cada pedal. Os 26 casos medidos e os WAVs estão em `audio/previews/fuzz-correcao/`. Os WAVs usam o mesmo ajuste de escuta antes e depois de cada correção para evidenciar a diferença de nível e o corte de notas.
+Após essa calibração, o Round Fuzz usava Drive interno 8 e Bias entre 0 e 0,15, o Green Siberian usava Volume até 0,50 e o Bakersfield usava Bias fixo 0,04 e Volume até 0,65. A calibração manteve os mesmos estágios de DSP de cada pedal. Os 26 casos medidos e os WAVs estão em `audio/previews/fuzz-correcao/`. Os WAVs usam o mesmo ajuste de escuta antes e depois de cada correção para evidenciar a diferença de nível e o corte de notas.
 
 Presets anteriores guardam os parâmetros da época. O botão **Reset** no painel do pedal aplica a calibração nova aos módulos do preset aberto. Para um pedal avulso sem painel agrupado, reinsira o fuzz pelo catálogo. Salve uma nova versão do preset para manter o ajuste aplicado.
 
@@ -127,7 +303,7 @@ Presets anteriores guardam os parâmetros da época. O botão **Reset** no paine
 
 - A medição mostra o efeito esperado dentro da faixa combinada para a revisão, e o A/B com nível ajustado confirma que a mudança ajuda no uso pretendido.
 - A saída permanece finita, os controles cobrem uma faixa útil e a operação normal de controles e bypass não introduz estalos ou saltos de volume indesejados.
-- Os presets anteriores abrem com áudio e controles consistentes. Quando a assinatura sonora precisar mudar de forma incompatível, a variante ou a migração tem um caminho explícito.
+- Os presets anteriores abrem com áudio e controles consistentes. Quando a assinatura sonora precisar mudar de forma incompatível, a migração tem um caminho explícito.
 - O registro deixa reproduzíveis a referência, a configuração, a versão anterior, a versão candidata e a decisão.
 
 A sincronização por BPM fica como evolução do Analog Echo após revisar tempo, cauda e transições. O IbiFX já tem BPM no [Master Transport](../src/MasterTransport.h). A revisão desse recurso pode começar pelo relógio interno, com o tempo em segundos ainda disponível e um teste de subdivisão, como 500 ms em 1/4 e 250 ms em 1/8 a 120 BPM.

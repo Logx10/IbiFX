@@ -1,5 +1,6 @@
 #include "GearLibrary.h"
 
+#include "CleanBoost.h"
 #include "ModuleChain.h"
 
 #include <algorithm>
@@ -78,7 +79,7 @@ bool recipeSets(const Preset::ModuleState& state, const std::string& parameterId
 void addStomps(std::vector<GearModel>& models)
 {
     models.push_back(gear("stomp.gate", "Noise Gate", GearCategory::Stomp, "Dynamics",
-        "Corta o chiado entre as notas. Vai antes de qualquer ganho.",
+        "Supressor com detector rápido e VCA. Release ajusta a queda do sinal abaixo do limiar.",
         {module("NoiseGate", {{"threshold", 0.005f}, {"release", 0.15f}})}));
     // A faixa total do parâmetro vai até 0.3 para casos extremos, mas esse
     // painel concentra o knob nos níveis baixos usados por uma DI passiva.
@@ -122,8 +123,9 @@ void addStomps(std::vector<GearModel>& models)
                               control("Output", 2, "gain", 0.0f, 8.0f)};
 
     models.push_back(gear("stomp.clean-boost", "Clean Boost", GearCategory::Stomp, "Boost",
-        "Só volume, sem distorção — empurra o ampli para saturar mais.",
-        {module("Gain", {{"gain", 2.0f}})}));
+        "Booster limpo de ganho variável com margem correspondente à alimentação de 9 V.",
+        {module("CleanBoost", {{"gain", CleanBoost::positionForGain(2.0f)}})}));
+    models.back().controls = {control("Gain", 0, "gain", 0.0f, 1.0f)};
 
     // Bias zero centraliza a curva. Usar o mesmo módulo mantém o filtro DC
     // e o oversampling iguais nos dois modelos para a comparação.
@@ -165,34 +167,28 @@ void addStomps(std::vector<GearModel>& models)
                               control("Level", 3, "gain", 0.0f, 3.0f)};
 
     models.push_back(gear("stomp.yellow-drive", "Yellow Drive", GearCategory::Stomp, "Overdrive",
-        "Overdrive transparente e simétrico, de faixa cheia.",
-        {module("SoftClipper", {{"drive", 3.0f}}),
-         module("Gain", {{"gain", 1.0f}})}));
-    models.back().controls = {control("Drive", 0, "drive", 0.5f, 10.0f),
-                              control("Level", 1, "gain", 0.0f, 2.5f)};
+        "Overdrive de clipagem assimétrica, graves contidos e Tone ativo.",
+        {module("YellowDrive", {{"drive", 2.5f / 9.5f}, {"tone", 0.5f}}),
+         module("Gain", {{"gain", 0.4f}})}));
+    models.back().controls = {control("Drive", 0, "drive", 0.0f, 1.0f),
+                              control("Tone", 0, "tone", 0.0f, 1.0f),
+                              control("Level", 1, "gain", 0.0f, 1.0f)};
 
-    // O Filter é o knob homônimo do pedal rato real: passa-baixa depois da
-    // clipagem dura — que é a que mais gera harmônico agudo de todas.
     models.push_back(gear("stomp.black-rodent", "Black Rodent", GearCategory::Stomp, "Distortion",
-        "Distorção de clipagem dura, áspera e agressiva.",
-        {module("HighPass", {{"frequency", 150.0f}}),
-         module("Gain", {{"gain", 4.0f}}),
-         module("Clipper", {{"threshold", 0.4f}}),
-         module("LowPass", {{"frequency", 2200.0f}}),
-         module("Gain", {{"gain", 2.0f}})}));
-    models.back().controls = {control("Distortion", 1, "gain", 1.0f, 8.0f),
-                              control("Filter", 3, "frequency", 400.0f, 8000.0f),
-                              control("Low Cut", 0, "frequency", 40.0f, 600.0f),
-                              control("Level", 4, "gain", 0.0f, 4.0f)};
+        "Distorção de diodos com ganho dependente da frequência e Filter que corta agudos.",
+        {module("RodentDrive", {{"distortion", 0.35f}}),
+         module("RodentFilter", {{"position", 0.5f}}),
+         module("Gain", {{"gain", 0.5f}})}));
+    models.back().controls = {control("Distortion", 0, "distortion", 0.0f, 1.0f),
+                              control("Filter", 1, "position", 0.0f, 1.0f),
+                              control("Volume", 2, "gain", 0.0f, 1.0f)};
 
-    // Na tanh deslocada, drive*bias define o ponto de repouso. Até 1,2
-    // mantém inclinação disponível para notas fracas em todo o curso.
     models.push_back(gear("stomp.round-fuzz", "Round Fuzz", GearCategory::Stomp, "Fuzz",
-        "Fuzz de transistor: ganho enorme e assimetria forte, quase onda quadrada.",
-        {module("Gain", {{"gain", 6.0f}}),
-         module("AsymmetricClipper", {{"drive", 8.0f}, {"bias", 0.10f}})}));
-    models.back().controls = {control("Fuzz", 0, "gain", 1.0f, 8.0f),
-                              control("Bias", 1, "bias", 0.0f, 0.15f)};
+        "Fuzz de dois transistores de germânio com realimentação e Bias ajustável.",
+        {module("RoundFuzz")}));
+    models.back().controls = {control("Fuzz", 0, "fuzz", 0.0f, 1.0f),
+                              control("Level", 0, "level", 0.0f, 1.0f),
+                              control("Bias", 0, "bias", 0.0f, 1.0f)};
 
     // --- O rig do John Frusciante ---
     // Os pedais que aparecem nos boards dele de Blood Sugar a Stadium
@@ -201,60 +197,28 @@ void addStomps(std::vector<GearModel>& models)
     // flanger usam os módulos Wah, Phaser e Flanger, cada um com os números
     // do pedal dele no header.
 
-    // No espírito do DS-2 Turbo Distortion, a distorção que está em todas
-    // as fases dele. Clipagem dura (diodos) depois do ganho, como o DS-1.
-    // O knob Turbo é o modo II medido: +10 dB estreitos perto de 900 Hz
-    // (a banda de 800 do GraphicEQ) — em 0 é o modo I, em 10 o modo II. O
-    // corte de ~10 dB em 2,5 kHz que acompanha o modo II e o agudo mais
-    // contido que o do DS-1 ficam fixos no mesmo EQ; o Tone mexe no 6,4k.
+    // O seletor do DS-2 troca o caminho antes do ganho e a rede de saída.
     models.push_back(gear("stomp.orange-turbo", "Orange Turbo", GearCategory::Stomp, "Distortion",
-        "Distorção de solo com modo Turbo: médio saliente em 900 Hz que faz a nota furar a mistura.",
-        {module("HighPass", {{"frequency", 100.0f}}),
-         module("Gain", {{"gain", 6.0f}}),
-         module("Clipper", {{"threshold", 0.25f}}),
-         module("GraphicEQ", {{"band800", 10.0f}, {"band3200", -8.0f}, {"band6400", -8.0f}}),
-         module("Gain", {{"gain", 0.5f}})}));
-    models.back().controls = {control("Dist", 1, "gain", 1.0f, 8.0f),
-                              control("Tone", 3, "band6400", -15.0f, 6.0f),
-                              control("Level", 4, "gain", 0.0f, 3.0f),
-                              control("Turbo", 3, "band800", 0.0f, 10.0f)};
+        "Distorção de diodos com Tone ativo e dois modos Turbo. O modo II realça os médios.",
+        {module("OrangeTurbo", {{"distortion", 0.5f}, {"tone", 0.5f}, {"level", 0.25f}, {"mode", 1.0f}})}));
+    models.back().controls = {control("Dist", 0, "distortion", 0.0f, 1.0f),
+                              control("Tone", 0, "tone", 0.0f, 1.0f),
+                              control("Level", 0, "level", 0.0f, 1.0f),
+                              control("Turbo", 0, "mode", 0.0f, 1.0f)};
+    models.back().controls.back().choices = {"I", "II"};
 
-    // No espírito do Big Muff russo ("Green Russian") do board de
-    // Californication. Dois estágios de clipagem suave em cascata — o
-    // sustain enorme vem daí —, com o agudo aparado entre eles como os
-    // capacitores Miller do circuito fazem (~1,2 kHz). Depois, o corte de
-    // médios do tone stack em 1 kHz, mais raso que o dos Muffs americanos
-    // (~6 dB contra ~13 dB), e o grave cheio característico da versão russa.
     models.push_back(gear("stomp.green-siberian", "Green Siberian", GearCategory::Stomp, "Fuzz",
-        "Fuzz de sustain longo e grave gordo, com médio levemente cavado.",
-        {module("Gain", {{"gain", 3.0f}}),
-         module("SoftClipper", {{"drive", 4.0f}}),
-         module("GraphicEQ", {{"band3200", -6.0f}, {"band6400", -12.0f}}),
-         module("SoftClipper", {{"drive", 3.0f}}),
-         module("GraphicEQ", {{"band400", -3.0f}, {"band800", -6.0f},
-                              {"band1600", -4.0f}, {"band3200", -4.0f}, {"band6400", -12.0f}}),
-         module("Gain", {{"gain", 0.3f}})}));
-    // O Volume dosa a saída do fuzz. Com o EQ aberto, ganho 3 levava
-    // a saída do pedal avulso muito acima da escala do dispositivo.
-    models.back().controls = {control("Sustain", 0, "gain", 1.0f, 8.0f),
-                              control("Tone", 4, "band3200", -15.0f, 8.0f),
-                              control("Volume", 5, "gain", 0.0f, 0.50f)};
+        "Fuzz russo Tall Font com duas malhas de diodos e Tone passivo entre graves e agudos.",
+        {module("GreenSiberian")}));
+    models.back().controls = {control("Sustain", 0, "sustain", 0.0f, 1.0f),
+                              control("Tone", 0, "tone", 0.0f, 1.0f),
+                              control("Volume", 0, "volume", 0.0f, 1.0f)};
 
-    // No espírito do Fuzzrite do board de Stadium Arcadium. Dois estágios
-    // de transistor com o Depth misturando as saídas — fora de fase, então
-    // a mistura cancela parte da fundamental e sobram os harmônicos: o som
-    // fino, rasgado, "de mosquito". Aqui: o capacitor pequeno de entrada
-    // (HighPass alto), clipagem assimétrica e Depth no ganho dessa curva.
-    // O bias é pequeno para que drive*bias fique até 1,2 no Depth máximo.
     models.push_back(gear("stomp.bakersfield-fuzz", "Bakersfield Fuzz", GearCategory::Stomp, "Fuzz",
-        "Fuzz dos anos 60, fino e rasgado: mais rosnado que saturado.",
-        {module("HighPass", {{"frequency", 300.0f}}),
-         module("Gain", {{"gain", 3.0f}}),
-         module("AsymmetricClipper", {{"drive", 8.0f}, {"bias", 0.04f}}),
-         module("GraphicEQ", {{"band1600", 3.0f}, {"band3200", 2.0f}}),
-         module("Gain", {{"gain", 0.24f}})}));
-    models.back().controls = {control("Depth", 2, "drive", 1.0f, 30.0f),
-                              control("Volume", 4, "gain", 0.0f, 0.65f)};
+        "Fuzz de silício dos anos 60. Depth mistura as saídas dos dois transistores em oposição de fase.",
+        {module("BakersfieldFuzz")}));
+    models.back().controls = {control("Depth", 0, "depth", 0.0f, 1.0f),
+                              control("Volume", 0, "volume", 0.0f, 1.0f)};
 
     // No espírito do Ibanez WH-10, o wah dele desde o fim dos anos 80:
     // 350 Hz a 2,2 kHz, pico largo de filtro com amplificador operacional
