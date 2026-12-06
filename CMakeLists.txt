@@ -181,6 +181,7 @@ add_library(ibifx_core STATIC
     src/Compressor.cpp
     src/OrangeSqueeze.cpp
     src/IronClamp.cpp
+    src/AnalogEcho.cpp
     src/Reverb.cpp
     src/AsymmetricClipper.cpp
     src/ToneStack.cpp
@@ -372,6 +373,11 @@ target_link_libraries(ibifx_chorus_audit PRIVATE ibifx_core)
 add_executable(ibifx_rotovibe_audit tools/rotovibe_audit.cpp)
 target_compile_options(ibifx_rotovibe_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_rotovibe_audit PRIVATE ibifx_core)
+
+# Mede repetições e mudança de Time do Analog Echo.
+add_executable(ibifx_echo_audit tools/echo_audit.cpp)
+target_compile_options(ibifx_echo_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_echo_audit PRIVATE ibifx_core)
 
 # O frontend desktop (Fase 12, AI_GUIDELINES §36) — Dear ImGui + SDL3, a
 # escolha registrada em docs/adr/0001-portabilidade-desktop-e-web.md: é a

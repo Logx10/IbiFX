@@ -261,9 +261,11 @@ void addStomps(std::vector<GearModel>& models)
         "Vibe de quatro estágios: prancha controla a velocidade; alterna Chorus e Vibrato.",
         {module("Rotovibe", {{"position", 0.35f}, {"intensity", 0.7f}, {"mode", 0.0f}})}));
 
+    // Eco de BBD no espírito do Boss DM-2: repetições escurecem a cada volta
+    // e o Time desliza em vez de saltar.
     models.push_back(gear("stomp.analog-echo", "Analog Echo", GearCategory::Stomp, "Delay",
         "Delay de pedal escuro e curto para base e solos.",
-        {module("Delay", {{"time", 0.32f}, {"feedback", 0.38f}, {"mix", 0.28f}})}));
+        {module("AnalogEcho", {{"time", 0.32f}, {"feedback", 0.38f}, {"mix", 0.28f}})}));
 
     models.push_back(gear("stomp.spring-room", "Spring Room", GearCategory::Stomp, "Reverb",
         "Ambiência curta inspirada em reverb de mola de amplificador.",

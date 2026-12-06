@@ -443,6 +443,32 @@ cmake --build build-release --target ibifx_rotovibe_audit
 ./build-release/ibifx_rotovibe_audit audio/previews/rotovibe/medicoes-nova <di-mono.wav>
 ```
 
+## Rodada 5 — Analog Echo
+
+O `stomp.analog-echo` usava o `Delay` digital, o mesmo dos delays de rack: atraso em amostras inteiras, nenhum filtro na realimentação e tempo trocado de uma vez. A referência inferida é o Boss DM-2. A especificação dá de 20 a 300 ms, e o pedal usa um BBD MN3005 de 4.096 estágios com compander NE570. Pelas notas de serviço citadas num modelo de software, o clock vai de 102 kHz em 20 ms a 6,8 kHz em 300 ms. Como o chip amostra devagar nos atrasos longos, filtros fixos cortam forte perto de 3 kHz antes e depois dele. [Especificações do DM-2](https://www.effectsdatabase.com/model/boss/compact/dm2) · [Esquema](https://www.hobby-hour.com/electronics/s/dm2-delay.php) · [Notas de clock e filtro](https://github.com/ARYEZ/Paragon-PR7-G/releases/tag/v0.88.0)
+
+O mesmo ID agora usa o módulo `AnalogEcho`, com os parâmetros Time, Feedback e Mix do Delay. Dois passa-baixas de Butterworth de segunda ordem em 3 kHz ficam antes e depois da linha. Cada eco ouvido sai do filtro de reconstrução, e cada volta pela realimentação passa pelos dois filtros. A realimentação satura suavemente perto de 1,2 unidade, no lugar do compander e da clipagem do BBD. Ao girar Time, o atraso desliza até o novo valor com constante de 150 ms e leitura fracionária de Hermite, e a cauda muda de afinação como num BBD. Time vai de 20 a 600 ms, cobrindo o DM-2 e o padrão de 320 ms do catálogo. O valor de 3 kHz vem de fonte secundária, e o ruído e o aliasing do BBD não foram modelados. Os delays de rack continuam com o `Delay` digital.
+
+Presets identificados como Analog Echo trocam `Delay` por `AnalogEcho` ao abrir, com os mesmos valores, o bypass preservado e o tempo limitado a 600 ms. O preset de fábrica Hotel California Lead migra do mesmo jeito.
+
+Com Time 0,32 s, Feedback 0,38 e Mix 1, a resposta ao impulso foi analisada em janelas de 4.096 amostras centradas em cada eco. A banda é a frequência em que o espectro cai 3 dB abaixo da média entre 100 e 300 Hz.
+
+| Repetição | Anterior: nível | Anterior: banda de −3 dB | Revisada: nível | Revisada: banda de −3 dB |
+| ---: | ---: | ---: | ---: | ---: |
+| 1ª | 0 dB | plana até 24 kHz | 0 dB | 2.426 Hz |
+| 2ª | −8,40 dB | plana | −9,35 dB | 2.004 Hz |
+| 3ª | −16,81 dB | plana | −18,25 dB | 1.793 Hz |
+| 4ª | −25,21 dB | plana | −26,99 dB | 1.664 Hz |
+
+Os ecos chegaram a 320,15, 640,33, 960,48 e 1.280,65 ms. O atraso dos filtros soma cerca de 0,15 ms por volta. Na receita anterior cada repetição perdia só o Feedback, 8,4 dB, e mantinha o espectro inteiro.
+
+Para medir a troca de Time, um tom de 220 Hz soou por 0,5 s e, em 0,8 s, Time passou de 0,32 para 0,2537 s. Esse valor deixa as duas leituras defasadas de meio ciclo. Na receita anterior, a saída saltou 0,0247 entre as amostras vizinhas da troca, oito vezes a variação de 0,0030 entre as duas amostras anteriores. Na revisada, a variação na troca foi de 0,0029. Os WAVs `*-time-na-cauda.wav`, em `audio/previews/analog-echo/medicoes/`, guardam as duas versões. Os testes conferem a queda e o escurecimento de cada repetição, a ausência de degrau ao girar Time e a migração. [Ferramenta de auditoria](../tools/echo_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_echo_audit
+./build-release/ibifx_echo_audit audio/previews/analog-echo/medicoes-nova
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

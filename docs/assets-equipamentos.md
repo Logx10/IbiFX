@@ -34,7 +34,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Silver Siren | `stomp.silver-siren` | Electro-Harmonix Electric Mistress (rig de Stadium Arcadium): atraso de 0,8 a 6 ms, LFO triangular | Rate, Range, Color |
 | Seven Band EQ | `stomp.seven-band` | Boss GE-7 (mesmas 7 bandas, ±15 dB e Level) *(inferido)* | 100, 200, 400, 800, 1.6k, 3.2k, 6.4k, Level |
 | Blue Chorus | `stomp.blue-chorus` | Boss CE-2 (chorus dos anos 80) *(inferido)*: atraso de 3,7 a 6,2 ms por clock de BBD e LFO triangular | Rate, Depth, Mix |
-| Analog Echo | `stomp.analog-echo` | Boss DM-2 / MXR Carbon Copy *(inferido)* | Time, Feedback, Mix |
+| Analog Echo | `stomp.analog-echo` | Boss DM-2 / MXR Carbon Copy *(inferido)*: filtros de BBD em 3 kHz na realimentação e Time que desliza | Time, Feedback, Mix |
 | Spring Room | `stomp.spring-room` | Reverb de mola de amplificador *(inferido)* | Decay, Damping, Mix |
 
 ## Amps

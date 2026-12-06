@@ -1237,6 +1237,69 @@ void testIronClampDetectorBlendAndPresetMigration()
     check(finite, "saida finita com rajadas e automacao");
 }
 
+void testAnalogEchoDarkensRepeatsAndGlides()
+{
+    std::cout << "Analog Echo: repeticoes escurecem, Time desliza e migracao\n";
+    const GearLibrary library;
+    const auto migrated = preset::deserialize("preset antigo\nitem stomp.analog-echo 1\nitem - 1\n"
+                                             "module Delay 1\nparam time 0.9\nparam feedback 0.4\nparam mix 0.3\n"
+                                             "module Delay 0\nparam time 0.5\n");
+    check(migrated.modules[0].type == "AnalogEcho" && migrated.modules[0].bypassed
+          && migrated.modules[0].parameters[0].second == 0.6f && migrated.modules[1].type == "Delay",
+          "migra so o Analog Echo, preserva o bypass e limita o tempo");
+
+    ModuleChain chain;
+    preset::apply(library.buildSignalChain({"stomp.analog-echo"}, "Analog Echo"), chain);
+    chain.moduleAt(0).findParameter("time")->setValue(0.1f);
+    chain.moduleAt(0).findParameter("feedback")->setValue(0.6f);
+    chain.moduleAt(0).findParameter("mix")->setValue(1.0f);
+    WavFile input;
+    input.sampleRate = 48000.0;
+    auto& x = input.channels.emplace_back(48000, 0.0f);
+    x[0] = 0.5f;
+    const auto y = offline::processFile(input, chain, 128).channels.front();
+    // Energia e energia de agudos (diferença entre amostras) de cada eco.
+    std::vector<double> energy, bright;
+    for (int k = 1; k <= 3; ++k)
+    {
+        const auto start = static_cast<std::size_t>(k * 4800 - 600);
+        double e = 0.0, h = 0.0;
+        for (std::size_t i = start; i < start + 1200; ++i)
+        {
+            e += static_cast<double>(y[i]) * y[i];
+            const double d = static_cast<double>(y[i]) - y[i - 1];
+            h += d * d;
+        }
+        energy.push_back(e);
+        bright.push_back(h / e);
+    }
+    check(energy[0] > 0.0 && energy[1] < energy[0] && energy[2] < energy[1], "cada repeticao fica mais baixa");
+    check(bright[1] < 0.9 * bright[0] && bright[2] < 0.9 * bright[1], "cada repeticao fica mais escura");
+
+    // Mudar o Time com a cauda soando não cria degrau: a maior diferença
+    // entre amostras vizinhas fica perto da que o tom já tem.
+    preset::apply(library.buildSignalChain({"stomp.analog-echo"}, "Analog Echo"), chain);
+    chain.prepare(48000.0, 128);
+    double worst = 0.0, previous = 0.0;
+    for (int block = 0; block < 750; ++block)
+    {
+        if (block == 300) chain.moduleAt(0).findParameter("time")->setValue(0.12f);
+        std::vector<float> samples(128);
+        for (std::size_t i = 0; i < samples.size(); ++i)
+        {
+            const double t = static_cast<double>(block * 128 + static_cast<int>(i)) / 48000.0;
+            samples[i] = t < 0.5 ? static_cast<float>(0.3 * std::sin(6.283185307179586 * 220.0 * t)) : 0.0f;
+        }
+        chain.process(samples);
+        for (float sample : samples)
+        {
+            if (block >= 200) worst = std::max(worst, std::abs(sample - previous));
+            previous = sample;
+        }
+    }
+    check(worst < 0.02, "Time girado durante a cauda desliza sem estalo");
+}
+
 // O tone stack é passivo e perde volume; a receita avulsa repõe com um
 // estágio de ganho, como os amplis. Com os knobs no meio, tons de 250 Hz,
 // 1 kHz e 3 kHz saem a até 4 dB do nível de entrada.
@@ -1533,6 +1596,7 @@ int main()
     testBakersfieldFuzzCircuitAndPresetMigration();
     testOrangeSqueezeCircuitAndPresetMigration();
     testIronClampDetectorBlendAndPresetMigration();
+    testAnalogEchoDarkensRepeatsAndGlides();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();
