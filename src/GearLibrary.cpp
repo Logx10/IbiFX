@@ -3,6 +3,7 @@
 #include "CleanBoost.h"
 #include "IronClamp.h"
 #include "OrangeSqueeze.h"
+#include "Wah.h"
 #include "ModuleChain.h"
 
 #include <algorithm>
@@ -207,13 +208,15 @@ void addStomps(std::vector<GearModel>& models)
     models.back().controls = {control("Depth", 0, "depth", 0.0f, 1.0f),
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
 
-    // No espírito do Ibanez WH-10, o wah dele desde o fim dos anos 80:
-    // 350 Hz a 2,2 kHz, pico largo de filtro com amplificador operacional
-    // (Q 3), não o pico espetado do indutor de um Cry Baby. Um módulo só:
-    // o painel (Pedal, Resonance) sai das faixas do próprio Wah.
+    // Ibanez WH-10: sinal seco mais um passa-banda de amplificador
+    // operacional, com Depth de +6 a +12 dB e chave de faixa guitarra/baixo.
     models.push_back(gear("stomp.chrome-wah", "Chrome Wah", GearCategory::Stomp, "Filter",
         "Wah de pico largo e quente, menos espetado que o clássico de indutor.",
-        {module("Wah", {{"position", 0.5f}, {"resonance", 3.0f}})}));
+        {module("Wah", {{"position", 0.5f}, {"depth", Wah::kDefaultDepthDb}, {"range", 0.0f}})}));
+    models.back().controls = {control("Pedal", 0, "position", 0.0f, 1.0f),
+                              control("Depth", 0, "depth", 6.0f, 12.0f),
+                              control("Range", 0, "range", 0.0f, 1.0f)};
+    models.back().controls.back().choices = {"Guitarra", "Baixo"};
 
     // No espírito do MXR Phase 90 "script" (sem realimentação), do board
     // de Californication: quatro all-pass, dois vales. Feedback em ~0,4

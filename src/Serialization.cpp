@@ -222,6 +222,22 @@ bool migrateBakersfieldFuzzAt(Preset& preset, std::size_t first)
     return true;
 }
 
+// O Wah trocou o Q (resonance) pelo Depth do WH-10. O Q antigo padrão 3
+// vai ao Depth padrão, e os extremos 1,5 e 10 aos extremos de 6 e 12 dB.
+void migrateWahModules(Preset& preset)
+{
+    for (auto& module : preset.modules)
+    {
+        if (module.type != "Wah") continue;
+        const bool legacy = std::any_of(module.parameters.begin(), module.parameters.end(),
+                                        [](const auto& p) { return p.first == "resonance"; });
+        if (!legacy) continue;
+        const float q = std::clamp(parameterOr(module, "resonance", 3.0f), 1.5f, 10.0f);
+        const float depth = q <= 3.0f ? 6.0f + 3.0f * (q - 1.5f) / 1.5f : 9.0f + 3.0f * (q - 3.0f) / 7.0f;
+        module.parameters = {{"position", parameterOr(module, "position", 0.5f)}, {"depth", depth}, {"range", 0.0f}};
+    }
+}
+
 void migrateLegacyOrderedStomps(Preset& preset)
 {
     const auto needsOrderedMigration = [](const std::string& id) {
@@ -507,6 +523,7 @@ Preset deserialize(const std::string& text)
     }
 
     migrateStomps(result);
+    migrateWahModules(result);
     return result;
 }
 }

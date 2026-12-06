@@ -324,6 +324,33 @@ cmake --build build-release --target ibifx_eq_audit
 ./build-release/ibifx_eq_audit audio/previews/seven-band/medicoes-nova
 ```
 
+## Rodada 4 — Chrome Wah
+
+O `stomp.chrome-wah` usa o Ibanez WH-10 como referência. O manual descreve o DEPTH como o ganho do efeito, de +6 a +12 dB, desenha os picos sobre uma linha plana e sugere usar o pedal parado como equalizador de reforço. A chave de faixa leva a varredura de 350 Hz–2,2 kHz para 175 Hz–1,1 kHz. No esquema levantado por Dirk Hendrik, um transistor soma o sinal seco à saída do filtro de dois amplificadores operacionais, com o potenciômetro de Depth no caminho do filtro. [Manual do WH10V2](https://www.hoshinogakki.co.jp/pdf/ibanez/manual/en/electronics/WH10V2.pdf) · [Esquema do WH10](http://www.dirk-hendrik.com/wh10.pdf)
+
+A receita anterior tratava o pedal como um wah de indutor: saída igual a duas vezes o passa-banda mais um quarto do passa-baixa, com Q ajustável por Resonance. Fora do pico o sinal caía: o grave ficava 9 a 12 dB abaixo da entrada e o agudo ainda mais. O pico seguia a faixa nominal, com +6,6 dB em Q 3 e +10,1 dB em Q 10. Numa DI com notas A2 e D3 do FreePats, o RMS passava de +0,78 dB no calcanhar para −9,97 dB na ponta, uma queda de 10,75 dB ao longo do curso.
+
+O mesmo ID agora soma ao sinal seco o passa-banda de pico unitário, multiplicado por 10^(Depth/20) − 1. O SVF continua na forma TPT, com Q fixo em 3 e centro exponencial. **Depth** vai de +6 a +12 dB, com 9 dB no padrão, e **Range** escolhe guitarra ou baixo. Posição, Depth e Range têm rampa de 20 ms. A topologia exata dos dois estágios no esquema levantado à mão não foi reproduzida; o modelo segue a estrutura e as especificações publicadas.
+
+Presets com o Q antigo migram para Depth: Q 3 vai a 9 dB, Q 1,5 a 6 dB e Q 10 a 12 dB, com interpolação linear em cada trecho, Range em guitarra e a mesma posição do pedal. No CLI, um preset antigo com os ajustes padrão e o pedal inserido pelo catálogo geraram WAVs idênticos.
+
+As medições usam senos de 0,3 s a 48 kHz, analisados na segunda metade, numa grade de 1/48 de oitava entre 100 Hz e 8 kHz.
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Pico no calcanhar / meio / ponta | 351 / 872 / 2.198 Hz | 351 / 872 / 2.198 Hz |
+| Ganho no pico, padrão | +6,60 dB | +9,00 dB |
+| Largura 3 dB abaixo do pico, padrão | 0,46 oitava | 0,52 oitava |
+| Ganho a 100 Hz com o pedal no calcanhar / na ponta | −9,36 / −11,96 dB | +0,31 / +0,01 dB |
+| RMS da DI no calcanhar / meio / ponta | +0,78 / −5,32 / −9,97 dB | +4,36 / +1,30 / +0,24 dB |
+
+O ganho no pico ficou entre 5,99 e 12,01 dB nos extremos de Depth, em todo o curso. Os testes conferem o reforço igual ao Depth em 44,1, 48 e 96 kHz, nas duas faixas e em três posições, além da migração. Com um seno de 220 Hz e o pedal balançando a 5 Hz, em degraus de CC MIDI ou saltando entre calcanhar e ponta a cada 100 ms, a energia acima de 6 kHz ficou em −64,68 dB, a mesma do pedal parado. O arquivo `balanco-2hz-american-clean.wav`, em `audio/previews/chrome-wah/medicoes/`, toca a DI com o pedal balançando a 2 Hz no American Clean com Factory Brit 4x12. A comparação com uma unidade física fica pendente. [Ferramenta de auditoria](../tools/wah_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_wah_audit
+./build-release/ibifx_wah_audit audio/previews/chrome-wah/medicoes-nova <di-mono.wav>
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

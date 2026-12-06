@@ -348,6 +348,11 @@ add_executable(ibifx_eq_audit tools/eq_audit.cpp)
 target_compile_options(ibifx_eq_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_eq_audit PRIVATE ibifx_core)
 
+# Mede pico, nível e transições do Chrome Wah.
+add_executable(ibifx_wah_audit tools/wah_audit.cpp)
+target_compile_options(ibifx_wah_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_wah_audit PRIVATE ibifx_core)
+
 # O frontend desktop (Fase 12, AI_GUIDELINES §36) — Dear ImGui + SDL3, a
 # escolha registrada em docs/adr/0001-portabilidade-desktop-e-web.md: é a
 # única dupla em que o mesmo código C++ de interface roda numa janela
