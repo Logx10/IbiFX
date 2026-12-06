@@ -115,44 +115,27 @@ void addStomps(std::vector<GearModel>& models)
         {module("CleanBoost", {{"gain", CleanBoost::positionForGain(2.0f)}})}));
     models.back().controls = {control("Gain", 0, "gain", 0.0f, 1.0f)};
 
-    // Bias zero centraliza a curva. Usar o mesmo módulo mantém o filtro DC
-    // e o oversampling iguais nos dois modelos para a comparação.
-    const auto addScreamer = [&models](const char* id, const char* name,
-                                     const char* description, float bias) {
-        models.push_back(gear(id, name, GearCategory::Stomp, "Overdrive", description,
-            {module("HighPass", {{"frequency", 400.0f}}),
-             module("AsymmetricClipper", {{"drive", 4.0f}, {"bias", bias}}),
-             module("LowPass", {{"frequency", 3000.0f}}),
-             module("Gain", {{"gain", 1.2f}})}));
-        models.back().controls = {control("Drive", 1, "drive", 0.5f, 12.0f),
-                                  control("Tone", 2, "frequency", 500.0f, 8000.0f),
-                                  control("Low Cut", 0, "frequency", 100.0f, 900.0f),
-                                  control("Level", 3, "gain", 0.0f, 3.0f)};
-    };
-    addScreamer("stomp.green-screamer", "Green Screamer",
-        "Overdrive de médio saliente: corta o grave antes de clipar, assimétrico.", 0.15f);
-    addScreamer("stomp.green-screamer-symmetric", "Green Screamer Simétrico",
-        "Variante de médios salientes com clipagem suave simétrica.", 0.0f);
-
-    models.push_back(gear("stomp.green-screamer-808", "Green Screamer 808 (Tone simples)", GearCategory::Stomp, "Overdrive",
-        "Versão com passa-baixa ajustável para comparação e presets anteriores.",
-        {module("HighPass", {{"frequency", 20.0f}}),
-         module("ScreamerDrive", {{"drive", 0.25f}}),
-         module("LowPass", {{"frequency", 3000.0f}}),
-         module("Gain", {{"gain", 1.2f}})}));
-    models.back().controls = {control("Drive", 1, "drive", 0.0f, 1.0f),
-                              control("Tone", 2, "frequency", 500.0f, 8000.0f),
-                              control("Level", 3, "gain", 0.0f, 3.0f)};
-
-    models.push_back(gear("stomp.green-screamer-808-circuit", "Green Screamer 808", GearCategory::Stomp, "Overdrive",
-        "Overdrive com clipagem suave e Tone baseado na rede ativa do circuito.",
-        {module("HighPass", {{"frequency", 20.0f}}),
-         module("ScreamerDrive", {{"drive", 0.25f}}),
-         module("ScreamerTone", {{"tone", 0.5f}}),
-         module("Gain", {{"gain", 1.2f}})}));
-    models.back().controls = {control("Drive", 1, "drive", 0.0f, 1.0f),
-                              control("Tone", 2, "tone", 0.0f, 1.0f),
-                              control("Level", 3, "gain", 0.0f, 3.0f)};
+    // Rodada 1 do plano de revisão: o Green Screamer é o estágio de ganho
+    // do TS808 (ScreamerDrive) seguido da rede ativa de Tone
+    // (ScreamerTone), com os valores do circuito em Yeh, Abel e Smith,
+    // DAFx-07. As variantes da comparação (assimétrica, simétrica e com
+    // Tone simples) migram para este ID ao abrir um preset.
+    const std::vector<Preset::ModuleState> screamer{module("HighPass", {{"frequency", 20.0f}}),
+                                                    module("ScreamerDrive", {{"drive", 0.25f}}),
+                                                    module("ScreamerTone", {{"tone", 0.5f}}),
+                                                    module("Gain", {{"gain", 1.2f}})};
+    const std::vector<GearControl> screamerControls{control("Drive", 1, "drive", 0.0f, 1.0f),
+                                                    control("Tone", 2, "tone", 0.0f, 1.0f),
+                                                    control("Level", 3, "gain", 0.0f, 3.0f)};
+    models.push_back(gear("stomp.green-screamer", "Green Screamer", GearCategory::Stomp, "Overdrive",
+        "Overdrive de médios salientes: clipagem suave simétrica e Tone ativo do circuito do TS808.", screamer));
+    models.back().controls = screamerControls;
+    // ID da última variante, mantido fora do navegador para receitas que
+    // ainda o citam. Os presets salvos com ele abrem como Green Screamer.
+    models.push_back(gear("stomp.green-screamer-808-circuit", "Green Screamer", GearCategory::Stomp, "Overdrive",
+        "Nome anterior do Green Screamer.", screamer));
+    models.back().controls = screamerControls;
+    models.back().hidden = true;
 
     models.push_back(gear("stomp.yellow-drive", "Yellow Drive", GearCategory::Stomp, "Overdrive",
         "Overdrive de clipagem assimétrica, graves contidos e Tone ativo.",
@@ -719,7 +702,7 @@ std::vector<const GearModel*> GearLibrary::modelsIn(GearCategory category) const
     std::vector<const GearModel*> result;
     for (const GearModel& model : m_models)
     {
-        if (model.category == category)
+        if (model.category == category && !model.hidden)
             result.push_back(&model);
     }
     return result;
@@ -873,6 +856,7 @@ bool parseRig(const std::vector<GearModel>& catalog, const std::vector<Preset::M
 
     for (const GearModel& model : catalog)
     {
+        if (model.hidden) continue;
         RigStage next = stage;
         switch (model.category)
         {

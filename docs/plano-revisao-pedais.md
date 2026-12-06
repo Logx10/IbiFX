@@ -492,11 +492,11 @@ cmake --build build-release --target ibifx_reverb_audit
 
 ## Piloto Green Screamer
 
-1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
+1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. No início da rodada, o Green Screamer usava passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita no catálogo](../src/GearLibrary.cpp) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
 2. **Capturar a linha de base.** Usar senos de 82, 220 e 1.000 Hz em três níveis de entrada documentados. Com Drive e Tone no mínimo, no meio e no máximo, registrar ganho da fundamental, segundo e terceiro harmônicos e nível de saída. Fazer também uma varredura em nível baixo para ver o perfil de médios antes da saturação. Guardar o preset e os WAVs da DI com Drive baixo e Level alto, além de uma regulagem de overdrive.
 3. **Comparar candidatos.** Isolar primeiro a mudança de simetria. Em seguida, avaliar ganho que favoreça os médios e preserve parte do sinal de entrada mesmo quando o estágio satura. Avaliar o Tone em uma comparação própria. Tratar o Low Cut ajustável como opção do IbiFX na decisão sobre o painel.
 4. **Decidir pela medição e pela escuta.** A variante deve reduzir a contribuição do segundo harmônico atribuída à assimetria, mostrar menos ganho nos graves que nos médios em nível baixo e responder de forma progressiva ao Drive e ao Tone. Conferir que funciona como boost, com ataque audível e graves controlados antes do amp. Comparar a curva e os harmônicos com a referência disponível. Havendo só esquema ou simulação, registrar a validação nesse nível. Descrever equivalência com hardware somente a partir de comparação com uma unidade medida.
-5. **Validar a compatibilidade.** Se a nova topologia for adotada no catálogo, substituir a receita sob o mesmo ID e verificar o painel e o áudio ao abrir presets anteriores. O preset grava a lista de módulos e seu agrupamento, enquanto o painel consulta o modelo pelo ID. Uma troca de módulos exige migração explícita dos presets salvos. Conferir também as rotas de inserção novas no desktop e via CLI. As variantes do Green Screamer registradas abaixo antecedem essa decisão e deverão ser consolidadas no ID principal ao fechar a rodada 1. [Presets](../src/Preset.h) · [Painel desktop](../src/gui/DesktopUI.cpp)
+5. **Validar a compatibilidade.** Se a nova topologia for adotada no catálogo, substituir a receita sob o mesmo ID e verificar o painel e o áudio ao abrir presets anteriores. O preset grava a lista de módulos e seu agrupamento, enquanto o painel consulta o modelo pelo ID. Uma troca de módulos exige migração explícita dos presets salvos. Conferir também as rotas de inserção novas no desktop e via CLI. As variantes do Green Screamer registradas abaixo antecedem essa decisão e foram consolidadas no ID principal ao fechar a rodada 1, como descrito em [Consolidação no ID principal](#consolidação-no-id-principal). [Presets](../src/Preset.h) · [Painel desktop](../src/gui/DesktopUI.cpp)
 
 ### Primeira comparação de clipagem
 
@@ -557,6 +557,35 @@ O CLI pode processar um WAV e registrar entrada, módulos e saída no mesmo rend
 ```
 
 O `estagios.csv` registra pico, RMS, média do sinal, amostras acima de 0 dBFS e valores não finitos. O `saida.wav` registra a saída final. Em uma cadeia com caminhos paralelos, a linha do marcador mostra o buffer após a operação de roteamento. Os níveis internos são medidos nos buffers em ponto flutuante. Um pico acima de 1 dentro da cadeia indica onde o sinal excedeu a escala nominal e pode continuar representável até a saída. O comando roda offline a 128 amostras por bloco. No caso testado, o WAV foi idêntico ao render normal do CLI.
+
+### Consolidação no ID principal
+
+A rodada 1 fecha com uma só receita no `stomp.green-screamer`, a do Green Screamer 808 com Tone ativo: passa-alta de DC em 20 Hz, `ScreamerDrive`, `ScreamerTone` e `Gain`. Os controles são Drive, Tone e Level, como no TS808, com padrões 0,25, 0,5 e 1,2. O Low Cut ajustável saiu do painel, porque o passa-alta de 720 Hz na realimentação já faz o papel que o filtro de 400 Hz aproximava. As variantes `stomp.green-screamer-symmetric` e `stomp.green-screamer-808` saíram do catálogo. O ID `stomp.green-screamer-808-circuit` continua resolvendo para a mesma receita, fora do navegador, para receitas que ainda o citam.
+
+Presets com qualquer uma das quatro variantes, por item da cadeia ou por rig antigo, abrem como `stomp.green-screamer`:
+
+- **Drive:** o padrão antigo 4 vai ao padrão 0,25 e os extremos 0,5 e 12 vão a 0 e 1.
+- **Tone:** o passa-baixa de um polo vira a posição da rede ativa em que o pedal inteiro, em sinal fraco, mantém o mesmo corte de 4 kHz contra 220 Hz. A conta usa as respostas analógicas do passa-alta, do estágio de ganho e da rede de Tone.
+- **Level:** multiplicado por 0,19 na variante assimétrica e por 0,391 na simétrica. Esses fatores igualam o RMS da frase DI do FreePats nos padrões. O 808 de Tone simples só troca o Tone, e o 808 de circuito só troca o ID.
+
+A tabela compara cada variante com a versão migrada, nos padrões da época. O RMS é medido na saída do pedal. O corte e o perfil de médios usam senos com pico de 0,002, e o H2 usa 1 kHz com pico de 0,25.
+
+| Variante | RMS na frase: antes / migrado | 4 kHz contra 220 Hz: antes / migrado | 1 kHz contra 82 Hz: antes / migrado | H2: antes / migrado |
+| --- | ---: | ---: | ---: | ---: |
+| Assimétrica | −20,90 / −20,89 dBFS | +0,8 / +1,7 dB | +12,6 / +17,5 dB | −15,9 / abaixo de −150 dBc |
+| Simétrica | −14,63 / −14,63 dBFS | +0,8 / +1,7 dB | +12,6 / +17,5 dB | abaixo de −150 dBc nas duas |
+| 808, Tone simples | −6,56 / −6,35 dBFS | +5,2 / +5,9 dB | +16,5 / +18,5 dB | abaixo de −150 dBc nas duas |
+| 808, Tone ativo | idêntico | idêntico | idêntico | idêntico |
+
+O nível e o brilho ficam próximos, e a migração preserva a regulagem. O que muda é o caráter do 808: cerca de 5 dB a mais de médios sobre os graves, e o segundo harmônico da clipagem assimétrica desaparece. Com American Clean e Factory Brit 4x12, o RMS após o gabinete subiu 2,0 dB na assimétrica e 2,4 dB na simétrica, efeito dos médios a mais entrando no amp.
+
+Os testes cobrem a migração dos quatro IDs, o rig antigo, o bypass, a simetria da clipagem em 44,1, 48 e 96 kHz e a resposta analógica do Tone. Pelo CLI, o preset 07 com o ID antigo e o mesmo preset com o ID consolidado geraram WAVs idênticos. Os WAVs `*-anterior-depois-migrado.wav` em `audio/previews/green-screamer/medicoes/` tocam cada variante antes e depois da migração, com o nível preservado. A comparação com uma unidade física de TS808 continua em aberto. [Ferramenta de auditoria](../tools/screamer_merge_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_screamer_merge_audit
+./build-release/ibifx_screamer_merge_audit audio/previews/green-screamer/medicoes-nova \
+  audio/previews/orange-squeeze-dynacomp/medicoes/frase-di.wav
+```
 
 ## Correção de cortes e picos nos fuzzes
 

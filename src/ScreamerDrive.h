@@ -15,6 +15,9 @@ public:
     void reset() override;
     void process(std::vector<float>& buffer) override;
 
+    // Ganho em dB para sinal fraco, antes de os diodos conduzirem.
+    static double smallSignalDb(double drive, double hz);
+
 private:
     Oversampler m_oversampler;
     SmoothedValue m_drive;

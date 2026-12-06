@@ -1,3 +1,7 @@
+// Auditoria de Drive e Tone das duas primeiras variantes do Green Screamer
+// (assimétrica e simétrica), com as receitas da época montadas aqui: o
+// catálogo agora tem só o Green Screamer consolidado na rodada 1.
+//
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -118,9 +122,39 @@ WavFile render(const Preset& recipe, const WavFile& input)
     return offline::processFile(input, chain, kBlock);
 }
 
-void measureTones(std::ostream& csv, const GearLibrary& library, const GearModel& pedal)
+// Receita e painel do catálogo antes da consolidação.
+GearModel historicalScreamer(const char* id, const char* name, float bias)
 {
-    const Preset base = library.buildSignalChain({pedal.id}, pedal.name);
+    const auto state = [](const char* type, const char* parameter, float value) {
+        Preset::ModuleState module;
+        module.type = type;
+        module.parameters = {{parameter, value}};
+        return module;
+    };
+    GearModel model;
+    model.id = id;
+    model.name = name;
+    model.modules = {state("HighPass", "frequency", 400.0f), state("AsymmetricClipper", "drive", 4.0f),
+                     state("LowPass", "frequency", 3000.0f), state("Gain", "gain", kLevel)};
+    model.modules[1].parameters.emplace_back("bias", bias);
+    model.controls = {{"Drive", 1, "drive", 0.5f, 12.0f, {}},
+                      {"Tone", 2, "frequency", 500.0f, 8000.0f, {}},
+                      {"Low Cut", 0, "frequency", 100.0f, 900.0f, {}},
+                      {"Level", 3, "gain", 0.0f, 3.0f, {}}};
+    return model;
+}
+
+Preset pedalOnly(const GearModel& pedal)
+{
+    Preset preset;
+    preset.name = pedal.name;
+    preset.modules = pedal.modules;
+    return preset;
+}
+
+void measureTones(std::ostream& csv, const GearLibrary&, const GearModel& pedal)
+{
+    const Preset base = pedalOnly(pedal);
     for (const Setting& setting : kSettings)
     {
         const Preset recipe = setControls(base, pedal, setting);
@@ -144,7 +178,9 @@ void measureTones(std::ostream& csv, const GearLibrary& library, const GearModel
 void exportComparisons(const fs::path& directory, std::ostream& csv, const GearLibrary& library,
                        const GearModel& pedal, const WavFile& input)
 {
-    const Preset base = library.buildSignalChain({pedal.id, "amp.american-clean", "cab.factory.brit-4x12"}, pedal.name);
+    Preset base = pedalOnly(pedal);
+    const Preset rig = library.buildSignalChain({"amp.american-clean", "cab.factory.brit-4x12"}, pedal.name);
+    base.modules.insert(base.modules.end(), rig.modules.begin(), rig.modules.end());
     for (std::size_t first : {0u, 3u})
     {
         const std::string prefix = pedal.id + "-" + kSettings[first].series;
@@ -216,12 +252,12 @@ int main(int argc, char** argv)
         std::ofstream audio(directory / "niveis-audio.csv");
         audio << "modelo,serie,posicao,rms_bruto_dbfs,pico_bruto_dbfs,ajuste_wav_bruto_db,ajuste_escuta_db\n"
               << std::fixed << std::setprecision(6);
-        for (const char* id : {"stomp.green-screamer", "stomp.green-screamer-symmetric"})
+        for (const GearModel& pedal : {historicalScreamer("stomp.green-screamer", "Green Screamer", 0.15f),
+                                       historicalScreamer("stomp.green-screamer-symmetric",
+                                                          "Green Screamer Simétrico", 0.0f)})
         {
-            const auto* pedal = library.find(id);
-            if (pedal == nullptr) throw std::runtime_error(std::string("pedal ausente: ") + id);
-            measureTones(tones, library, *pedal);
-            exportComparisons(directory, audio, library, *pedal, input);
+            measureTones(tones, library, pedal);
+            exportComparisons(directory, audio, library, pedal, input);
         }
         if (!tones || !audio) throw std::runtime_error("falha ao gravar CSVs");
     }

@@ -5,6 +5,8 @@
 #include "GearLibrary.h"
 #include "IronClamp.h"
 #include "OrangeSqueeze.h"
+#include "ScreamerDrive.h"
+#include "ScreamerTone.h"
 
 #include <algorithm>
 #include <array>
@@ -104,6 +106,79 @@ bool migrateYellowDriveAt(Preset& preset, std::size_t first)
     modules[first].type = "YellowDrive";
     modules[first].parameters = {{"drive", drive}, {"tone", 0.5f}};
     modules[first + 1].parameters = {{"gain", level}};
+    return true;
+}
+
+// As variantes do Green Screamer viraram uma só receita: HighPass de DC,
+// ScreamerDrive, ScreamerTone e Gain. Drive: o padrão antigo 4 vai ao
+// padrão 0,25 e os extremos aos extremos. Tone: a posição em que o pedal
+// inteiro, em sinal fraco, mantém o mesmo corte de 4 kHz contra 220 Hz.
+// Level: compensa a diferença de RMS medida com a frase DI nos padrões
+// (tools/screamer_merge_audit.cpp).
+constexpr float kAsymmetricScreamerLevel = 0.1900f;
+constexpr float kSymmetricScreamerLevel = 0.3910f;
+
+bool isGreenScreamer(const std::string& id)
+{
+    return id == "stomp.green-screamer" || id == "stomp.green-screamer-symmetric"
+        || id == "stomp.green-screamer-808" || id == "stomp.green-screamer-808-circuit";
+}
+
+// Diferença em dB entre 4 kHz e 220 Hz num filtro RC de um polo.
+double onePoleTilt(double cutoff, bool highPass)
+{
+    const auto db = [&](double hz) {
+        const double r = (hz / cutoff) * (hz / cutoff);
+        return 10.0 * std::log10(highPass ? r / (1.0 + r) : 1.0 / (1.0 + r));
+    };
+    return db(4000.0) - db(220.0);
+}
+
+double driveTilt(double drive)
+{
+    return ScreamerDrive::smallSignalDb(drive, 4000.0) - ScreamerDrive::smallSignalDb(drive, 220.0);
+}
+
+bool migrateGreenScreamerAt(Preset& preset, std::size_t first)
+{
+    auto& modules = preset.modules;
+    if (first > modules.size() || modules.size() - first < 4 || modules[first].type != "HighPass"
+        || modules[first + 3].type != "Gain")
+        return false;
+    auto& lowCut = modules[first];
+    auto& drive = modules[first + 1];
+    auto& tone = modules[first + 2];
+    auto& level = modules[first + 3];
+    const bool clipper = drive.type == "AsymmetricClipper";
+    if ((!clipper && drive.type != "ScreamerDrive") || (tone.type != "LowPass" && tone.type != "ScreamerTone"))
+        return false;
+
+    float position = parameterOr(drive, "drive", 0.25f);
+    if (clipper)
+    {
+        const float old = std::clamp(parameterOr(drive, "drive", 4.0f), 0.5f, 12.0f);
+        position = old <= 4.0f ? 0.25f * (old - 0.5f) / 3.5f : 0.25f + 0.75f * (old - 4.0f) / 8.0f;
+    }
+    if (tone.type == "LowPass")
+    {
+        constexpr float dcBlock = 20.0f;
+        const double oldTilt = onePoleTilt(std::clamp(parameterOr(lowCut, "frequency", dcBlock), 20.0f, 900.0f), true)
+                             + onePoleTilt(std::clamp(parameterOr(tone, "frequency", 3000.0f), 500.0f, 8000.0f), false)
+                             + (clipper ? 0.0 : driveTilt(position));
+        const double toneTilt = oldTilt - onePoleTilt(dcBlock, true) - driveTilt(position);
+        tone.type = "ScreamerTone";
+        tone.parameters = {{"tone", ScreamerTone::positionForTrebleCut(toneTilt)}};
+        lowCut.parameters = {{"frequency", dcBlock}};
+    }
+    if (clipper)
+    {
+        const float scale = std::abs(parameterOr(drive, "bias", 0.15f)) > 0.075f ? kAsymmetricScreamerLevel
+                                                                                 : kSymmetricScreamerLevel;
+        drive.type = "ScreamerDrive";
+        drive.parameters = {{"drive", position}};
+        lowCut.parameters = {{"frequency", 20.0f}};
+        level.parameters = {{"gain", std::clamp(parameterOr(level, "gain", 1.2f) * scale, 0.0f, 3.0f)}};
+    }
     return true;
 }
 
@@ -253,7 +328,7 @@ void migrateLegacyOrderedStomps(Preset& preset)
     const auto needsOrderedMigration = [](const std::string& id) {
         return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian"
             || id == "stomp.bakersfield-fuzz" || id == "stomp.orange-squeeze"
-            || id == "stomp.iron-clamp" || id == "stomp.analog-echo";
+            || id == "stomp.iron-clamp" || id == "stomp.analog-echo" || isGreenScreamer(id);
     };
     if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
         return;
@@ -262,8 +337,9 @@ void migrateLegacyOrderedStomps(Preset& preset)
     // para identificar só os pedais que precisam ser atualizados.
     const GearLibrary library;
     std::size_t first = 0;
-    for (const std::string& id : preset.rig.stomps)
+    for (std::string& id : preset.rig.stomps)
     {
+        if (isGreenScreamer(id) && migrateGreenScreamerAt(preset, first)) id = "stomp.green-screamer";
         const auto* model = library.find(id);
         if (model == nullptr || model->category != GearCategory::Stomp
             || model->modules.size() > preset.modules.size() - first)
@@ -298,6 +374,8 @@ void migrateStomps(Preset& preset)
             if (item.gearId == "stomp.orange-turbo" && item.moduleCount == 5
                 && migrateOrangeTurboAt(preset, first))
                 item.moduleCount = 1;
+            if (isGreenScreamer(item.gearId) && item.moduleCount == 4 && migrateGreenScreamerAt(preset, first))
+                item.gearId = "stomp.green-screamer";
             if (item.gearId == "stomp.yellow-drive" && item.moduleCount == 2)
                 migrateYellowDriveAt(preset, first);
             if (item.gearId == "stomp.clean-boost" && item.moduleCount == 1)

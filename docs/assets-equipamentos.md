@@ -20,7 +20,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Orange Squeeze | `stomp.orange-squeeze` | MXR Dyna Comp com CA3080, detector de onda completa e Sensitivity na corrente do OTA | Sensitivity, Output |
 | Iron Clamp | `stomp.iron-clamp` | Original do IbiFX, no espírito dos compressores com blend usados antes de ampli high gain (Keeley Compressor Plus, Wampler Ego) *(inferido)*; detector com janela de 20 ms e seco em ganho unitário | Sensitivity, Blend, Output |
 | Clean Boost | `stomp.clean-boost` | MXR Micro Amp M133 | Gain |
-| Green Screamer | `stomp.green-screamer` | Ibanez Tube Screamer (TS808/TS9) *(inferido)* | Drive, Low Cut, Level |
+| Green Screamer | `stomp.green-screamer` | Ibanez TS808: estágio de ganho com realimentação de 720 Hz e rede ativa de Tone, pelos valores de Yeh, Abel e Smith (DAFx-07) | Drive, Tone, Level |
 | Yellow Drive | `stomp.yellow-drive` | Boss SD-1 original, placa ET5212-510A | Drive, Tone, Level |
 | Black Rodent | `stomp.black-rodent` | Pro Co RAT2 com LM308 | Distortion, Filter, Volume |
 | Round Fuzz | `stomp.round-fuzz` | Dallas-Arbiter Fuzz Face de germânio, com dois AC128 | Fuzz, Level, Bias |

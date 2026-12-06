@@ -25,6 +25,8 @@
 #include "IronClamp.h"
 #include "OrangeSqueeze.h"
 #include "Preset.h"
+#include "ScreamerDrive.h"
+#include "ScreamerTone.h"
 #include "Serialization.h"
 #include "WavFile.h"
 #include "offline.h"
@@ -379,7 +381,7 @@ void testTapeFinishRoundsPeaksAndDarkensTheTop()
 
 void testGreenScreamerSymmetricSuppressesTheSecondHarmonic()
 {
-    std::cout << "Green Screamer simetrico reduz o segundo harmonico\n";
+    std::cout << "Green Screamer clipa de forma simetrica\n";
     constexpr double twoPi = 6.283185307179586;
     constexpr double frequency = 1000.0;
     const GearLibrary library;
@@ -392,8 +394,8 @@ void testGreenScreamerSymmetricSuppressesTheSecondHarmonic()
         for (std::size_t n = 0; n < samples.size(); ++n)
             samples[n] = static_cast<float>(0.25 * std::sin(twoPi * frequency * n / rate));
 
-        const auto secondHarmonicRatio = [&](const char* id, int blockSize) {
-            const Preset saved = library.buildSignalChain({id}, "Green Screamer");
+        const auto secondHarmonicRatio = [&](int blockSize) {
+            const Preset saved = library.buildSignalChain({"stomp.green-screamer"}, "Green Screamer");
             const Preset reopened = preset::deserialize(preset::serialize(saved));
             ModuleChain chain;
             preset::apply(reopened, chain);
@@ -413,41 +415,123 @@ void testGreenScreamerSymmetricSuppressesTheSecondHarmonic()
             return magnitude(2) / magnitude(1);
         };
 
-        const double original = secondHarmonicRatio("stomp.green-screamer", 128);
-        const double symmetric = secondHarmonicRatio("stomp.green-screamer-symmetric", 128);
-        const double symmetricShortBlock = secondHarmonicRatio("stomp.green-screamer-symmetric", 64);
         const std::string hz = " em " + std::to_string(static_cast<int>(rate)) + " Hz";
-        check(original > 0.01, "original conserva segundo harmonico" + hz);
-        check(symmetric < 0.0001 && symmetricShortBlock < 0.0001,
-              "simetrico abaixo de -80 dBc nos dois tamanhos de bloco" + hz);
+        check(secondHarmonicRatio(128) < 0.0001 && secondHarmonicRatio(64) < 0.0001,
+              "segundo harmonico abaixo de -80 dBc nos dois tamanhos de bloco" + hz);
     }
 }
 
 void testGreenScreamer808RetainsBassAndFavorsMids()
 {
-    std::cout << "Green Screamer 808 preserva sinal grave e amplifica mais os medios\n";
+    std::cout << "Green Screamer preserva sinal grave e amplifica mais os medios\n";
     const GearLibrary library;
-    constexpr const char* id = "stomp.green-screamer-808";
+    constexpr const char* id = "stomp.green-screamer";
     const double low = recipeGainDb(library, id, 20.0, 0.001f);
     const double bass = recipeGainDb(library, id, 82.0, 0.001f);
     const double mid = recipeGainDb(library, id, 1000.0, 0.001f);
     check(low > -2.0 && low < 6.0, "grave profundo passa em vez de sumir no filtro de 400 Hz");
-    check(mid > bass + 10.0, "ganho extra se concentra nos medios");
+    check(mid > bass + 7.0, "ganho extra se concentra nos medios");
     const double hot = recipeGainDb(library, id, 1000.0, 0.25f);
-    check(hot < mid - 10.0 && hot > 0.0, "saturacao reduz o ganho sem suprimir a nota");
+    check(hot < mid - 10.0 && hot > -6.0, "saturacao reduz o ganho sem suprimir a nota");
+}
+
+void testGreenScreamerVariantsMigrateToOneModel()
+{
+    std::cout << "Variantes do Green Screamer abrem como o modelo consolidado\n";
+    const GearLibrary library;
+    int listed = 0;
+    for (const GearModel* model : library.modelsIn(GearCategory::Stomp))
+        if (model->id.rfind("stomp.green-screamer", 0) == 0) ++listed;
+    const GearModel* alias = library.find("stomp.green-screamer-808-circuit");
+    check(listed == 1 && library.find("stomp.green-screamer-symmetric") == nullptr
+          && library.find("stomp.green-screamer-808") == nullptr && alias != nullptr && alias->hidden,
+          "catalogo lista um Green Screamer e mantem o ID do 808 fora do navegador");
+
+    const auto parameter = [](const Preset& preset, std::size_t module, const char* id) {
+        for (const auto& [key, value] : preset.modules.at(module).parameters)
+            if (key == id) return value;
+        return -1.0f;
+    };
+    const GearModel* model = library.find("stomp.green-screamer");
+    const auto types = [&](const Preset& preset, std::size_t first) {
+        for (std::size_t i = 0; i < model->modules.size(); ++i)
+            if (preset.modules.at(first + i).type != model->modules[i].type) return false;
+        return true;
+    };
+    // Corte de 4 kHz contra 220 Hz do pedal em sinal fraco, pelos filtros
+    // de um polo da receita anterior e pela resposta analógica da nova.
+    const auto onePole = [](double cutoff, bool highPass) {
+        const auto db = [&](double hz) {
+            const double r = (hz / cutoff) * (hz / cutoff);
+            return 10.0 * std::log10(highPass ? r / (1.0 + r) : 1.0 / (1.0 + r));
+        };
+        return db(4000.0) - db(220.0);
+    };
+    const auto newTilt = [&](double drive, double tone) {
+        return onePole(20.0, true) + ScreamerDrive::smallSignalDb(drive, 4000.0)
+             - ScreamerDrive::smallSignalDb(drive, 220.0) + ScreamerTone::responseDb(tone, 4000.0)
+             - ScreamerTone::responseDb(tone, 220.0);
+    };
+
+    const auto old = preset::deserialize(
+        "preset antigo\nitem stomp.green-screamer 4\nitem stomp.green-screamer-symmetric 4\n"
+        "item stomp.green-screamer-808 4\nitem stomp.green-screamer-808-circuit 4\n"
+        "module HighPass 0\nparam frequency 400\nmodule AsymmetricClipper 1\nparam drive 4\nparam bias 0.15\n"
+        "module LowPass 0\nparam frequency 3000\nmodule Gain 0\nparam gain 1.2\n"
+        "module HighPass 0\nparam frequency 400\nmodule AsymmetricClipper 0\nparam drive 12\nparam bias 0\n"
+        "module LowPass 0\nparam frequency 500\nmodule Gain 0\nparam gain 3\n"
+        "module HighPass 0\nparam frequency 20\nmodule ScreamerDrive 0\nparam drive 0.6\n"
+        "module LowPass 0\nparam frequency 3000\nmodule Gain 0\nparam gain 0.7\n"
+        "module HighPass 0\nparam frequency 20\nmodule ScreamerDrive 0\nparam drive 0.2\n"
+        "module ScreamerTone 0\nparam tone 0.8\nmodule Gain 0\nparam gain 1.6\n");
+    bool sameId = old.chainItems.size() == 4;
+    for (const auto& item : old.chainItems) sameId = sameId && item.gearId == "stomp.green-screamer";
+    check(sameId && types(old, 0) && types(old, 4) && types(old, 8) && types(old, 12),
+          "as quatro variantes viram o mesmo modelo");
+    check(old.modules[1].bypassed && parameter(old, 1, "drive") == 0.25f && parameter(old, 0, "frequency") == 20.0f
+          && std::abs(newTilt(0.25, parameter(old, 2, "tone")) - onePole(400.0, true) - onePole(3000.0, false)) < 0.01
+          && parameter(old, 3, "gain") > 0.0f && parameter(old, 3, "gain") < 1.2f,
+          "assimetrico: Drive padrao, Tone com o mesmo corte, Level compensado e bypass preservado");
+    check(parameter(old, 5, "drive") == 1.0f && parameter(old, 6, "tone") == 0.0f
+          && parameter(old, 7, "gain") > 0.0f && parameter(old, 7, "gain") < 3.0f,
+          "simetrico: extremos de Drive e Tone vao aos extremos");
+    check(parameter(old, 9, "drive") == 0.6f && parameter(old, 11, "gain") == 0.7f
+          && std::abs(ScreamerTone::responseDb(parameter(old, 10, "tone"), 4000.0)
+                      - ScreamerTone::responseDb(parameter(old, 10, "tone"), 220.0) - onePole(3000.0, false)) < 0.01,
+          "808 de Tone simples troca so o Tone");
+    check(parameter(old, 13, "drive") == 0.2f && parameter(old, 14, "tone") == 0.8f
+          && parameter(old, 15, "gain") == 1.6f, "808 de circuito so troca o ID");
+
+    const auto rig = preset::deserialize(
+        "preset rig\nrig stomp stomp.green-screamer-symmetric\nrig amp amp.american-clean\n"
+        "module HighPass 0\nparam frequency 400\nmodule AsymmetricClipper 0\nparam drive 4\nparam bias 0\n"
+        "module LowPass 0\nparam frequency 3000\nmodule Gain 0\nparam gain 1.2\n");
+    check(rig.rig.stomps.front() == "stomp.green-screamer" && types(rig, 0), "rig antigo troca o ID e os modulos");
+
+    // A receita do 808 de circuito soa igual depois da migração.
+    WavFile input;
+    input.sampleRate = 48000.0;
+    auto& x = input.channels.emplace_back(4800);
+    for (std::size_t n = 0; n < x.size(); ++n) x[n] = 0.3f * static_cast<float>(std::sin(0.05 * n));
+    const auto renderOf = [&](const Preset& preset) {
+        ModuleChain chain;
+        preset::apply(preset, chain);
+        return offline::processFile(input, chain, 128).channels.front();
+    };
+    const auto before = library.buildSignalChain({"stomp.green-screamer-808-circuit"}, "808");
+    check(renderOf(preset::deserialize(preset::serialize(before)))
+              == renderOf(library.buildSignalChain({"stomp.green-screamer"}, "Green Screamer")),
+          "preset do 808 de circuito soa igual ao Green Screamer");
 }
 
 void testGreenScreamer808ActiveToneMatchesCircuit()
 {
-    std::cout << "Tone ativo do 808 segue a curva analogica\n";
+    std::cout << "Tone ativo do Green Screamer segue a curva analogica\n";
     const GearLibrary library;
-    const auto legacy = library.buildSignalChain({"stomp.green-screamer-808"}, "Tone simples");
-    const auto active = library.buildSignalChain({"stomp.green-screamer-808-circuit"}, "Tone ativo");
+    const auto active = library.buildSignalChain({"stomp.green-screamer"}, "Tone ativo");
     ModuleChain chain;
-    preset::apply(preset::deserialize(preset::serialize(legacy)), chain);
-    check(std::string(chain.moduleAt(2).name()) == "LowPass", "preset anterior carrega o LowPass");
     preset::apply(preset::deserialize(preset::serialize(active)), chain);
-    check(std::string(chain.moduleAt(2).name()) == "ScreamerTone", "preset novo carrega o Tone ativo");
+    check(std::string(chain.moduleAt(2).name()) == "ScreamerTone", "preset carrega o Tone ativo");
 
     // Ganho AC em dB da rede de resistores e capacitores da Fig. 15
     // (DAFx-07), para 220, 1000 e 4000 Hz, sem Drive ou Level.
@@ -483,6 +567,16 @@ void testGreenScreamer808ActiveToneMatchesCircuit()
         }
         check(matchesCurve, "curvas em ate 0,35 dB da rede analogica em " + std::to_string(static_cast<int>(rate)) + " Hz");
     }
+
+    bool analogMatches = true;
+    for (std::size_t pos = 0; pos < reference.size(); ++pos)
+        for (std::size_t i = 0; i < frequencies.size(); ++i)
+            analogMatches = analogMatches
+                         && std::abs(ScreamerTone::responseDb(0.5 * static_cast<double>(pos), frequencies[i])
+                                     - reference[pos][i]) < 0.01;
+    const double cut = ScreamerTone::responseDb(0.7, 4000.0) - ScreamerTone::responseDb(0.7, 220.0);
+    check(analogMatches && std::abs(ScreamerTone::positionForTrebleCut(cut) - 0.7f) < 1e-4f,
+          "resposta analogica e busca pelo corte de agudos conferem");
 }
 
 void testBlackRodentFilterFollowsRatCircuit()
@@ -1585,6 +1679,7 @@ int main()
     testTapeFinishRoundsPeaksAndDarkensTheTop();
     testGreenScreamerSymmetricSuppressesTheSecondHarmonic();
     testGreenScreamer808RetainsBassAndFavorsMids();
+    testGreenScreamerVariantsMigrateToOneModel();
     testGreenScreamer808ActiveToneMatchesCircuit();
     testBlackRodentFilterFollowsRatCircuit();
     testBlackRodentDriveFollowsFeedbackNetwork();
