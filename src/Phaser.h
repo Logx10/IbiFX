@@ -30,15 +30,21 @@
 // exatamente o limite que os resistores de 24k em paralelo com os JFETs
 // impõem. É o ponto de partida aqui; o LFO sobe fc até kHighestHz.
 //
-// REALIMENTAÇÃO
-// O Phase 90 "script" (o original) não tem; o "block logo" tem, por um
-// resistor que devolve parte da saída dos all-pass para a entrada, e deixa
-// os vales mais fundos e um pico ressonante entre eles. feedback = 0 é o
-// script, ~0,4 é o block logo.
+// REALIMENTAÇÃO: O R28 DO BLOCK LOGO
+// O Phase 90 "script" (o original) não tem. O "block logo" leva a saída do
+// quarto estágio, por R28 = 24 kΩ, ao nó inversor do segundo, cujo resistor
+// de realimentação é de 10 kΩ: a saída do segundo estágio recebe
+// -10/24 = -0,417 da saída final. feedback = 0 é o script, 0,417 é o block
+// logo. O laço passa pelos estágios 3 e 4 sem atraso; a amostra atual é
+// resolvida em forma fechada, porque cada all-pass tem saída a·x + estado.
 //
-// A VARREDURA É EXPONENCIAL, COMO NO Rotovibe
-// fc anda em oitavas (log), para o vale gastar o mesmo tempo em cada
-// região do espectro. O LFO é um seno.
+// O LFO E O JFET
+// O oscilador de relaxação do pedal gera uma onda triangular na tensão de
+// gate dos JFETs. Na região linear, a condutância do JFET varia em linha
+// reta com essa tensão, e o corte do estágio é proporcional a 1/24 kΩ mais
+// essa condutância. Por isso o corte anda linear em Hz entre 141 Hz (JFET
+// cortado) e kHighestHz: o vale passa depressa pelo grave e demora mais no
+// agudo. A curvatura de carga RC do oscilador não foi modelada.
 class Phaser : public AudioModule
 {
 public:
@@ -48,7 +54,7 @@ public:
     void setRate(float hertz);
     float rate() const;
 
-    // Quanto do sinal dos all-pass volta para a entrada (0 a 0,7).
+    // Fração da saída devolvida ao segundo estágio (0 a 0,7; 0,417 é o R28).
     void setFeedback(float amount);
     float feedback() const;
 
@@ -62,9 +68,6 @@ public:
 private:
     double m_sampleRate = 44100.0;
     double m_phase = 0.0;
-
-    // Último valor da saída dos all-pass, para a realimentação.
-    float m_lastWet = 0.0f;
 
     // Estado de cada all-pass: a entrada e a saída da amostra anterior.
     struct Stage

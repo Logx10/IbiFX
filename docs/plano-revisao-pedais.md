@@ -351,6 +351,32 @@ cmake --build build-release --target ibifx_wah_audit
 ./build-release/ibifx_wah_audit audio/previews/chrome-wah/medicoes-nova <di-mono.wav>
 ```
 
+## Rodada 4 — Orange Swirl
+
+O `stomp.orange-swirl` segue o MXR Phase 90. Cada um dos quatro estágios é um amplificador inversor com 47 nF e 24 kΩ em paralelo com um JFET na entrada não inversora. Com o JFET cortado, o corte fica em 141 Hz e os dois vales em 58,5 e 340,8 Hz. O oscilador de relaxação produz uma onda triangular na tensão de gate. O sinal seco e o defasado se misturam meio a meio. No block logo, R28 = 24 kΩ leva a saída do quarto estágio ao nó inversor do segundo, com 10 kΩ de realimentação. [Análise do circuito](https://www.electrosmash.com/mxr-phase90)
+
+A receita anterior já usava quatro all-pass entre 141 e 1.600 Hz e a mistura meio a meio, mas varria o corte com um seno em oitavas. A realimentação devolvia a saída do quarto estágio à entrada do primeiro, com sinal positivo e uma amostra de atraso.
+
+O módulo `Phaser` agora usa um LFO triangular. Na região linear, a condutância do JFET varia em linha reta com a tensão de gate, e o corte do estágio acompanha 1/24 kΩ mais essa condutância. Por isso o corte anda linear em Hz entre 141 e 1.600 Hz, os mesmos extremos de antes. Feedback soma à saída do segundo estágio −Feedback vezes a saída do quarto, como o R28. O laço pelos estágios 3 e 4 é resolvido em forma fechada na própria amostra. Feedback 0 continua sendo o script, e 0,417 corresponde ao block logo. A faixa de Speed, de 0,1 a 8 Hz, e o limite superior de 1.600 Hz não vêm do circuito. A curvatura RC do oscilador também não foi modelada. Os parâmetros não mudaram de nome nem de faixa. Presets com Feedback acima de 0 passam a soar com a topologia do R28.
+
+Os vales foram medidos como caixa-preta. A entrada é ruído branco, e a resposta é a razão entre os espectros de saída e entrada em janelas de Hann de 2.048 amostras a cada 10 ms. A média usa 24 realizações de ruído, porque o LFO parte da mesma fase depois do reset. A resolução é de 23,4 Hz por bin, então o vale grave no extremo aparece entre 47 e 70 Hz. A 48 kHz, com Speed padrão de 0,5 Hz:
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Vale grave: mínimo / 1º quartil / mediana / 3º quartil / máximo | 47 / 94 / 188 / 445 / 656 Hz | 70 / 211 / 352 / 516 / 656 Hz |
+| Vale agudo: mínimo / mediana / máximo | 328 / 1.102 / 3.797 Hz | 352 / 2.062 / 3.773 Hz |
+| Período com Speed 0,1 / 0,5 / 8 Hz | 9,985 / 2,000 / 0,124 s | 9,995 / 2,000 / 0,127 s |
+| Maior ganho entre os vales com Feedback 0 / 0,35 / 0,7 | +0,35 / +2,46 / +7,07 dB | +0,42 / +2,65 / +7,69 dB |
+| Vale mais fundo com Feedback 0 / 0,35 / 0,7 | −45,02 / −19,31 / −16,71 dB | −41,42 / −42,13 / −39,90 dB |
+| RMS da DI com Feedback 0 / 0,7, relativo à entrada | −3,36 / −3,30 dB | −3,48 / −2,32 dB |
+
+O vale passa mais rápido pelo grave e fica mais tempo nos médios. Na receita anterior, a realimentação estreitava a faixa útil e deixava os vales rasos. Com a topologia do R28, os vales continuam fundos e o meio entre eles sobe, como descreve a análise do circuito. Com Feedback em 0,417, o maior ganho foi de +3,29 dB. O teste confere esse ganho no corte contra a conta 0,5·(1 + 1/(1 − 0,417)), com tolerância de 0,3 dB. Os ganhos acima de 0 dB sem Feedback vêm do ruído da estimativa. [Ferramenta de auditoria](../tools/phaser_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_phaser_audit
+./build-release/ibifx_phaser_audit audio/previews/orange-swirl/medicoes-nova <di-mono.wav>
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

@@ -30,7 +30,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante) | Rate, Depth, Mix |
 | Chapel Reverb | `stomp.chapel-reverb` | Electro-Harmonix Holy Grail, modo hall (By the Way, Stadium Arcadium) | Decay, Damping, Mix |
 | Chrome Wah | `stomp.chrome-wah` | Ibanez WH-10 (rig do John Frusciante): sinal seco mais passa-banda, Depth de +6 a +12 dB, faixas de guitarra e baixo | Pedal, Depth, Range |
-| Orange Swirl | `stomp.orange-swirl` | MXR Phase 90 "script" (rig de Californication): 4 estágios all-pass, vales a partir de 58/340 Hz | Speed, Feedback |
+| Orange Swirl | `stomp.orange-swirl` | MXR Phase 90 "script" (rig de Californication): 4 estágios all-pass, vales a partir de 58/340 Hz, LFO triangular; Feedback segue o R28 do block logo | Speed, Feedback |
 | Silver Siren | `stomp.silver-siren` | Electro-Harmonix Electric Mistress (rig de Stadium Arcadium): atraso de 0,8 a 6 ms, LFO triangular | Rate, Range, Color |
 | Seven Band EQ | `stomp.seven-band` | Boss GE-7 (mesmas 7 bandas, ±15 dB e Level) *(inferido)* | 100, 200, 400, 800, 1.6k, 3.2k, 6.4k, Level |
 | Blue Chorus | `stomp.blue-chorus` | Boss CE-2 (chorus dos anos 80) *(inferido)* | Rate, Depth, Mix |
