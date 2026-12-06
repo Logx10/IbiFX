@@ -391,7 +391,23 @@ A medição repete o método do Orange Swirl: ruído branco, 24 realizações e 
 
 O segundo vale ficou em média 2,97 a 3,01 vezes o primeiro, como num pente de atraso simples. Color muda a ressonância. Com Range 0,7, o maior ganho entre os vales foi de +1,38, +4,37 e +14,45 dB com Color em 0, 0,5 e 0,9. A conta da mistura, 0,5·(1 + 1/(1 − Color)), dá +14,8 dB em 0,9. Os vales mais fundos ficaram em −29,58, −16,41 e −13,72 dB, porque a realimentação positiva enche os vales enquanto levanta os picos. Na DI, o RMS ficou em −3,94, −4,43 e −2,18 dB em relação à entrada, e o pico subiu de −10,18 para −5,13 dBFS entre Color 0 e 0,9.
 
-Com Rate 10 Hz, Range 1 e Color 0,9, rajadas de ruído com amplitude 1 produziram saída finita, com pico de 2,23. A ressonância de Color 0,9 chega ao topo do espectro porque o modelo não tem os filtros do BBD. A fonte não dá os cortes nem o máximo da realimentação para incluí-los, e a questão segue em aberto. [Ferramenta de auditoria](../tools/flanger_audit.cpp)
+Com Rate 10 Hz, Range 1 e Color 0,9, rajadas de ruído com amplitude 1 produziram saída finita, com pico de 2,23. A ressonância de Color 0,9 chegava ao topo do espectro porque o modelo não tinha os filtros do BBD. [Ferramenta de auditoria](../tools/flanger_audit.cpp)
+
+### Filtros do BBD na Silver Siren
+
+O `Flanger` passou a ter um passa-baixa de Butterworth de segunda ordem antes da linha, como anti-aliasing, e outro depois, como reconstrução. A realimentação sai depois da reconstrução e volta pelo anti-aliasing, como no Mistress, então Color não ressoa acima do corte. A linha desconta o atraso de grupo dos dois filtros, √2/(2·fs·k) cada um após a bilinear, e o atraso total continua de 0,8 a 6 ms, como na unidade medida.
+
+O corte de 12 kHz é uma estimativa. O artigo do DAFx-16 sobre o Deluxe Electric Mistress confirma os filtros de anti-aliasing e de reconstrução em volta do SAD1024 de 512 células, mas os valores aparecem só no esquema da figura. Com 512 células, 0,8 a 6 ms pedem clock de 320 a 42,7 kHz, e o Nyquist mais baixo fica em 21,3 kHz. Um relato de fórum fala em rebatimento acima de 12,5 kHz. O corte fica numa constante, `Flanger::kBbdFilterHz`, para trocar quando houver o esquema com valores. O passa-alta antes do BBD, que a descrição de Metzger compensa na mistura final, não entrou por falta do corte. [Simulação do Electric Mistress, DAFx-16](https://dafx16.vut.cz/dafxpapers/14-DAFx-16_paper_59-PN.pdf) · [Uso do SAD1024 no Mistress](https://www.diystompboxes.com/smfforum/index.php?topic=110407.0) · [BBD com filtros de entrada e saída, DAFx-18](https://www.dafx.de/paper-archive/2018/papers/DAFx2018_paper_12.pdf)
+
+Com Range 0, atraso fixo de 0,8 ms, a resposta ao impulso dá o maior pico do pente em cada faixa. Sem os filtros, os picos tinham o mesmo ganho em todo o espectro.
+
+| Color | Pico entre 1 e 4 kHz | Pico entre 14 e 20 kHz |
+| ---: | ---: | ---: |
+| 0 | 0,00 dB | −4,51 dB |
+| 0,5 | +3,52 dB | −4,37 dB |
+| 0,9 | +14,80 dB | −4,23 dB |
+
+Os atrasos medidos pelo segundo vale ficaram em 0,80, 4,57 e 5,82 ms com Range 0, 0,7 e 1, iguais aos de antes. Na DI, o RMS com Color 0, 0,5 e 0,9 ficou em −3,94, −4,43 e −2,18 dB em relação à entrada, e o teste de estabilidade terminou com pico de 1,77. Os testes conferem o pico de +14,8 dB em 1.250 Hz com Color 0,9 e o pico de 17,5 kHz pelo menos 15 dB abaixo. As medições estão em `audio/previews/silver-siren/filtros-bbd/`.
 
 ```sh
 cmake --build build-release --target ibifx_flanger_audit

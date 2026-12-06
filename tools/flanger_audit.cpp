@@ -213,6 +213,36 @@ int main(int argc, char** argv)
                    << 20.0 * std::log10(top) << '\n';
         }
 
+        // Ressonância por faixa com Range 0 (atraso fixo de 0,8 ms): maior
+        // ganho dos picos do pente entre 1 e 4 kHz e entre 14 e 20 kHz, pela
+        // resposta ao impulso. Sem filtros de BBD os picos teriam o mesmo
+        // ganho em todo o espectro.
+        std::ofstream bands(directory / "ressonancia-por-faixa.csv");
+        bands << "color,pico_1_4khz_db,pico_14_20khz_db\n" << std::fixed << std::setprecision(2);
+        for (float color : {0.0f, 0.5f, 0.9f})
+        {
+            gRange = 0.0f;
+            ModuleChain chain;
+            configure(chain, library, 0.3f, color);
+            WavFile input;
+            input.sampleRate = kRate;
+            constexpr std::size_t length = 32768;
+            auto& x = input.channels.emplace_back(length, 0.0f);
+            x[0] = 1.0f;
+            const auto y = offline::processFile(input, chain, 128).channels.front();
+            Fft fft;
+            fft.prepare(length);
+            std::vector<Fft::Complex> spectrum(y.begin(), y.end());
+            fft.forward(spectrum);
+            const auto peak = [&](double low, double high) {
+                double best = 0.0;
+                for (auto b = static_cast<std::size_t>(low * length / kRate); b < static_cast<std::size_t>(high * length / kRate); ++b)
+                    best = std::max(best, static_cast<double>(std::abs(spectrum[b])));
+                return 20.0 * std::log10(best);
+            };
+            bands << color << ',' << peak(1000.0, 4000.0) << ',' << peak(14000.0, 20000.0) << '\n';
+        }
+
         // Estabilidade: Color, Range e Rate no máximo, rajadas de ruído forte.
         std::ofstream stress(directory / "estabilidade.csv");
         stress << "teste,pico_saida,finito\n" << std::fixed << std::setprecision(3);

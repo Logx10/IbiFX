@@ -59,6 +59,19 @@ void testColorRaisesThePeakByTheFormula()
     check(std::fabs(fixedCombGainDb(1250.0, 0.5f) - expectedDb) < 0.3, "+3,5 dB em 1250 Hz (+-0,3)");
 }
 
+// Os filtros do BBD (Flanger::kBbdFilterHz) ficam dentro da realimentação:
+// o pico de 1250 Hz ainda segue a fórmula com Color 0,9, mas o pico do
+// pente em 17,5 kHz não ressoa.
+void testBbdFiltersKeepColorOutOfTheTop()
+{
+    std::cout << "Color 0,9 ressoa nos medios e nao no topo do espectro\n";
+
+    const double mid = fixedCombGainDb(1250.0, 0.9f);
+    const double top = fixedCombGainDb(17500.0, 0.9f);
+    check(std::fabs(mid - 20.0 * std::log10(0.5 * (1.0 + 1.0 / (1.0 - 0.9)))) < 0.5, "+14,8 dB em 1250 Hz (+-0,5)");
+    check(top < mid - 15.0, "pico de 17,5 kHz pelo menos 15 dB abaixo");
+}
+
 // Color no máximo, Range no máximo, ruído: a realimentação abaixo de 1
 // sempre morre — a saída fica finita.
 void testMaxColorStaysStable()
@@ -94,6 +107,7 @@ int main()
 
     testCombNotchAndPeak();
     testColorRaisesThePeakByTheFormula();
+    testBbdFiltersKeepColorOutOfTheTop();
     testMaxColorStaysStable();
 
     return reportResults();
