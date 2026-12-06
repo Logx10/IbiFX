@@ -22,6 +22,7 @@
 
 #include "GearLibrary.h"
 #include "ModuleChain.h"
+#include "IronClamp.h"
 #include "OrangeSqueeze.h"
 #include "Preset.h"
 #include "Serialization.h"
@@ -1004,27 +1005,26 @@ void testOrangeSqueezeCircuitAndPresetMigration()
                                              "item stomp.orange-squeeze 3\nitem stomp.orange-squeeze 3\n"
                                              + legacyModules(2.0f, 3.0f, 1) + legacyModules(2.0f, 3.0f, 0)
                                              + legacyModules(6.0f, 8.0f, 0) + legacyModules(1.0f, 0.0f, 0));
-    check(migrated.modules.size() == 6 && migrated.chainItems[0].moduleCount == 1
-          && migrated.chainItems[1].moduleCount == 3 && migrated.modules[0].type == "OrangeSqueeze"
-          && migrated.modules[0].bypassed && migrated.modules[1].type == "Gain"
-          && migrated.modules[2].type == "Compressor" && migrated.modules[4].type == "OrangeSqueeze"
-          && migrated.modules[5].type == "OrangeSqueeze",
-          "migra so os Orange Squeeze, preserva o bypass e deixa o Iron Clamp intacto");
+    check(migrated.modules.size() == 4 && migrated.chainItems[0].moduleCount == 1
+          && migrated.chainItems[1].moduleCount == 1 && migrated.modules[0].type == "OrangeSqueeze"
+          && migrated.modules[0].bypassed && migrated.modules[1].type == "IronClamp"
+          && migrated.modules[2].type == "OrangeSqueeze" && migrated.modules[3].type == "OrangeSqueeze",
+          "cada compressor antigo vira o seu modelo e o bypass e preservado");
     ModuleChain chain;
     preset::apply(migrated, chain);
     checkClose(chain.moduleAt(0).findParameter("sensitivity")->value(), 0.5f, "Sensitivity padrao antigo vai ao centro");
     checkClose(chain.moduleAt(0).findParameter("output")->value(), OrangeSqueeze::kDefaultOutput,
                "Output padrao antigo vira o novo padrao");
-    checkClose(chain.moduleAt(4).findParameter("sensitivity")->value(), 1.0f, "Sensitivity maxima continua maxima");
-    checkClose(chain.moduleAt(4).findParameter("output")->value(), 1.0f, "Output acima da faixa vai ao maximo");
-    checkClose(chain.moduleAt(5).findParameter("sensitivity")->value(), 0.0f, "Sensitivity minima continua minima");
-    checkClose(chain.moduleAt(5).findParameter("output")->value(), 0.0f, "Output zero continua mudo");
+    checkClose(chain.moduleAt(2).findParameter("sensitivity")->value(), 1.0f, "Sensitivity maxima continua maxima");
+    checkClose(chain.moduleAt(2).findParameter("output")->value(), 1.0f, "Output acima da faixa vai ao maximo");
+    checkClose(chain.moduleAt(3).findParameter("sensitivity")->value(), 0.0f, "Sensitivity minima continua minima");
+    checkClose(chain.moduleAt(3).findParameter("output")->value(), 0.0f, "Output zero continua mudo");
 
     const auto legacyRig = preset::deserialize("preset antigo\nrig stomp stomp.orange-squeeze\nrig stomp stomp.iron-clamp\n"
                                                + legacyModules(2.0f, 3.0f, 0) + legacyModules(2.0f, 3.0f, 0)
                                                + "module Limiter 0\n");
     check(library.matchesRig(legacyRig, legacyRig.rig) && legacyRig.modules[0].type == "OrangeSqueeze"
-          && legacyRig.modules[1].type == "Gain", "migra o Orange Squeeze em rigs antigos sem tocar no Iron Clamp");
+          && legacyRig.modules[1].type == "IronClamp", "migra o Orange Squeeze e o Iron Clamp em rigs antigos");
 
     const auto recipe = library.buildSignalChain({"stomp.orange-squeeze"}, "Orange Squeeze");
     // Seno de 220 Hz em trechos de pico fixo.
@@ -1119,6 +1119,122 @@ void testOrangeSqueezeCircuitAndPresetMigration()
     check(finite, "saida finita com ruido, rajadas e automacao");
     check(maxPeak < 2.2, "pico fica dentro da excursao do divisor de fase");
     check(std::abs(sum / static_cast<double>(count)) < 1e-3, "sem DC na saida");
+}
+
+void testIronClampDetectorBlendAndPresetMigration()
+{
+    std::cout << "Iron Clamp: detector com hold, Blend sem salto de nivel e migracao\n";
+    const GearLibrary library;
+    const auto legacyModules = [](float sensitivity, float mix, float output, int bypass) {
+        const std::string flag = std::to_string(bypass);
+        return "module Gain " + flag + "\nparam gain " + std::to_string(sensitivity) + "\nmodule Compressor " + flag
+            + "\nparam threshold -30\nparam ratio 12\nparam attack 0.001\nparam release 0.08\nparam mix "
+            + std::to_string(mix) + "\nmodule Gain " + flag + "\nparam gain " + std::to_string(output) + "\n";
+    };
+    const auto migrated = preset::deserialize("preset antigo\nitem stomp.iron-clamp 3\nitem - 1\nitem stomp.iron-clamp 3\n"
+                                             + legacyModules(2.0f, 0.9f, 3.0f, 1) + "module Gain 0\nparam gain 1\n"
+                                             + legacyModules(6.0f, 1.0f, 0.0f, 0));
+    check(migrated.modules.size() == 3 && migrated.chainItems[0].moduleCount == 1
+          && migrated.modules[0].type == "IronClamp" && migrated.modules[0].bypassed
+          && migrated.modules[1].type == "Gain" && migrated.modules[2].type == "IronClamp",
+          "migra o Iron Clamp e preserva o bypass e o modulo vizinho");
+    ModuleChain chain;
+    preset::apply(migrated, chain);
+    const auto parameter = [&](std::size_t index, const char* id) { return chain.moduleAt(index).findParameter(id)->value(); };
+    check(std::abs(parameter(0, "sensitivity") - IronClamp::kDefaultSensitivity) < 0.002f
+          && std::abs(parameter(0, "blend") - IronClamp::kDefaultBlend) < 0.002f
+          && std::abs(parameter(0, "output") - IronClamp::kDefaultOutput) < 0.01f,
+          "os ajustes de fabrica antigos viram os novos padroes");
+    check(parameter(2, "blend") == 1.0f && parameter(2, "output") == 0.0f && parameter(2, "sensitivity") > 0.95f,
+          "Blend 1, Output 0 e Sensitivity maxima continuam nos extremos");
+    const auto legacyRig = preset::deserialize("preset antigo\nrig stomp stomp.iron-clamp\n"
+                                               + legacyModules(2.0f, 0.9f, 3.0f, 0) + "module Limiter 0\n");
+    check(library.matchesRig(legacyRig, legacyRig.rig) && legacyRig.modules[0].type == "IronClamp",
+          "migra o Iron Clamp em rigs antigos");
+
+    const auto recipe = library.buildSignalChain({"stomp.iron-clamp"}, "Iron Clamp");
+    const auto render = [&](double rate, int block, float sensitivity, float blend, double hz,
+                            const std::vector<std::pair<double, double>>& parts) {
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(sensitivity);
+        chain.moduleAt(0).findParameter("blend")->setValue(blend);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back();
+        for (const auto& [peak, seconds] : parts)
+        {
+            const std::size_t start = signal.size();
+            for (std::size_t n = 0; n < static_cast<std::size_t>(seconds * rate); ++n)
+                signal.push_back(static_cast<float>(peak * std::sin(6.283185307179586 * hz
+                                                                    * static_cast<double>(start + n) / rate)));
+        }
+        return offline::processFile(input, chain, block).channels.front();
+    };
+    // Janela de Hann na segunda metade: sem ela, o vazamento da fundamental
+    // em 55 e 82 Hz aparece nos bins dos harmônicos perto de -45 dBc.
+    const auto harmonic = [](const std::vector<float>& samples, double rate, double hz) {
+        double real = 0.0, imaginary = 0.0;
+        const std::size_t start = samples.size() / 2;
+        const double length = static_cast<double>(samples.size() - start);
+        for (std::size_t n = start; n < samples.size(); ++n)
+        {
+            const double window = 1.0 - std::cos(6.283185307179586 * static_cast<double>(n - start) / length);
+            const double phase = 6.283185307179586 * hz * static_cast<double>(n) / rate;
+            real += window * samples[n] * std::cos(phase);
+            imaginary += window * samples[n] * std::sin(phase);
+        }
+        return std::hypot(real, imaginary) * 2.0 / length;
+    };
+    const auto levelAt = [](const std::vector<float>& samples, double rate, double hz, double seconds) {
+        const auto start = static_cast<std::size_t>(seconds * rate);
+        const auto period = static_cast<std::size_t>(std::round(rate / hz));
+        double energy = 0.0;
+        for (std::size_t n = start; n < start + period; ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 20.0 * std::log10(std::sqrt(2.0 * energy / static_cast<double>(period)));
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        // Numa palhetada de -12 dBFS, Blend e Sensitivity não mudam o nível.
+        for (float blend : {0.0f, IronClamp::kDefaultBlend, 1.0f})
+            for (float sensitivity : {0.0f, 0.5f, 1.0f})
+            {
+                const auto out = render(rate, 128, sensitivity, blend, 220.0, {{0.251, 1.0}});
+                check(std::abs(20.0 * std::log10(harmonic(out, rate, 220.0) / 0.251)) < 1.0,
+                      "palhetada de referencia sai a 1 dB da entrada com qualquer Blend e Sensitivity");
+            }
+        // O hold cobre um ciclo inteiro do grave: a redução não ondula.
+        for (double hz : {55.0, 82.41})
+        {
+            const auto out = render(rate, 128, 0.5f, 1.0f, hz, {{0.251, 1.0}});
+            const double fundamental = harmonic(out, rate, hz);
+            check(harmonic(out, rate, 2.0 * hz) < 1e-3 * fundamental && harmonic(out, rate, 3.0 * hz) < 1e-3 * fundamental,
+                  "grave sustentado sai com harmonicos abaixo de -60 dBc");
+        }
+        const std::vector<std::pair<double, double>> steps{{0.0316, 0.5}, {0.251, 0.5}, {0.0316, 0.5}};
+        const auto middle = render(rate, 128, 0.5f, 1.0f, 220.0, steps);
+        check(middle == render(rate, 64, 0.5f, 1.0f, 220.0, steps), "resposta independe do tamanho do bloco");
+        const double quiet = levelAt(middle, rate, 220.0, 1.45);
+        const double loud = levelAt(middle, rate, 220.0, 0.95);
+        check(loud - quiet < 3.0, "18 dB de diferenca na entrada viram menos de 3 dB com Blend 1");
+        check(levelAt(middle, rate, 220.0, 1.03) < quiet - 3.0, "logo depois da nota forte o ganho ainda esta reduzido");
+        check(std::abs(levelAt(middle, rate, 220.0, 1.15) - quiet) < 1.0, "e se recupera em menos de 150 ms");
+    }
+
+    // Automação e rajadas fortes: saída finita.
+    preset::apply(recipe, chain);
+    chain.prepare(48000.0, 128);
+    bool finite = true;
+    for (int block = 0; block < 2000; ++block)
+    {
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(static_cast<float>((block % 200) / 199.0));
+        chain.moduleAt(0).findParameter("blend")->setValue(static_cast<float>((block % 130) / 129.0));
+        std::vector<float> samples(128);
+        for (std::size_t n = 0; n < samples.size(); ++n)
+            samples[n] = (block % 50 < 5 ? 2.0f : 0.01f) * static_cast<float>(std::sin(0.05 * static_cast<double>(n + 128 * block)));
+        chain.process(samples);
+        for (float sample : samples) finite = finite && std::isfinite(sample);
+    }
+    check(finite, "saida finita com rajadas e automacao");
 }
 
 // O tone stack é passivo e perde volume; a receita avulsa repõe com um
@@ -1416,6 +1532,7 @@ int main()
     testGreenSiberianCircuitAndPresetMigration();
     testBakersfieldFuzzCircuitAndPresetMigration();
     testOrangeSqueezeCircuitAndPresetMigration();
+    testIronClampDetectorBlendAndPresetMigration();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();

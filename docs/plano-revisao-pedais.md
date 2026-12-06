@@ -259,6 +259,42 @@ done
   $D/A2_s2_01.wav $D/A2_s2_soft_01.wav $D/D3_s3_01.wav $D/D3_s3_soft_01.wav
 ```
 
+## Rodada 3 — Iron Clamp
+
+O `stomp.iron-clamp` é um pedal do IbiFX, com referência apenas inferida. A revisão partiu da função descrita no catálogo: ataque de 1 ms para pegar a palhetada, release curto para soltar entre os chugs, ratio 12 para aproximar palm mutes e notas abertas, e Blend para devolver a definição da palhetada.
+
+A primeira auditoria da receita `Gain → Compressor → Gain` mostrou três problemas. Blend misturava o comprimido com um seco que também passava por Sensitivity e Output, com ×6 de ganho nos padrões. Por isso o nível do riff subia 21,45 dB do Blend 1 ao 0. O detector seguia o pico de cada ciclo e modulava o ganho dentro do Mi grave, com terceiro harmônico entre −45,33 e −49,96 dBc em −24 e −12 dBFS. O release linear de 80 ms levava 211 ms para voltar a 1 dB do nível final depois de uma nota forte.
+
+O mesmo ID agora usa o módulo `IronClamp`. O detector toma o maior pico das duas últimas janelas de 20 ms, o que sempre inclui um ciclo inteiro até 50 Hz. A redução de ganho é suavizada em dB, com ataque de 1 ms e release de 30 ms, com ratio 12 e joelho rígido. Sensitivity move o limiar de −28 a −44 dBFS de pico na entrada. A compensação mantém uma palhetada de −12 dBFS no mesmo nível em todo o curso. Blend mistura esse sinal com o seco em ganho unitário, e Output vai de −24 a +12 dB depois da mistura. O módulo não usa sobreamostragem nem acrescenta atraso. O `Compressor` genérico, usado pelo CLI e por presets avulsos, continua igual.
+
+A conversão dos presets preserva o nível total e a proporção entre seco e comprimido numa palhetada de −12 dBFS. Na receita anterior, o seco respondia por 58% da saída nesse ponto, mesmo com Blend em 0,9. Por isso o Blend padrão passa a 0,416, e os ajustes de fábrica antigos levam aos novos padrões. Bypass e módulos vizinhos são preservados. No CLI, o pedal inserido pelo catálogo e um preset antigo com os ajustes de fábrica geraram WAVs idênticos.
+
+A frase usa palm mutes de E2 do banco CC0 FreePats, com passa-baixa de 800 Hz e decaimento de 70 ms, em grupos de oito semicolcheias. Cada grupo termina num acorde A5 aberto, com A2 e E3 atrasado em 11 ms. Os palm mutes têm pico de 0,25 e os acordes de 0,5. A diferença de nível usa o RMS dos 50 ms iniciais de cada batida. A crista compara o pico dos 5 ms iniciais com o RMS de 5 a 40 ms. O pedal isolado foi medido a 48 kHz em blocos de 128, com os ajustes padrão de cada receita e a frase a 160 BPM.
+
+| Medição | Entrada | Anterior | Revisada |
+| --- | ---: | ---: | ---: |
+| Palm mute − acorde aberto | −5,56 dB | −3,73 dB | −3,97 dB |
+| Crista do ataque dos palm mutes | −1,15 dB | 0,83 dB | −0,18 dB |
+| Ataque do 8º palm mute − 1º | 0 dB | −3,41 dB | −3,91 dB |
+| RMS do riff com Blend 1 / padrão / 0 | −20,47 dBFS | −26,36 / −20,10 / −4,91 dBFS | −22,51 / −21,22 / −20,23 dBFS |
+| H3 num Mi grave sustentado a −12 dBFS | — | −49,96 dBc | −124,81 dBc |
+| Recuperação até 1 dB, após 0,5 s a −12 dBFS | — | 211 ms | 96 ms |
+
+O nivelamento e a queda do ataque ao longo do grupo ficaram próximos da receita anterior. A cauda de cada palm mute ainda está acima do limiar quando o seguinte começa, por isso só o primeiro do grupo chega sem redução. A 200 BPM o 8º palm mute ficou 4,86 dB abaixo do 1º, contra 4,22 dB antes. Depois do Factory Brit 4x12, o RMS do riff ficou em −16,29 dBFS em bypass, −16,13 na receita anterior e −16,25 na revisada com o Modern Hi-Gain. Com o Brit 800, os valores foram −15,69, −15,50 e −15,63 dBFS.
+
+A recuperação usa 220 Hz por 0,5 s a −30 dBFS de pico, 0,5 s a −12 dBFS e 1 s a −30 dBFS. O H3 foi medido com janela de Hann na segunda metade de 1 s. Sem a janela, o vazamento da fundamental aparecia perto de −44 dBc. Os testes cobrem 44,1, 48 e 96 kHz, blocos de 64 e 128, os dois caminhos de migração, graves de 55 e 82 Hz e automação dos controles. Num Ryzen 5 4600G com compilação Release, a mediana de sete passagens foi de 3,35 µs por bloco de 128 na receita anterior e 3,70 µs na revisada.
+
+Os WAVs em `audio/previews/iron-clamp/medicoes/` tocam bypass, receita anterior e revisada com o RMS igualado após a caixa, e os arquivos separados mantêm o nível original. A escuta com riffs reais fica pendente. [Ferramenta de auditoria](../tools/clamp_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_clamp_audit
+D=audio/previews/iron-clamp/di; mkdir -p $D
+for n in E2_s1_01 A2_s2_01 E3_s3_01; do
+  ffmpeg -i "EGuitarFSBS-direct SFZ+FLAC-20220911/samples/bridge/$n.flac" -ac 1 -ar 48000 -c:a pcm_f32le $D/$n.wav
+done
+./build-release/ibifx_clamp_audit audio/previews/iron-clamp/medicoes-nova $D/E2_s1_01.wav $D/A2_s2_01.wav $D/E3_s3_01.wav
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

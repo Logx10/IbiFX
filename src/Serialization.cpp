@@ -3,6 +3,7 @@
 #include "BakersfieldFuzz.h"
 #include "CleanBoost.h"
 #include "GearLibrary.h"
+#include "IronClamp.h"
 #include "OrangeSqueeze.h"
 
 #include <algorithm>
@@ -136,6 +137,25 @@ bool migrateOrangeSqueezeAt(Preset& preset, std::size_t first)
     return true;
 }
 
+bool migrateIronClampAt(Preset& preset, std::size_t first)
+{
+    constexpr std::array<const char*, 3> legacy{"Gain", "Compressor", "Gain"};
+    auto& modules = preset.modules;
+    if (first > modules.size() || legacy.size() > modules.size() - first) return false;
+    for (std::size_t i = 0; i < legacy.size(); ++i)
+        if (modules[first + i].type != legacy[i]) return false;
+
+    const auto positions = IronClamp::fromLegacy(parameterOr(modules[first], "gain", 2.0f),
+                                                 parameterOr(modules[first + 1], "mix", 0.9f),
+                                                 parameterOr(modules[first + 2], "gain", 3.0f));
+    modules[first].type = "IronClamp";
+    modules[first].parameters = {{"sensitivity", positions.sensitivity}, {"blend", positions.blend},
+                                 {"output", positions.output}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + legacy.size()));
+    return true;
+}
+
 bool migrateRoundFuzzAt(Preset& preset, std::size_t first)
 {
     auto& modules = preset.modules;
@@ -206,7 +226,8 @@ void migrateLegacyOrderedStomps(Preset& preset)
 {
     const auto needsOrderedMigration = [](const std::string& id) {
         return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian"
-            || id == "stomp.bakersfield-fuzz" || id == "stomp.orange-squeeze";
+            || id == "stomp.bakersfield-fuzz" || id == "stomp.orange-squeeze"
+            || id == "stomp.iron-clamp";
     };
     if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
         return;
@@ -227,6 +248,7 @@ void migrateLegacyOrderedStomps(Preset& preset)
         if (id == "stomp.green-siberian") migrateGreenSiberianAt(preset, first);
         if (id == "stomp.bakersfield-fuzz") migrateBakersfieldFuzzAt(preset, first);
         if (id == "stomp.orange-squeeze") migrateOrangeSqueezeAt(preset, first);
+        if (id == "stomp.iron-clamp") migrateIronClampAt(preset, first);
         for (std::size_t i = 0; i < model->modules.size(); ++i)
             if (preset.modules[first + i].type != model->modules[i].type)
                 return;
@@ -264,6 +286,9 @@ void migrateStomps(Preset& preset)
                 item.moduleCount = 1;
             if (item.gearId == "stomp.orange-squeeze" && item.moduleCount == 3
                 && migrateOrangeSqueezeAt(preset, first))
+                item.moduleCount = 1;
+            if (item.gearId == "stomp.iron-clamp" && item.moduleCount == 3
+                && migrateIronClampAt(preset, first))
                 item.moduleCount = 1;
             first += item.moduleCount;
         }

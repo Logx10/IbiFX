@@ -18,7 +18,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 |---|---|---|---|
 | Noise Gate | `stomp.gate` | Boss NS-2 em série, com detector retificado, controle Decay e VCA | Threshold, Release |
 | Orange Squeeze | `stomp.orange-squeeze` | MXR Dyna Comp com CA3080, detector de onda completa e Sensitivity na corrente do OTA | Sensitivity, Output |
-| Iron Clamp | `stomp.iron-clamp` | Original do IbiFX, no espírito dos compressores com blend usados antes de ampli high gain (Keeley Compressor Plus, Wampler Ego) *(inferido)* | Sensitivity, Blend, Output |
+| Iron Clamp | `stomp.iron-clamp` | Original do IbiFX, no espírito dos compressores com blend usados antes de ampli high gain (Keeley Compressor Plus, Wampler Ego) *(inferido)*; detector com janela de 20 ms e seco em ganho unitário | Sensitivity, Blend, Output |
 | Clean Boost | `stomp.clean-boost` | MXR Micro Amp M133 | Gain |
 | Green Screamer | `stomp.green-screamer` | Ibanez Tube Screamer (TS808/TS9) *(inferido)* | Drive, Low Cut, Level |
 | Yellow Drive | `stomp.yellow-drive` | Boss SD-1 original, placa ET5212-510A | Drive, Tone, Level |

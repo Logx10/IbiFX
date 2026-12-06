@@ -22,6 +22,7 @@
 #include "LowPassFilter.h"
 #include "NoiseGate.h"
 #include "NamModel.h"
+#include "IronClamp.h"
 #include "OrangeSqueeze.h"
 #include "OrangeTurbo.h"
 #include "ParallelMarker.h"
@@ -69,6 +70,7 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "NoiseGate") return std::make_unique<NoiseGate>();
     if (type == "Compressor") return std::make_unique<Compressor>();
     if (type == "OrangeSqueeze") return std::make_unique<OrangeSqueeze>();
+    if (type == "IronClamp") return std::make_unique<IronClamp>();
     if (type == "HighPass") return std::make_unique<HighPassFilter>();
     if (type == "LowPass") return std::make_unique<LowPassFilter>();
     if (type == "Delay") return std::make_unique<Delay>();
