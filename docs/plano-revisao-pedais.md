@@ -398,6 +398,28 @@ cmake --build build-release --target ibifx_flanger_audit
 ./build-release/ibifx_flanger_audit audio/previews/silver-siren/medicoes-nova <di-mono.wav>
 ```
 
+## Rodada 4 — Ensemble Chorus e Blue Chorus
+
+O `stomp.ensemble-chorus`, inspirado no Boss CE-1, e o `stomp.blue-chorus`, inspirado no Boss CE-2, usam o mesmo módulo `Chorus`. Eles diferem só nos valores padrão: o Ensemble usa Rate 0,5 Hz, Depth 0,65 e Mix 0,5, e o Blue usa Rate 0,8 Hz, Depth 0,5 e Mix 0,5. Com os controles do Blue, o Ensemble gerou o mesmo áudio amostra por amostra. A diferença de caráter não se sustenta fora dos padrões. Separar os dois exigiria dados do CE-1, como o pré-amplificador, o BBD de 512 estágios e o modo vibrato, que ficam fora desta rodada.
+
+No CE-2, um BBD MN3007 de 1.024 estágios atrasa o sinal por 1.024/(2 × clock). Um LFO triangular de 0,3 a 3,5 Hz desloca o clock em torno de 110 kHz, e o Depth muda só a amplitude da varredura. As medições de clock e a fórmula dão de 3,7 a 6,2 ms com Depth no máximo. O modo chorus do CE-1 também usa LFO triangular. [Análise do CE-2](https://electrosmash.mas-effects.com/boss-ce-2-analysis.html) · [Medições do clock do CE-2](https://www.diystompboxes.com/smfforum/index.php?topic=89044.0) · [Emulação Coral Ensemble e fontes](https://github.com/dataforte-audio/coral-ensemble)
+
+A versão anterior do módulo usava um seno e atraso de 5 ms mais Depth × 7 ms, até 12 ms. O módulo agora usa clock = 110 kHz × (1 + 0,251 × Depth × triângulo) e atraso = 1.024/(2 × clock). Depth 0 deixa 4,65 ms fixos, e Depth 1 varre de 3,7 a 6,2 ms. Os parâmetros mantêm nomes e faixas, inclusive Rate de 0,1 a 5 Hz, e os presets abrem sem migração. A banda limitada do BBD e o ruído de clock não foram modelados.
+
+O atraso foi medido com impulsos a cada 10 ms, Mix 1 e interpolação parabólica do pico. A desafinação máxima vem da maior inclinação do atraso entre impulsos, e os valores antigos vêm da fórmula da versão anterior.
+
+| Medição com os padrões | Ensemble anterior | Ensemble revisado | Blue anterior | Blue revisado |
+| --- | ---: | ---: | ---: | ---: |
+| Atraso mínimo / máximo | 5,00 / 9,55 ms | 4,00 / 5,55 ms | 5,00 / 8,50 ms | 4,14 / 5,31 ms |
+| Desafinação máxima | 12,33 cents | 4,10 cents | 15,16 cents | 5,22 cents |
+
+Pela fórmula, a desafinação revisada é de 3,75 e 4,23 cents, e a diferença vem da derivada medida em passos de 10 ms. Com Rate e Depth no máximo, a varredura chega a cerca de 49 cents. Os padrões ficaram mais sutis que antes, e a escuta deve dizer se Rate ou Depth padrão precisam subir. Na DI com notas A2 e D3, o RMS ficou 3,51 dB abaixo da entrada no Ensemble e 3,49 dB no Blue, como esperado na soma de seco e molhado meio a meio. O arquivo `ensemble-depois-blue.wav`, em `audio/previews/chorus/medicoes/`, toca os dois padrões em sequência. [Ferramenta de auditoria](../tools/chorus_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_chorus_audit
+./build-release/ibifx_chorus_audit audio/previews/chorus/medicoes-nova <di-mono.wav>
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

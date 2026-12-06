@@ -27,13 +27,13 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Orange Turbo | `stomp.orange-turbo` | Boss DS-2 Turbo Distortion, placa ET 7510952000 | Dist, Tone, Level, Turbo I/II |
 | Green Siberian | `stomp.green-siberian` | Sovtek Big Muff Pi V7C “Green Russian” Tall Font, com clipagem de diodos em dois estágios e Tone passivo | Sustain, Tone, Volume |
 | Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzz-Rite de silício. Depth mistura as saídas em oposição de fase dos dois estágios de emissor comum | Depth, Volume |
-| Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante) | Rate, Depth, Mix |
+| Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante); mesmo módulo do Blue Chorus, com BBD de 1.024 estágios e LFO triangular | Rate, Depth, Mix |
 | Chapel Reverb | `stomp.chapel-reverb` | Electro-Harmonix Holy Grail, modo hall (By the Way, Stadium Arcadium) | Decay, Damping, Mix |
 | Chrome Wah | `stomp.chrome-wah` | Ibanez WH-10 (rig do John Frusciante): sinal seco mais passa-banda, Depth de +6 a +12 dB, faixas de guitarra e baixo | Pedal, Depth, Range |
 | Orange Swirl | `stomp.orange-swirl` | MXR Phase 90 "script" (rig de Californication): 4 estágios all-pass, vales a partir de 58/340 Hz, LFO triangular; Feedback segue o R28 do block logo | Speed, Feedback |
 | Silver Siren | `stomp.silver-siren` | Electro-Harmonix Electric Mistress (rig de Stadium Arcadium): atraso de 0,8 a 6 ms, LFO triangular | Rate, Range, Color |
 | Seven Band EQ | `stomp.seven-band` | Boss GE-7 (mesmas 7 bandas, ±15 dB e Level) *(inferido)* | 100, 200, 400, 800, 1.6k, 3.2k, 6.4k, Level |
-| Blue Chorus | `stomp.blue-chorus` | Boss CE-2 (chorus dos anos 80) *(inferido)* | Rate, Depth, Mix |
+| Blue Chorus | `stomp.blue-chorus` | Boss CE-2 (chorus dos anos 80) *(inferido)*: atraso de 3,7 a 6,2 ms por clock de BBD e LFO triangular | Rate, Depth, Mix |
 | Analog Echo | `stomp.analog-echo` | Boss DM-2 / MXR Carbon Copy *(inferido)* | Time, Feedback, Mix |
 | Spring Room | `stomp.spring-room` | Reverb de mola de amplificador *(inferido)* | Decay, Damping, Mix |
 
