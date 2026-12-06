@@ -38,13 +38,16 @@
 // O expoente é /40, e não /20 como no resto do projeto, porque o ganho no
 // centro sai de A² — metade vem do numerador, metade do denominador.
 //
-// Q = 1.4: A LARGURA DE UMA OITAVA
-// Com as bandas a uma oitava uma da outra, Q ≈ 1,41 faz cada sino ter uma
-// oitava de largura, e os vizinhos se encontram no meio do caminho. Mais
-// estreito deixaria "buracos" entre as bandas; mais largo, cada knob
-// arrastaria muito os vizinhos. Como os sinos se sobrepõem, subir duas
-// bandas vizinhas soma um pouco no meio delas — como num EQ gráfico
-// analógico, é uma característica, não um erro.
+// OS SLIDERS DESENHAM A CURVA: MATRIZ DE INTERAÇÃO
+// Os sinos vizinhos se sobrepõem. Sem correção, subir todas as bandas em
+// +15 dB dava até +23,7 dB. O ganho interno de cada banda é resolvido para
+// que a soma dos sinos passe pelos valores dos sliders nos sete centros e
+// pela média deles nos seis pontos entre centros, como no equalizador em
+// cascata de Välimäki e Liski (IEEE Signal Processing Letters, 2017). A
+// primeira estimativa usa a matriz de interação com ganho protótipo de
+// 17 dB; a segunda refaz a matriz com os ganhos estimados, porque a forma do
+// sino em dB muda um pouco com o ganho. O cálculo só roda quando um slider
+// ou a taxa de amostragem muda.
 //
 // LEVEL
 // O oitavo controle, em dB, é o volume de saída: subir várias bandas aumenta
@@ -90,9 +93,20 @@ private:
         double y1 = 0.0, y2 = 0.0;
     };
 
-    // Recalcula os coeficientes das sete bandas a partir dos ganhos atuais.
+    static constexpr std::size_t kPointCount = 2 * kBandCount - 1;
+    using Column = std::array<double, kPointCount>;
+
+    // Resposta em dB de uma banda com o ganho dado nos pontos de projeto.
+    Column bandResponse(std::size_t band, double gainDb) const;
+    // Recalcula os ganhos internos e os coeficientes quando um slider muda.
     void updateCoefficients();
+    void setBandFilter(std::size_t band, double gainDb);
 
     double m_sampleRate = 44100.0;
     std::array<Band, kBandCount> m_bands;
+    std::array<Column, kBandCount> m_prototype{};
+    std::array<double, kPointCount> m_pointOmega{};
+    std::array<float, kBandCount> m_appliedSliders{};
+    std::array<double, kBandCount> m_filterGains{};
+    bool m_dirty = true;
 };

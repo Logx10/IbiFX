@@ -4,6 +4,7 @@
 //   ibifx_eq_audit <pasta-nova>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -118,6 +119,48 @@ int main(int argc, char** argv)
         {
             setAll(chain, setting, 0.0f);
             for (double f : grid) combined << setting << ',' << f << ',' << gainDb(chain, 48000.0, f) << '\n';
+        }
+
+        // Erro contra a curva desenhada pelos sliders: interpolação linear em
+        // dB por oitava entre os centros, de 100 Hz a 6,4 kHz.
+        struct Curve
+        {
+            const char* name;
+            std::array<float, 7> sliders;
+        };
+        const std::vector<Curve> curves{
+            {"todas+15", {15, 15, 15, 15, 15, 15, 15}},
+            {"todas-15", {-15, -15, -15, -15, -15, -15, -15}},
+            {"todas+6", {6, 6, 6, 6, 6, 6, 6}},
+            {"zigue-zague15", {15, -15, 15, -15, 15, -15, 15}},
+            {"zigue-zague6", {6, -6, 6, -6, 6, -6, 6}},
+            {"so-800+15", {0, 0, 0, 15, 0, 0, 0}},
+            {"duas-vizinhas+15", {0, 0, 15, 15, 0, 0, 0}},
+            {"sorriso", {12, 6, 0, -6, 0, 6, 12}},
+            {"medios+8", {-4, 0, 6, 8, 6, 0, -4}},
+        };
+        std::ofstream errors(directory / "erros.csv");
+        errors << "curva,taxa,erro_max_centros_db,erro_max_entre_centros_db\n" << std::fixed << std::setprecision(2);
+        for (const Curve& curve : curves)
+        {
+            for (double rate : {44100.0, 48000.0, 96000.0})
+            {
+                for (std::size_t b = 0; b < 7; ++b) chain.moduleAt(0).findParameter(kBands[b])->setValue(curve.sliders[b]);
+                chain.moduleAt(0).findParameter("level")->setValue(0.0f);
+                double centers = 0.0, between = 0.0;
+                for (std::size_t b = 0; b < 7; ++b)
+                    centers = std::max(centers, std::abs(gainDb(chain, rate, kCenters[b]) - curve.sliders[b]));
+                for (double f : grid)
+                {
+                    if (f < 100.0 || f > 6400.0) continue;
+                    const double position = std::log2(f / 100.0);
+                    const auto lower = std::min<std::size_t>(static_cast<std::size_t>(position), 5);
+                    const double fraction = position - static_cast<double>(lower);
+                    const double target = curve.sliders[lower] + fraction * (curve.sliders[lower + 1] - curve.sliders[lower]);
+                    between = std::max(between, std::abs(gainDb(chain, rate, f) - target));
+                }
+                errors << curve.name << ',' << rate << ',' << centers << ',' << between << '\n';
+            }
         }
 
         std::cout << "auditoria salva em " << directory << '\n';

@@ -297,21 +297,27 @@ done
 
 ## Rodada 3 — Seven Band EQ
 
-O `stomp.seven-band` usa o `GraphicEQ`: sete filtros peaking em cascata, com fórmulas do RBJ Audio EQ Cookbook, Q 1,4, centros de 100 Hz a 6,4 kHz espaçados de uma oitava e ±15 dB por banda, seguidos do Level. A rodada mediu o módulo sem mudar o DSP. [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/)
+O `stomp.seven-band` usa o `GraphicEQ`: sete filtros peaking em cascata com fórmulas do RBJ Audio EQ Cookbook, centros de 100 Hz a 6,4 kHz espaçados de uma oitava, ±15 dB por banda e Level depois. [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/)
 
-Cada ponto usa um seno de 0,5 s com amplitude 0,1, medido na segunda metade com janela de Hann, numa grade de 1/24 de oitava entre 31 Hz e 16 kHz. Com as bandas e o Level em 0 dB, o maior desvio foi de 0,00 dB em 44,1, 48 e 96 kHz. Com uma banda por vez em +15 ou −15 dB, o ganho medido no centro nominal foi de ±15,00 dB em todas as bandas e taxas. A largura em que a banda passa da metade do seu ganho em dB ficou em 0,96 oitava de 100 Hz a 1,6 kHz. Em 44,1 e 48 kHz ela caiu para 0,92 oitava em 3,2 kHz e 0,83 em 6,4 kHz, pela compressão de frequência da transformada bilinear. A 96 kHz, 6,4 kHz ficou em 0,92 oitava.
+Cada ponto usa um seno de 0,5 s com amplitude 0,1, medido na segunda metade com janela de Hann, numa grade de 1/24 de oitava entre 31 Hz e 16 kHz. A versão anterior, com Q 1,4 e o ganho do slider aplicado direto em cada filtro, era plana com tudo em 0 dB e dava ±15,00 dB no centro de uma banda movida sozinha. As bandas vizinhas, porém, se somavam: com todas em +15 dB a resposta ia de +16,19 a +23,65 dB entre 100 Hz e 6,4 kHz, e com todas em +6 dB, de +6,24 a +8,84 dB.
 
-As bandas vizinhas se somam. Com todas no mesmo ajuste, a resposta a 48 kHz foi:
+O módulo agora resolve o ganho interno de cada banda com uma matriz de interação, como no equalizador em cascata de Välimäki e Liski. O alvo são os sliders nos sete centros e a média dos vizinhos nos seis pontos geométricos entre eles. A primeira estimativa usa a resposta de cada banda com ganho protótipo de 17 dB, e a segunda refaz a matriz com os ganhos estimados. Os ganhos internos ficam limitados a ±40 dB. Com a correção, Q 1,0 deu o menor erro entre as larguras testadas (0,8, 1,0, 1,1, 1,2 e 1,4). O cálculo roda só quando um slider ou a taxa muda, e o processamento continua com os mesmos sete biquads sem atraso. [Accurate cascade graphic equalizer](https://doi.org/10.1109/LSP.2016.2645280)
 
-| Todas as bandas em | Faixa entre 100 Hz e 6,4 kHz | Maior ganho |
-| --- | ---: | ---: |
-| +6 dB | +6,24 a +8,84 dB | +8,84 dB em 794 Hz |
-| +15 dB | +16,19 a +23,65 dB | +23,65 dB em 794 Hz |
-| −15 dB | −23,65 a −16,19 dB | −23,65 dB em 794 Hz |
+O erro é a maior distância entre a resposta e os sliders nos centros, e entre a resposta e a interpolação linear dos sliders por oitava de 100 Hz a 6,4 kHz. A 48 kHz:
 
-Entre centros vizinhos a resposta ondula cerca de 4,5 dB com todas as bandas em ±15 dB, por exemplo +23,65 dB em 794 Hz e +19,06 dB em 1.122 Hz. As bandas movidas sozinhas seguem o painel. Quando vizinhas sobem juntas, o ganho real passa do que os controles indicam. Uma matriz de interação pode corrigir isso ajustando o ganho interno de cada banda, mas mudaria o som dos presets que já usam o módulo. Essa decisão fica em aberto. [Projeto de EQ gráfico com matriz de interação](https://doi.org/10.1109/LSP.2016.2645280)
+| Sliders | Centros antes | Centros depois | Entre centros antes | Entre centros depois |
+| --- | ---: | ---: | ---: | ---: |
+| Todas em +15 dB | 8,66 dB | 0,59 dB | 8,65 dB | 0,61 dB |
+| Todas em +6 dB | 2,84 dB | 0,18 dB | 2,84 dB | 0,19 dB |
+| Duas vizinhas em +15 dB | 4,17 dB | 0,41 dB | 4,10 dB | 0,77 dB |
+| Sorriso: +12, +6, 0, −6, 0, +6, +12 | 2,35 dB | 0,17 dB | 2,37 dB | 0,54 dB |
+| Médios: −4, 0, +6, +8, +6, 0, −4 | 2,23 dB | 0,11 dB | 2,27 dB | 0,32 dB |
+| Zigue-zague ±6 dB | 2,12 dB | 0,14 dB | 1,99 dB | 1,06 dB |
+| Zigue-zague ±15 dB | 6,17 dB | 0,26 dB | 5,85 dB | 1,77 dB |
 
-Os testes de [`test_graphic_eq.cpp`](../tests/test_graphic_eq.cpp) já conferem a resposta plana, ±12 dB nos centros, o isolamento entre bandas distantes e o Level. [Ferramenta de auditoria](../tools/eq_audit.cpp)
+Os valores em 44,1 e 96 kHz ficaram próximos e estão em `erros.csv`. Com uma banda sozinha em ±15 dB, o centro passou a ±15,36 dB e a largura em meia altura ficou em 0,88 oitava, porque as vizinhas compensam a saia do sino. Com tudo em 0 dB o módulo continua exatamente plano. A mudança altera o som dos presets que usam o Seven Band EQ com bandas vizinhas fora de 0 dB, que passam a soar como os sliders indicam.
+
+Os testes de [`test_graphic_eq.cpp`](../tests/test_graphic_eq.cpp) conferem a resposta plana, ±12 dB nos centros, o isolamento entre bandas distantes, o Level e as bandas vizinhas juntas em 44,1, 48 e 96 kHz. [Ferramenta de auditoria](../tools/eq_audit.cpp)
 
 ```sh
 cmake --build build-release --target ibifx_eq_audit
