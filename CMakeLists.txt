@@ -179,6 +179,7 @@ add_library(ibifx_core STATIC
     src/Limiter.cpp
     src/NoiseGate.cpp
     src/Compressor.cpp
+    src/OrangeSqueeze.cpp
     src/Reverb.cpp
     src/AsymmetricClipper.cpp
     src/ToneStack.cpp
@@ -330,6 +331,11 @@ target_link_libraries(ibifx_screamer_audit PRIVATE ibifx_core)
 add_executable(ibifx_rodent_audit tools/rodent_audit.cpp)
 target_compile_options(ibifx_rodent_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_rodent_audit PRIVATE ibifx_core)
+
+# Mede ataque, recuperação e nivelamento do Orange Squeeze contra a receita anterior.
+add_executable(ibifx_squeeze_audit tools/squeeze_audit.cpp)
+target_compile_options(ibifx_squeeze_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_squeeze_audit PRIVATE ibifx_core)
 
 # O frontend desktop (Fase 12, AI_GUIDELINES §36) — Dear ImGui + SDL3, a
 # escolha registrada em docs/adr/0001-portabilidade-desktop-e-web.md: é a

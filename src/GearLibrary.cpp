@@ -1,6 +1,7 @@
 #include "GearLibrary.h"
 
 #include "CleanBoost.h"
+#include "OrangeSqueeze.h"
 #include "ModuleChain.h"
 
 #include <algorithm>
@@ -86,24 +87,17 @@ void addStomps(std::vector<GearModel>& models)
     models.back().controls = {control("Threshold", 0, "threshold", 0.0f, 0.05f),
                               control("Release", 0, "release", 0.01f, 1.0f)};
 
-    // No espírito do Dyna Comp: dois knobs só. Sensitivity é ganho ANTES do
-    // compressor — quanto mais sinal entra, mais passa do threshold e mais
-    // o pedal espreme, como no circuito original. Threshold, ratio, attack
-    // e release ficam fixos (compressão forte, soltando devagar). Output é
-    // o ganho depois, porque o Compressor não repõe o volume que tira: sem
-    // ele, ligar o pedal derrubava a cadeia. 3x devolve o nível de uma
-    // palhetada forte (-12 dBFS) com a Sensitivity no padrão.
+    // MXR Dyna Comp com CA3080. Sensitivity é o RV1 que limita a corrente
+    // de polarização do OTA e Output é o potenciômetro de saída.
     models.push_back(gear("stomp.orange-squeeze", "Orange Squeeze", GearCategory::Stomp, "Dynamics",
         "Compressor de pedal: nivela a palhetada e alonga o sustain.",
-        {module("Gain", {{"gain", 2.0f}}),
-         module("Compressor", {{"threshold", -24.0f}, {"ratio", 8.0f},
-                               {"attack", 0.004f}, {"release", 0.3f}}),
-         module("Gain", {{"gain", 3.0f}})}));
-    models.back().controls = {control("Sensitivity", 0, "gain", 1.0f, 6.0f),
-                              control("Output", 2, "gain", 0.0f, 8.0f)};
+        {module("OrangeSqueeze", {{"sensitivity", OrangeSqueeze::kDefaultSensitivity},
+                                  {"output", OrangeSqueeze::kDefaultOutput}})}));
+    models.back().controls = {control("Sensitivity", 0, "sensitivity", 0.0f, 1.0f),
+                              control("Output", 0, "output", 0.0f, 1.0f)};
 
-    // Compressor de metal, para ir antes de um ampli high gain. Difere do
-    // Orange Squeeze em três pontos: ataque no mínimo (1 ms), para pegar a
+    // Compressor de metal, para ir antes de um ampli high gain. Usa o
+    // Compressor genérico em três pontos: ataque no mínimo (1 ms), para pegar a
     // palhetada em vez de deixá-la passar; release curto, para soltar entre
     // um chug e outro de um riff rápido em vez de afundar o próximo; e ratio
     // alto, que deixa os palm mutes e as notas abertas no mesmo volume. O

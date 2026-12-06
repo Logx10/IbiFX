@@ -3,6 +3,7 @@
 #include "BakersfieldFuzz.h"
 #include "CleanBoost.h"
 #include "GearLibrary.h"
+#include "OrangeSqueeze.h"
 
 #include <algorithm>
 #include <array>
@@ -113,6 +114,28 @@ void migrateCleanBoost(Preset::ModuleState& module)
     module.parameters = {{"gain", CleanBoost::positionForGain(oldGain)}};
 }
 
+bool migrateOrangeSqueezeAt(Preset& preset, std::size_t first)
+{
+    constexpr std::array<const char*, 3> legacy{"Gain", "Compressor", "Gain"};
+    auto& modules = preset.modules;
+    if (first > modules.size() || legacy.size() > modules.size() - first) return false;
+    for (std::size_t i = 0; i < legacy.size(); ++i)
+        if (modules[first + i].type != legacy[i]) return false;
+
+    // Sensitivity: o padrão antigo 2 vai ao centro e os extremos 1 e 6 aos
+    // extremos. Output: preserva o nível relativo ao padrão antigo 3.
+    const float oldSensitivity = std::clamp(parameterOr(modules[first], "gain", 2.0f), 1.0f, 6.0f);
+    const float sensitivity = oldSensitivity <= 2.0f ? (oldSensitivity - 1.0f) * 0.5f
+                                                     : 0.5f + (oldSensitivity - 2.0f) / 8.0f;
+    const float oldOutput = std::clamp(parameterOr(modules[first + 2], "gain", 3.0f), 0.0f, 8.0f);
+    const float output = OrangeSqueeze::outputPositionForRatio(oldOutput / 3.0);
+    modules[first].type = "OrangeSqueeze";
+    modules[first].parameters = {{"sensitivity", sensitivity}, {"output", output}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + legacy.size()));
+    return true;
+}
+
 bool migrateRoundFuzzAt(Preset& preset, std::size_t first)
 {
     auto& modules = preset.modules;
@@ -183,7 +206,7 @@ void migrateLegacyOrderedStomps(Preset& preset)
 {
     const auto needsOrderedMigration = [](const std::string& id) {
         return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian"
-            || id == "stomp.bakersfield-fuzz";
+            || id == "stomp.bakersfield-fuzz" || id == "stomp.orange-squeeze";
     };
     if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
         return;
@@ -203,6 +226,7 @@ void migrateLegacyOrderedStomps(Preset& preset)
         if (id == "stomp.round-fuzz") migrateRoundFuzzAt(preset, first);
         if (id == "stomp.green-siberian") migrateGreenSiberianAt(preset, first);
         if (id == "stomp.bakersfield-fuzz") migrateBakersfieldFuzzAt(preset, first);
+        if (id == "stomp.orange-squeeze") migrateOrangeSqueezeAt(preset, first);
         for (std::size_t i = 0; i < model->modules.size(); ++i)
             if (preset.modules[first + i].type != model->modules[i].type)
                 return;
@@ -237,6 +261,9 @@ void migrateStomps(Preset& preset)
                 item.moduleCount = 1;
             if (item.gearId == "stomp.bakersfield-fuzz" && item.moduleCount == 5
                 && migrateBakersfieldFuzzAt(preset, first))
+                item.moduleCount = 1;
+            if (item.gearId == "stomp.orange-squeeze" && item.moduleCount == 3
+                && migrateOrangeSqueezeAt(preset, first))
                 item.moduleCount = 1;
             first += item.moduleCount;
         }

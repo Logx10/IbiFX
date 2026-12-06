@@ -216,6 +216,49 @@ Um tom de 220 Hz com pico 0,0065, tocado a partir do silêncio com os ajustes pa
 
 Os testes conferem a curva RC, ataque, notas fracas, bend, silêncio e independência do tamanho de bloco em 44,1, 48 e 96 kHz. Em benchmark offline otimizado no Mac ARM64, a mediana de sete passagens passou de 0,53 para 0,31 µs por bloco de 128 a 48 kHz. O detector atua em tempo real sobre o áudio, sem buffer de antecipação.
 
+## Rodada 3 — Orange Squeeze
+
+O `stomp.orange-squeeze` agora segue o MXR Dyna Comp com CA3080. Um seguidor de emissor isola a entrada. A entrada inversora do OTA recebe o sinal, e a não inversora recebe o mesmo sinal pelo trimmer de 2 kΩ, carregada por 1 MΩ e por 15 kΩ‖10 nF em série com 1 µF. O OTA amplifica a diferença, cerca de 18 dB abaixo do sinal nos médios e crescente nos agudos. A carga de 150 kΩ‖1 nF desfaz essa ênfase. Um divisor de fase alimenta dois retificadores com acoplamento de 10 nF, 1 MΩ e diodo de proteção. Eles descarregam o capacitor de 10 µF carregado por 150 kΩ. A tensão desse capacitor passa pelo seguidor Q5, por **Sensitivity** (500 kΩ) e por 27 kΩ e define a corrente Iabc do OTA. **Output** é o potenciômetro de 50 kΩ após 50 nF e 10 kΩ. [Análise do circuito](https://www.electrosmash.com/mxr-dyna-comp-analysis) · [Lista de componentes de uma réplica](https://generalguitargadgets.com/pdf/ggg_dnr_dc_bom.pdf) · [Dados do CA3080](https://www.electrosmash.com/images/tech/mxr-dyna-comp/ca3080_datasheet.pdf)
+
+O OTA usa a curva tanh ideal do par diferencial, com o trimmer centrado e sem a impedância de entrada do CA3080. O buffer de entrada é ideal. Os transistores têm parâmetros nominais e a saturação dos retificadores perto de 0 V é aproximada. A excursão do divisor de fase usa os limites de corte e saturação calculados no repouso. Sensitivity é linear, como o potenciômetro da lista de componentes, e Output usa uma aproximação de taper de áudio. A escala nominal é de 1 V por unidade, e o modelo roda com sobreamostragem de 4×. O ruído do CA3080 não foi modelado. A escuta e a comparação com uma unidade física ficam pendentes.
+
+Presets identificados como Orange Squeeze passam de `Gain → Compressor → Gain` para `OrangeSqueeze`. Sensitivity leva o padrão antigo 2 ao centro e os extremos 1 e 6 aos extremos. Output preserva o nível relativo ao padrão antigo 3, limitado ao máximo do potenciômetro. O bypass e os módulos vizinhos são preservados. O Iron Clamp tem a mesma estrutura de três módulos e continua intacto. No CLI, o pedal inserido pelo catálogo e um preset antigo com os ajustes de fábrica geraram WAVs idênticos.
+
+O pedal isolado foi medido a 48 kHz em blocos de 128. A curva estática usa senos de 110, 440 e 1.760 Hz com picos de −48 a 0 dBFS, medidos no último terço de 1,5 s. Ataque e recuperação usam 220 Hz por 1 s a −30 dBFS de pico, 1 s a −10 dBFS e 2 s a −30 dBFS, com janelas de um período a cada 1 ms. Na tabela, Sensitivity está no centro e Output no padrão de cada receita.
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Diferença de saída entre −30 e −12 dBFS a 440 Hz | 2,53 dB | 3,90 dB |
+| Sobressinal no início do trecho forte | 9,88 dB | 12,88 dB |
+| Ataque até 1 dB do nível final | 18 ms | 48 ms |
+| Recuperação até 3 dB do nível final | 707 ms | 912 ms |
+| Recuperação até 1 dB do nível final | 863 ms | 1.494 ms |
+
+Com Sensitivity no máximo, o ataque cai para 5 ms e os dois trechos saem a 0,32 dB um do outro. Abaixo do limiar, 110 Hz ficou 1,18 dB abaixo de 440 Hz e 1.760 Hz ficou 0,15 dB abaixo, porque a ênfase na entrada e a carga do OTA quase se cancelam.
+
+A frase de DI alterna notas A2 e D3 do banco CC0 FreePats, cada uma em 1,6 s, e termina com uma A2 de 5 s. As amostras vêm normalizadas, então as palhetadas fortes foram levadas a pico de 0,4 e as leves a 14 dB abaixo. A diferença entre forte e leve foi medida nos primeiros 300 ms de cada nota, e a queda do sustain entre 0,2–0,5 s e 3,5–4 s da nota longa.
+
+| Medição na frase | Entrada | Anterior | Revisada |
+| --- | ---: | ---: | ---: |
+| Diferença forte − leve, Sensitivity mínimo / centro / máximo | 11,64 dB | 4,24 / 4,47 / 4,62 dB | 7,85 / 6,66 / 0,77 dB |
+| Queda do sustain, Sensitivity no centro | 9,77 dB | 0,11 dB | 0,36 dB |
+
+Na receita anterior, Sensitivity mudava pouco o nivelamento. Na revisada, o curso vai de compressão leve a quase nenhuma diferença entre as palhetadas. Com Sensitivity no centro, Output em 0,5, 0,75, 0,85 e 1 deixou o RMS da frase em −11,86, −1,62, +2,31 e +8,14 dB em relação à entrada. Depois do Factory Brit 4x12, o RMS ficou em −22,40 dBFS em bypass, −18,89 na receita anterior e −20,27 na revisada com o American Clean. Com o Tweed ’59 os valores foram −15,87, −14,27 e −14,38 dBFS.
+
+Os WAVs em `audio/previews/orange-squeeze-dynacomp/medicoes/` tocam bypass, receita anterior e revisada nessa ordem, com o RMS igualado após a caixa. Os arquivos `*-sensitivity-tres-posicoes.wav` tocam mínimo, centro e máximo, e os separados mantêm o nível original. Os testes cobrem 44,1, 48 e 96 kHz, blocos de 64 e 128, migração e um teste de estresse com ruído, rajadas e automação. Num Ryzen 5 4600G com compilação Release, a mediana de sete passagens passou de 4,88 para 83,92 µs por bloco de 128 a 48 kHz. A receita anterior não tinha sobreamostragem. A revisada acrescenta cerca de 32 amostras de atraso, ou 0,66 ms a 48 kHz.
+
+Para repetir, converta as quatro notas para WAV mono a 48 kHz e use uma pasta nova. [Ferramenta de auditoria](../tools/squeeze_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_squeeze_audit
+D=audio/previews/orange-squeeze-dynacomp/di; mkdir -p $D
+for n in A2_s2_01 A2_s2_soft_01 D3_s3_01 D3_s3_soft_01; do
+  ffmpeg -i "EGuitarFSBS-direct SFZ+FLAC-20220911/samples/bridge/$n.flac" -ac 1 -ar 48000 -c:a pcm_f32le $D/$n.wav
+done
+./build-release/ibifx_squeeze_audit audio/previews/orange-squeeze-dynacomp/medicoes-nova \
+  $D/A2_s2_01.wav $D/A2_s2_soft_01.wav $D/D3_s3_01.wav $D/D3_s3_soft_01.wav
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)

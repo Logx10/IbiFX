@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <cstdint>
 #include <filesystem>
 #include <iostream>
 #include <set>
@@ -21,6 +22,7 @@
 
 #include "GearLibrary.h"
 #include "ModuleChain.h"
+#include "OrangeSqueeze.h"
 #include "Preset.h"
 #include "Serialization.h"
 #include "WavFile.h"
@@ -752,12 +754,12 @@ void testCleanBoostHeadroomAndPresetMigration()
     rig.stomps = {"stomp.orange-squeeze", "stomp.clean-boost"};
     auto legacy = library.buildPreset(rig, "Rig antigo");
     legacy.rig = rig;
-    legacy.modules[3].type = "Gain";
-    legacy.modules[3].parameters = {{"gain", 2.0f}};
-    legacy.modules[3].bypassed = true;
+    legacy.modules[1].type = "Gain";
+    legacy.modules[1].parameters = {{"gain", 2.0f}};
+    legacy.modules[1].bypassed = true;
     const auto oldRig = preset::deserialize(preset::serialize(legacy));
-    check(library.matchesRig(oldRig, rig) && oldRig.modules[0].type == "Gain"
-          && oldRig.modules[3].bypassed, "migra o boost no rig sem trocar o ganho do compressor");
+    check(library.matchesRig(oldRig, rig) && oldRig.modules[0].type == "OrangeSqueeze"
+          && oldRig.modules[1].bypassed, "migra o boost no rig sem trocar o compressor");
 
     const auto mixed = preset::deserialize(
         "preset misto\nitem - 1\nitem stomp.clean-boost 1\nitem stomp.clean-boost 1\n"
@@ -988,6 +990,137 @@ void testBakersfieldFuzzCircuitAndPresetMigration()
     }
 }
 
+void testOrangeSqueezeCircuitAndPresetMigration()
+{
+    std::cout << "Orange Squeeze: nivelamento, ataque, recuperacao e migracao\n";
+    const GearLibrary library;
+    const auto legacyModules = [](float sensitivity, float output, int bypass) {
+        const std::string flag = std::to_string(bypass);
+        return "module Gain " + flag + "\nparam gain " + std::to_string(sensitivity) + "\nmodule Compressor " + flag
+            + "\nparam threshold -24\nparam ratio 8\nparam attack 0.004\nparam release 0.3\nmodule Gain " + flag
+            + "\nparam gain " + std::to_string(output) + "\n";
+    };
+    const auto migrated = preset::deserialize("preset antigo\nitem stomp.orange-squeeze 3\nitem stomp.iron-clamp 3\n"
+                                             "item stomp.orange-squeeze 3\nitem stomp.orange-squeeze 3\n"
+                                             + legacyModules(2.0f, 3.0f, 1) + legacyModules(2.0f, 3.0f, 0)
+                                             + legacyModules(6.0f, 8.0f, 0) + legacyModules(1.0f, 0.0f, 0));
+    check(migrated.modules.size() == 6 && migrated.chainItems[0].moduleCount == 1
+          && migrated.chainItems[1].moduleCount == 3 && migrated.modules[0].type == "OrangeSqueeze"
+          && migrated.modules[0].bypassed && migrated.modules[1].type == "Gain"
+          && migrated.modules[2].type == "Compressor" && migrated.modules[4].type == "OrangeSqueeze"
+          && migrated.modules[5].type == "OrangeSqueeze",
+          "migra so os Orange Squeeze, preserva o bypass e deixa o Iron Clamp intacto");
+    ModuleChain chain;
+    preset::apply(migrated, chain);
+    checkClose(chain.moduleAt(0).findParameter("sensitivity")->value(), 0.5f, "Sensitivity padrao antigo vai ao centro");
+    checkClose(chain.moduleAt(0).findParameter("output")->value(), OrangeSqueeze::kDefaultOutput,
+               "Output padrao antigo vira o novo padrao");
+    checkClose(chain.moduleAt(4).findParameter("sensitivity")->value(), 1.0f, "Sensitivity maxima continua maxima");
+    checkClose(chain.moduleAt(4).findParameter("output")->value(), 1.0f, "Output acima da faixa vai ao maximo");
+    checkClose(chain.moduleAt(5).findParameter("sensitivity")->value(), 0.0f, "Sensitivity minima continua minima");
+    checkClose(chain.moduleAt(5).findParameter("output")->value(), 0.0f, "Output zero continua mudo");
+
+    const auto legacyRig = preset::deserialize("preset antigo\nrig stomp stomp.orange-squeeze\nrig stomp stomp.iron-clamp\n"
+                                               + legacyModules(2.0f, 3.0f, 0) + legacyModules(2.0f, 3.0f, 0)
+                                               + "module Limiter 0\n");
+    check(library.matchesRig(legacyRig, legacyRig.rig) && legacyRig.modules[0].type == "OrangeSqueeze"
+          && legacyRig.modules[1].type == "Gain", "migra o Orange Squeeze em rigs antigos sem tocar no Iron Clamp");
+
+    const auto recipe = library.buildSignalChain({"stomp.orange-squeeze"}, "Orange Squeeze");
+    // Seno de 220 Hz em trechos de pico fixo.
+    const auto render = [&](double rate, int block, float sensitivity,
+                            const std::vector<std::pair<double, double>>& parts) {
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(sensitivity);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back();
+        for (const auto& [peak, seconds] : parts)
+        {
+            const std::size_t start = signal.size();
+            for (std::size_t n = 0; n < static_cast<std::size_t>(seconds * rate); ++n)
+                signal.push_back(static_cast<float>(peak * std::sin(6.283185307179586 * 220.0
+                                                                    * static_cast<double>(start + n) / rate)));
+        }
+        return offline::processFile(input, chain, block).channels.front();
+    };
+    // Pico equivalente, em dBFS, de uma janela de um período.
+    const auto levelAt = [](const std::vector<float>& samples, double rate, double seconds) {
+        const auto start = static_cast<std::size_t>(seconds * rate);
+        const auto period = static_cast<std::size_t>(std::round(rate / 220.0));
+        double energy = 0.0;
+        for (std::size_t n = start; n < start + period; ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 20.0 * std::log10(std::sqrt(2.0 * energy / static_cast<double>(period)));
+    };
+    const std::vector<std::pair<double, double>> steps{{0.0316, 1.0}, {0.316, 1.0}, {0.0316, 2.0}};
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto middle = render(rate, 128, 0.5f, steps);
+        check(middle == render(rate, 64, 0.5f, steps), "resposta independe do tamanho do bloco");
+        const double loud = levelAt(middle, rate, 1.98);
+        const double quiet = levelAt(middle, rate, 3.98);
+        check(loud - quiet < 8.0, "20 dB de diferenca na entrada viram menos de 8 dB no centro");
+        check(levelAt(middle, rate, 1.002) > loud + 3.0, "o ataque deixa passar o inicio da palhetada");
+        check(levelAt(middle, rate, 1.2) < loud + 1.0, "o ganho assenta em menos de 200 ms");
+        check(levelAt(middle, rate, 2.3) < quiet - 3.0, "a recuperacao leva mais de 300 ms");
+        check(std::abs(levelAt(middle, rate, 3.9) - quiet) < 1.5, "e termina em menos de 1,9 s");
+        const auto maximum = render(rate, 128, 1.0f, steps);
+        const auto minimum = render(rate, 128, 0.0f, steps);
+        const double spreadMax = levelAt(maximum, rate, 1.98) - levelAt(maximum, rate, 3.98);
+        const double spreadMin = levelAt(minimum, rate, 1.98) - levelAt(minimum, rate, 3.98);
+        check(spreadMax < 1.5, "Sensitivity maxima deixa as duas palhetadas quase no mesmo nivel");
+        check(spreadMin > loud - quiet + 3.0, "Sensitivity minima comprime menos que o centro");
+
+        // Abaixo do limiar, a pré-ênfase na entrada do OTA e a de-ênfase na
+        // carga quase se cancelam entre graves e agudos.
+        const auto tone = [&](double hz) {
+            preset::apply(recipe, chain);
+            chain.moduleAt(0).findParameter("sensitivity")->setValue(0.0f);
+            WavFile input;
+            input.sampleRate = rate;
+            auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate));
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = 0.002f * static_cast<float>(std::sin(6.283185307179586 * hz * static_cast<double>(n) / rate));
+            const auto out = offline::processFile(input, chain, 128).channels.front();
+            double energy = 0.0;
+            for (std::size_t n = out.size() / 2; n < out.size(); ++n) energy += static_cast<double>(out[n]) * out[n];
+            return 10.0 * std::log10(energy);
+        };
+        check(std::abs(tone(110.0) - tone(1760.0)) < 3.0, "abaixo do limiar, 110 Hz e 1,76 kHz ficam a 3 dB");
+    }
+
+    // Ruído, rajadas e automação: saída finita, sem DC e dentro da excursão.
+    preset::apply(recipe, chain);
+    chain.prepare(48000.0, 128);
+    std::uint32_t seed = 12345;
+    double maxPeak = 0.0, sum = 0.0;
+    std::size_t count = 0;
+    bool finite = true;
+    for (int block = 0; block < 3000; ++block)
+    {
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(static_cast<float>((block % 300) / 299.0));
+        chain.moduleAt(0).findParameter("output")->setValue(block % 500 < 250 ? 1.0f : 0.6f);
+        const float gain = block % 200 < 20 ? 4.0f : 0.05f;
+        std::vector<float> samples(128);
+        for (float& sample : samples)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            sample = gain * (static_cast<float>(seed >> 8) / 8388608.0f - 1.0f);
+        }
+        chain.process(samples);
+        for (float sample : samples)
+        {
+            finite = finite && std::isfinite(sample);
+            maxPeak = std::max(maxPeak, std::abs(static_cast<double>(sample)));
+            sum += sample;
+            ++count;
+        }
+    }
+    check(finite, "saida finita com ruido, rajadas e automacao");
+    check(maxPeak < 2.2, "pico fica dentro da excursao do divisor de fase");
+    check(std::abs(sum / static_cast<double>(count)) < 1e-3, "sem DC na saida");
+}
+
 // O tone stack é passivo e perde volume; a receita avulsa repõe com um
 // estágio de ganho, como os amplis. Com os knobs no meio, tons de 250 Hz,
 // 1 kHz e 3 kHz saem a até 4 dB do nível de entrada.
@@ -1005,8 +1138,8 @@ void testStandaloneToneStackKeepsTheLevel()
 }
 
 // O compressor de pedal nos valores do catálogo: uma palhetada forte
-// (-12 dBFS) sai perto do mesmo nível — o Output repõe o que o compressor
-// tira —, e uma nota fraca (-30 dBFS) sobe bem mais que ela. A distância
+// (-12 dBFS) sai perto do mesmo nível — o Output padrão repõe o que o
+// compressor tira —, e uma nota fraca (-30 dBFS) sobe bem mais que ela. A distância
 // entre as duas, 18 dB na entrada, encolhe: é o sustain do pedal.
 void testCompressorPedalKeepsTheLevelAndSqueezes()
 {
@@ -1282,6 +1415,7 @@ int main()
     testRoundFuzzCircuitAndPresetMigration();
     testGreenSiberianCircuitAndPresetMigration();
     testBakersfieldFuzzCircuitAndPresetMigration();
+    testOrangeSqueezeCircuitAndPresetMigration();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();
