@@ -343,6 +343,11 @@ add_executable(ibifx_clamp_audit tools/clamp_audit.cpp)
 target_compile_options(ibifx_clamp_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_clamp_audit PRIVATE ibifx_core)
 
+# Mede a resposta das bandas do Seven Band EQ e a interação entre elas.
+add_executable(ibifx_eq_audit tools/eq_audit.cpp)
+target_compile_options(ibifx_eq_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_eq_audit PRIVATE ibifx_core)
+
 # O frontend desktop (Fase 12, AI_GUIDELINES §36) — Dear ImGui + SDL3, a
 # escolha registrada em docs/adr/0001-portabilidade-desktop-e-web.md: é a
 # única dupla em que o mesmo código C++ de interface roda numa janela

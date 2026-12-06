@@ -295,6 +295,29 @@ done
 ./build-release/ibifx_clamp_audit audio/previews/iron-clamp/medicoes-nova $D/E2_s1_01.wav $D/A2_s2_01.wav $D/E3_s3_01.wav
 ```
 
+## Rodada 3 — Seven Band EQ
+
+O `stomp.seven-band` usa o `GraphicEQ`: sete filtros peaking em cascata, com fórmulas do RBJ Audio EQ Cookbook, Q 1,4, centros de 100 Hz a 6,4 kHz espaçados de uma oitava e ±15 dB por banda, seguidos do Level. A rodada mediu o módulo sem mudar o DSP. [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/)
+
+Cada ponto usa um seno de 0,5 s com amplitude 0,1, medido na segunda metade com janela de Hann, numa grade de 1/24 de oitava entre 31 Hz e 16 kHz. Com as bandas e o Level em 0 dB, o maior desvio foi de 0,00 dB em 44,1, 48 e 96 kHz. Com uma banda por vez em +15 ou −15 dB, o ganho medido no centro nominal foi de ±15,00 dB em todas as bandas e taxas. A largura em que a banda passa da metade do seu ganho em dB ficou em 0,96 oitava de 100 Hz a 1,6 kHz. Em 44,1 e 48 kHz ela caiu para 0,92 oitava em 3,2 kHz e 0,83 em 6,4 kHz, pela compressão de frequência da transformada bilinear. A 96 kHz, 6,4 kHz ficou em 0,92 oitava.
+
+As bandas vizinhas se somam. Com todas no mesmo ajuste, a resposta a 48 kHz foi:
+
+| Todas as bandas em | Faixa entre 100 Hz e 6,4 kHz | Maior ganho |
+| --- | ---: | ---: |
+| +6 dB | +6,24 a +8,84 dB | +8,84 dB em 794 Hz |
+| +15 dB | +16,19 a +23,65 dB | +23,65 dB em 794 Hz |
+| −15 dB | −23,65 a −16,19 dB | −23,65 dB em 794 Hz |
+
+Entre centros vizinhos a resposta ondula cerca de 4,5 dB com todas as bandas em ±15 dB, por exemplo +23,65 dB em 794 Hz e +19,06 dB em 1.122 Hz. As bandas movidas sozinhas seguem o painel. Quando vizinhas sobem juntas, o ganho real passa do que os controles indicam. Uma matriz de interação pode corrigir isso ajustando o ganho interno de cada banda, mas mudaria o som dos presets que já usam o módulo. Essa decisão fica em aberto. [Projeto de EQ gráfico com matriz de interação](https://doi.org/10.1109/LSP.2016.2645280)
+
+Os testes de [`test_graphic_eq.cpp`](../tests/test_graphic_eq.cpp) já conferem a resposta plana, ±12 dB nos centros, o isolamento entre bandas distantes e o Level. [Ferramenta de auditoria](../tools/eq_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_eq_audit
+./build-release/ibifx_eq_audit audio/previews/seven-band/medicoes-nova
+```
+
 ## Piloto Green Screamer
 
 1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
