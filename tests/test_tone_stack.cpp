@@ -17,6 +17,7 @@
 // test_helpers.h, compartilhada com os outros testes.
 
 #include <cmath>
+#include <algorithm>
 #include <iostream>
 #include <vector>
 
@@ -349,6 +350,42 @@ void testReconfigurationMatchesFreshFilter()
     check(actual == expected, "desligar shifts apos uso atualiza os coeficientes");
 }
 
+void testDedicatedNetworksDuringAutomation()
+{
+    const auto reference = generateSine(440.0, 8192);
+    for (const int circuit : {AmpToneNetwork::Major, AmpToneNetwork::Jubilee, AmpToneNetwork::Rectifier})
+    {
+        for (const double rate : {44100.0, 48000.0, 96000.0})
+        {
+            const auto render = [&](std::size_t blockSize) {
+                ToneStack tone;
+                tone.setCircuit(circuit);
+                tone.prepare(rate, static_cast<int>(blockSize));
+                auto output = reference;
+                for (std::size_t start = 0; start < output.size(); start += blockSize)
+                {
+                    if (start % 1024 == 0)
+                    {
+                        const float position = start % 2048 == 0 ? 1.0f : 0.0f;
+                        tone.setBass(position);
+                        tone.setMid(1.0f - position);
+                        tone.setTreble(position);
+                    }
+                    auto begin = output.begin() + static_cast<std::ptrdiff_t>(start);
+                    std::vector<float> block(begin, begin + static_cast<std::ptrdiff_t>(blockSize));
+                    tone.process(block);
+                    std::copy(block.begin(), block.end(), begin);
+                }
+                return output;
+            };
+            const auto output = render(128);
+            check(std::all_of(output.begin(), output.end(), [](float x) { return std::isfinite(x) && std::abs(x) < 1.0f; }),
+                  "rede dedicada continua estavel com os cursores mudando entre extremos");
+            check(output == render(64), "automacao do EQ tem a mesma resposta em blocos de 64 ou 128");
+        }
+    }
+}
+
 int main()
 {
     std::cout << "\n=== testes do ToneStack ===\n\n";
@@ -364,6 +401,7 @@ int main()
     testParameterRoundTrip();
     testEmptyBufferDoesNotCrash();
     testReconfigurationMatchesFreshFilter();
+    testDedicatedNetworksDuringAutomation();
 
     return reportResults();
 }

@@ -43,7 +43,7 @@ Todos os amps têm o mesmo painel; só os Brit têm Presence.
 
 | Nome no IbiFX | Id | Provável referência | Knobs |
 |---|---|---|---|
-| American Clean | `amp.american-clean` | Fender Twin Reverb *(inferido)* | Gain, Bass, Middle, Treble, Sag, Master |
+| American Clean | `amp.american-clean` | Fender Twin Reverb AB763, canal Normal | Volume, Bass, Middle, Treble, Sag, Power Master, Output |
 | Tweed '59 | `amp.tweed-59` | Fender '59 Bassman | Gain, Bass, Middle, Treble, Sag, Master |
 | Brit Plexi | `amp.brit-plexi` | Marshall 1959 Super Lead "Plexi" *(inferido)* | Gain, Bass, Middle, Treble, Presence, Sag, Master |
 | Brit 200 | `amp.brit-200` | Marshall Major 200 W (rig do John Frusciante): Plexi com muito headroom | Gain, Bass, Middle, Treble, Presence, Sag, Master |
