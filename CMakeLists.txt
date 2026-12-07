@@ -182,8 +182,10 @@ add_library(ibifx_core STATIC
     src/Reverb.cpp
     src/AsymmetricClipper.cpp
     src/ToneStack.cpp
+    src/AmpToneNetwork.cpp
     src/GraphicEQ.cpp
     src/Preamp.cpp
+    src/BlackfacePreamp.cpp
     src/IronheartPreamp.cpp
     src/IronheartInputStage.cpp
     src/IronheartTriodeStage.cpp

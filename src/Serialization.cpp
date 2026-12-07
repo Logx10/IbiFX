@@ -1,6 +1,8 @@
 #include "Serialization.h"
 
+#include "AmpToneNetwork.h"
 #include "BakersfieldFuzz.h"
+#include "BlackfacePreamp.h"
 #include "CleanBoost.h"
 #include "GearLibrary.h"
 
@@ -179,13 +181,82 @@ bool migrateBakersfieldFuzzAt(Preset& preset, std::size_t first)
     return true;
 }
 
-void migrateLegacyOrderedStomps(Preset& preset)
+void storeParameter(Preset::ModuleState& module, const char* key, float value)
+{
+    for (auto& [id, current] : module.parameters)
+    {
+        if (id != key) continue;
+        current = value;
+        return;
+    }
+    module.parameters.emplace_back(key, value);
+}
+
+void migrateAmpToneStack(Preset& preset, std::size_t first, std::size_t count,
+                         const GearLibrary::AmpToneRevision& revision)
+{
+    // Tweed e os dois Brit clássicos só receberam novos níveis de fábrica.
+    if (revision.circuit < AmpToneNetwork::Major) return;
+    const auto begin = preset.modules.begin() + static_cast<std::ptrdiff_t>(first);
+    const auto end = begin + static_cast<std::ptrdiff_t>(count);
+    const auto tone = std::find_if(begin, end, [](const auto& module) { return module.type == "ToneStack"; });
+    if (tone == end || parameterOr(*tone, "circuit", 0.0f) >= static_cast<float>(AmpToneNetwork::Major)) return;
+    storeParameter(*tone, "circuit", static_cast<float>(revision.circuit));
+
+    // Preserve as posições de Output e as referências do Power Master.
+    // O filtro passivo muda a perda de nível, e o Modern passa a excitar
+    // menos a potência na regulagem de fábrica.
+    if (end - tone < 4 || tone[1].type != "Gain" || tone[2].type != "PowerAmp" || (end - 1)->type != "Gain")
+        return;
+    auto& output = *(end - 1);
+    storeParameter(output, "gain", (parameterOr(output, "gain", revision.previousOutput) / revision.previousOutput)
+                                  * revision.output);
+    const float center = revision.previousPowerMaster;
+    if (center != revision.powerMaster)
+    {
+        const float saved = parameterOr(tone[1], "gain", center);
+        if (saved >= 0.0f && saved <= 2.0f * center)
+        {
+            const float gain = saved <= center ? (saved / center) * revision.powerMaster
+                : std::lerp(revision.powerMaster, 2.0f * center, (saved - center) / center);
+            storeParameter(tone[1], "gain", gain);
+        }
+    }
+}
+
+bool migrateBlackfacePreamp(Preset& preset, std::size_t first)
+{
+    constexpr std::array<const char*, 4> legacy{"HighPass", "Gain", "Preamp", "ToneStack"};
+    auto& modules = preset.modules;
+    if (first > modules.size() || legacy.size() > modules.size() - first) return false;
+    const auto start = modules.begin() + static_cast<std::ptrdiff_t>(first);
+    const auto end = start + static_cast<std::ptrdiff_t>(legacy.size());
+    if (!std::equal(start, end, legacy.begin(), [](const auto& module, const char* type) { return module.type == type; }))
+        return false;
+
+    const float drive = std::clamp(parameterOr(start[2], "drive", 0.8f), 0.1f, 5.0f);
+    constexpr float center = BlackfacePreamp::kDefaultVolume;
+    const float volume = drive <= 0.8f ? std::lerp(0.0f, center, (drive - 0.1f) / 0.7f)
+                                      : std::lerp(center, 1.0f, (drive - 0.8f) / 4.2f);
+    const auto& tone = start[3];
+    start->parameters = {{"volume", volume}, {"bass", parameterOr(tone, "bass", 0.5f)},
+                         {"mid", parameterOr(tone, "mid", 0.5f)}, {"treble", parameterOr(tone, "treble", 0.5f)}};
+    start->type = "BlackfacePreamp";
+    start->bypassed = std::all_of(start, end, [](const auto& module) { return module.bypassed; });
+    modules.erase(start + 1, end);
+    return true;
+}
+
+void migrateLegacyRig(Preset& preset)
 {
     const auto needsOrderedMigration = [](const std::string& id) {
         return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian"
             || id == "stomp.bakersfield-fuzz";
     };
-    if (std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
+    const auto* ampRevision = GearLibrary::ampToneRevision(preset.rig.amp);
+    const bool migrateAmp = ampRevision && ampRevision->circuit >= AmpToneNetwork::Major;
+    const bool migrateBlackface = preset.rig.amp == "amp.american-clean";
+    if (!migrateAmp && !migrateBlackface && std::none_of(preset.rig.stomps.begin(), preset.rig.stomps.end(), needsOrderedMigration))
         return;
 
     // As receitas antigas usam módulos genéricos. Use a ordem do rig
@@ -208,9 +279,17 @@ void migrateLegacyOrderedStomps(Preset& preset)
                 return;
         first += model->modules.size();
     }
+
+    if (migrateBlackface) migrateBlackfacePreamp(preset, first);
+    else if (migrateAmp)
+    {
+        const auto* model = library.find(preset.rig.amp);
+        if (model && model->modules.size() <= preset.modules.size() - first)
+            migrateAmpToneStack(preset, first, model->modules.size(), *ampRevision);
+    }
 }
 
-void migrateStomps(Preset& preset)
+void migrateEquipment(Preset& preset)
 {
     if (!preset.chainItems.empty())
     {
@@ -238,6 +317,11 @@ void migrateStomps(Preset& preset)
             if (item.gearId == "stomp.bakersfield-fuzz" && item.moduleCount == 5
                 && migrateBakersfieldFuzzAt(preset, first))
                 item.moduleCount = 1;
+            if (item.gearId == "amp.american-clean" && item.moduleCount >= 4
+                && migrateBlackfacePreamp(preset, first))
+                item.moduleCount -= 3;
+            if (const auto* revision = GearLibrary::ampToneRevision(item.gearId))
+                migrateAmpToneStack(preset, first, item.moduleCount, *revision);
             first += item.moduleCount;
         }
         return;
@@ -263,7 +347,7 @@ void migrateStomps(Preset& preset)
             --yellows;
         ++first;
     }
-    migrateLegacyOrderedStomps(preset);
+    migrateLegacyRig(preset);
 }
 }
 
@@ -424,7 +508,7 @@ Preset deserialize(const std::string& text)
         }
     }
 
-    migrateStomps(result);
+    migrateEquipment(result);
     return result;
 }
 }

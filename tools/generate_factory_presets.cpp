@@ -66,13 +66,12 @@ int main()
     auto psycho = library.buildSignalChain({"amp.american-clean",
                                             "cab.factory.open-1x12", "rack.room",
                                             "rack.output-limiter"}, "Psycho Funk Clean");
-    set(psycho, "amp.american-clean", 1, "gain", 1.5f);
-    set(psycho, "amp.american-clean", 2, "drive", 0.75f);
-    set(psycho, "amp.american-clean", 3, "bass", 0.42f);
-    set(psycho, "amp.american-clean", 3, "mid", 0.52f);
-    set(psycho, "amp.american-clean", 3, "treble", 0.68f);
-    set(psycho, "amp.american-clean", 4, "gain", 2.5f);
-    set(psycho, "amp.american-clean", 6, "gain", 0.70f);
+    set(psycho, "amp.american-clean", 0, "volume", 0.37f);
+    set(psycho, "amp.american-clean", 0, "bass", 0.42f);
+    set(psycho, "amp.american-clean", 0, "mid", 0.52f);
+    set(psycho, "amp.american-clean", 0, "treble", 0.68f);
+    set(psycho, "amp.american-clean", 1, "gain", 2.5f);
+    set(psycho, "amp.american-clean", 3, "gain", 1.95f);
     set(psycho, "rack.room", 0, "mix", 0.07f);
     save(psycho, "02-sir-psycho-sexy-clean");
 

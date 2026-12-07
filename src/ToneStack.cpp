@@ -27,7 +27,7 @@ constexpr CircuitComponents kCircuits[] = {
     {0.25e-9, 100e-9, 47e-9, 250e3, 250e3, 10e3, 100e3},
 };
 
-constexpr int kCircuitCount = static_cast<int>(sizeof(kCircuits) / sizeof(kCircuits[0]));
+static_assert(AmpToneNetwork::Major == sizeof(kCircuits) / sizeof(kCircuits[0]));
 
 // Curva de um pot logarítmico tipo "A": (b^x - 1)/(b - 1) com b = 81 dá 0
 // no início, 1 no fim e 10% da resistência no meio do curso (81^0,5 = 9,
@@ -50,8 +50,7 @@ ToneStack::ToneStack()
     // de presets serializa); updateCoefficients arredonda para o índice.
     // 0 = Bassman, o circuito que o módulo sempre teve — preset antigo soa
     // igual.
-    m_parameters.emplace_back("circuit", "Circuit", 0.0f,
-                              static_cast<float>(kCircuitCount - 1), 0.0f);
+    m_parameters.emplace_back("circuit", "Circuit", 0.0f, AmpToneNetwork::Rectifier, 0.0f);
 }
 
 void ToneStack::setVoicing(bool deep, bool midShift, bool trebleShift)
@@ -68,7 +67,8 @@ void ToneStack::setCircuit(int circuitIndex)
 
 int ToneStack::circuit() const
 {
-    return static_cast<int>(m_parameters[3].value() + 0.5f);
+    const float value = m_parameters[3].value();
+    return std::isfinite(value) ? static_cast<int>(value + 0.5f) : 0;
 }
 
 void ToneStack::setBass(float amount)
@@ -108,15 +108,28 @@ const char* ToneStack::name() const
 
 void ToneStack::prepare(double sampleRate, int /*blockSize*/)
 {
-    m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
-    updateCoefficients();
+    m_sampleRate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 44100.0;
+    m_activeCircuit = -1;
+    selectCircuit();
 }
 
 void ToneStack::reset()
 {
+    m_activeCircuit = -1;
+    selectCircuit();
+}
+
+void ToneStack::selectCircuit()
+{
+    const int selected = circuit();
+    if (selected == m_activeCircuit) return;
+    m_activeCircuit = selected;
     m_x1 = m_x2 = m_x3 = 0.0;
     m_y1 = m_y2 = m_y3 = 0.0;
-    updateCoefficients();
+    if (selected >= AmpToneNetwork::Major)
+        m_ampNetwork.reset(m_sampleRate, selected, bass(), mid(), treble());
+    else
+        updateCoefficients();
 }
 
 // Reproduz a Eqn. 1 de Yeh & Smith, DAFx-06: análise nodal simbólica do
@@ -128,7 +141,7 @@ void ToneStack::updateCoefficients()
 {
     const std::array<double, 8> settings = {
         m_parameters[0].value(), m_parameters[1].value(), m_parameters[2].value(),
-        m_parameters[3].value(), m_sampleRate,
+        static_cast<double>(m_activeCircuit), m_sampleRate,
         m_deep ? 1.0 : 0.0, m_midShift ? 1.0 : 0.0, m_trebleShift ? 1.0 : 0.0};
     if (m_coefficientsValid && settings == m_coefficientSettings)
         return;
@@ -142,13 +155,7 @@ void ToneStack::updateCoefficients()
 
     // O jogo de componentes escolhido — arredondado e preso à faixa, porque
     // o parâmetro é um float que veio de preset ou de automação.
-    int circuitIndex = static_cast<int>(settings[3] + 0.5);
-    if (circuitIndex < 0)
-        circuitIndex = 0;
-    if (circuitIndex >= kCircuitCount)
-        circuitIndex = kCircuitCount - 1;
-
-    CircuitComponents k = kCircuits[circuitIndex];
+    CircuitComponents k = kCircuits[m_activeCircuit];
     // Aumentar C desloca a resposta para baixo. São aproximações dos pull
     // switches, sem valores de componentes medidos no hardware Laney.
     if (m_deep) k.c2 *= 2.0;
@@ -224,6 +231,14 @@ void ToneStack::updateCoefficients()
 
 void ToneStack::process(std::vector<float>& buffer)
 {
+    selectCircuit();
+    if (m_activeCircuit >= AmpToneNetwork::Major)
+    {
+        m_ampNetwork.setTargets(bass(), mid(), treble());
+        for (float& sample : buffer) sample = m_ampNetwork.processSample(sample);
+        return;
+    }
+
     // Uma vez por bloco, não por amostra — ver a LIMITAÇÃO no comentário
     // do header.
     updateCoefficients();

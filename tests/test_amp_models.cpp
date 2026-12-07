@@ -154,8 +154,11 @@ void testUsefulDynamicsAndChannelBalance(const GearLibrary& library)
     {
         const double span = 20.0 * std::log10(toneLevel(library, id, 0.3f) / toneLevel(library, id, 0.01f));
         const double minimum = id == "amp.brit-plexi" ? 10.0 : 3.0;
+        // O Plexi deixa mais margem na potência para o EQ. Ainda comprime
+        // pelo menos 5,5 dB em relação aos 29,54 dB da entrada.
+        const double maximum = id == "amp.brit-plexi" ? 24.0 : 20.0;
         check(span > minimum, id + " responde ao volume de entrada no padrao");
-        check(span < 20.0, id + " ainda comprime como amp saturado");
+        check(span < maximum, id + " ainda comprime como amp saturado");
     }
     const double clean = toneLevel(library, "amp.ironheart-120", 0.08f, 0);
     double lowest = clean, highest = clean;
@@ -166,6 +169,94 @@ void testUsefulDynamicsAndChannelBalance(const GearLibrary& library)
     }
     check(20.0 * std::log10(highest / lowest) < 3.0,
           "Ironheart: todos os pares de canais ficam a menos de 3dB no nivel de referencia");
+}
+
+void testToneControlsThroughPowerAmp(const GearLibrary& library)
+{
+    // O stack isolado pode responder bem e a potência comprimir quase toda
+    // a diferença. Meça a fundamental depois da receita completa.
+    for (const std::string id : {"amp.american-clean", "amp.brit-200", "amp.brit-silver", "amp.modern-hi-gain",
+                                 "amp.tweed-59", "amp.brit-plexi", "amp.brit-800"})
+    {
+        const auto* model = library.find(id);
+        const auto& controls = model->controls;
+        const auto renderAt = [&](const char* knob, float position, double frequency) {
+            ModuleChain chain;
+            preset::apply(library.buildSignalChain({id}, "Knobs"), chain);
+            for (const auto& control : controls)
+                if (control.parameterId == "bass" || control.parameterId == "mid" || control.parameterId == "treble")
+                    chain.moduleAt(control.moduleOffset).findParameter(control.parameterId)
+                        ->setValue(control.parameterId == knob ? position : 0.5f);
+            chain.prepare(48000.0, 128);
+            std::vector<float> signal(24000);
+            constexpr double twoPi = 6.283185307179586;
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = 0.12f * static_cast<float>(std::sin(twoPi * frequency * n / 48000.0));
+            const auto output = render(chain, signal, 128);
+            double real = 0.0, imag = 0.0;
+            for (std::size_t n = signal.size() / 2; n < signal.size(); ++n)
+            {
+                const double angle = twoPi * frequency * n / 48000.0;
+                real += output[n] * std::cos(angle);
+                imag += output[n] * std::sin(angle);
+            }
+            return std::hypot(real, imag);
+        };
+        for (const auto& [knob, hz] : {std::pair{"bass", 120.0}, {"mid", 750.0}, {"treble", 3000.0}})
+        {
+            const double swing = 20.0 * std::log10(renderAt(knob, 0.75f, hz) / renderAt(knob, 0.25f, hz));
+            check(swing > 2.1, id + " varia mais de 2,1 dB em " + knob + " depois da potencia");
+        }
+    }
+}
+
+void testBlackfaceToneShapesPreampDistortion(const GearLibrary& library)
+{
+    constexpr double rate = 48000.0;
+    constexpr double radiansPerSample = 6.283185307179586 * 120.0 / rate;
+    std::vector<float> signal(24000);
+    for (std::size_t n = 0; n < signal.size(); ++n)
+        signal[n] = 0.35f * static_cast<float>(std::sin(radiansPerSample * n));
+
+    auto preamp = library.buildSignalChain({"amp.american-clean"}, "Blackface");
+    preamp.modules.resize(1);
+    preamp.chainItems.clear();
+    const auto renderAt = [&](float bass, float volume) {
+        ModuleChain chain;
+        preset::apply(preamp, chain);
+        auto& module = chain.moduleAt(0);
+        module.findParameter("bass")->setValue(bass);
+        module.findParameter("mid")->setValue(0.5f);
+        module.findParameter("treble")->setValue(0.5f);
+        module.findParameter("volume")->setValue(volume);
+        chain.prepare(rate, 128);
+        return render(chain, signal, 128);
+    };
+    const auto harmonicDistortion = [&](const std::vector<float>& output) {
+        double fundamental = 0.0;
+        double harmonicEnergy = 0.0;
+        for (int harmonic = 1; harmonic <= 8; ++harmonic)
+        {
+            double real = 0.0, imag = 0.0;
+            for (std::size_t n = output.size() / 2; n < output.size(); ++n)
+            {
+                const double angle = harmonic * radiansPerSample * n;
+                real += output[n] * std::cos(angle);
+                imag += output[n] * std::sin(angle);
+            }
+            const double energy = real * real + imag * imag;
+            if (harmonic == 1) fundamental = energy;
+            else harmonicEnergy += energy;
+        }
+        return std::sqrt(harmonicEnergy / fundamental);
+    };
+    check(harmonicDistortion(renderAt(0.75f, 0.85f)) > 0.06
+          && harmonicDistortion(renderAt(0.25f, 0.85f)) < 0.015,
+          "AB763: Bass altera a saturacao antes da potencia com Volume alto");
+    const auto muted = renderAt(0.75f, 0.0f);
+    check(std::all_of(muted.begin() + muted.size() / 2, muted.end(),
+                      [](float sample) { return std::fabs(sample) < 1e-6f; }),
+          "AB763: Volume no zero aterra a entrada do segundo triodo");
 }
 }
 
@@ -179,5 +270,7 @@ int main()
     }
     testMasterChangesPowerDrive(library);
     testUsefulDynamicsAndChannelBalance(library);
+    testToneControlsThroughPowerAmp(library);
+    testBlackfaceToneShapesPreampDistortion(library);
     return reportResults();
 }
