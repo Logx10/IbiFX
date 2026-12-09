@@ -60,6 +60,91 @@ bool throws(const GearLibrary& library, const Rig& rig)
     }
     return false;
 }
+
+void testAmpTonePresetMigration()
+{
+    const GearLibrary library;
+    for (const std::string id : {"amp.brit-200", "amp.brit-silver", "amp.modern-hi-gain"})
+    {
+        const auto& revision = *GearLibrary::ampToneRevision(id);
+        auto old = library.buildSignalChain({id, "eq.tone-stack"}, "EQ antigo");
+        const auto size = old.chainItems.front().moduleCount;
+        const auto tone = std::find_if(old.modules.begin(), old.modules.begin() + static_cast<std::ptrdiff_t>(size),
+            [](const auto& module) { return module.type == "ToneStack"; });
+        const auto offset = std::distance(old.modules.begin(), tone);
+        tone->parameters = {{"bass", 0.27f}, {"mid", 0.82f}, {"treble", 0.32f}};
+        if (id == "amp.modern-hi-gain") tone->parameters.emplace_back("circuit", 1.0f);
+        tone->bypassed = true;
+        tone[1].parameters = {{"gain", revision.previousPowerMaster}};
+        old.modules[size - 1].parameters = {{"gain", revision.previousOutput * 0.5f}};
+        const auto migrated = preset::deserialize(preset::serialize(old));
+        ModuleChain chain;
+        preset::apply(migrated, chain);
+        checkClose(chain.moduleAt(offset).findParameter("circuit")->value(), revision.circuit, "carrega o EQ identificado de " + id);
+        checkClose(chain.moduleAt(offset).findParameter("bass")->value(), 0.27f, "preserva a posicao de Bass");
+        checkClose(chain.moduleAt(offset).findParameter("mid")->value(), 0.82f, "preserva a posicao de Mid");
+        checkClose(chain.moduleAt(offset).findParameter("treble")->value(), 0.32f, "preserva a posicao de Treble");
+        check(migrated.modules[offset].bypassed, "preserva bypass do EQ identificado");
+        checkClose(chain.moduleAt(offset + 1).findParameter("gain")->value(), revision.powerMaster, "converte o Power Master de fabrica");
+        checkClose(chain.moduleAt(size - 1).findParameter("gain")->value(), revision.output * 0.5f, "preserva a posicao relativa de Output");
+        checkClose(chain.moduleAt(size).findParameter("circuit")->value(), 0.0f, "o EQ de rack ao lado continua Bassman");
+        const auto once = preset::serialize(migrated);
+        check(preset::serialize(preset::deserialize(once)) == once, "reabrir o preset nao reaplica a compensacao");
+
+        old.modules.resize(size);
+        Preset::ModuleState limiter;
+        limiter.type = "Limiter";
+        old.modules.push_back(limiter);
+        old.chainItems.clear();
+        old.rig.amp = id;
+        const auto rig = preset::deserialize(preset::serialize(old));
+        preset::apply(rig, chain);
+        checkClose(chain.moduleAt(offset).findParameter("circuit")->value(), revision.circuit, "migra tambem um rig sem agrupamento");
+    }
+}
+
+void testBlackfacePresetMigration()
+{
+    const std::string modules =
+        "module HighPass 1\nparam frequency 70\n"
+        "module Gain 1\nparam gain 2\n"
+        "module Preamp 1\nparam drive 0.45\n"
+        "module ToneStack 1\nparam bass 0.24\nparam mid 0.58\nparam treble 0.76\n"
+        "module Gain 0\nparam gain 2.5\n"
+        "module PowerAmp 0\nparam sag 0.12\n"
+        "module Gain 0\nparam gain 0.7\n";
+    const auto grouped = preset::deserialize("preset AB763\nitem amp.american-clean 7\nitem eq.tone-stack 1\n"
+                                            + modules + "module ToneStack 0\nparam bass 0.1\n");
+    check(grouped.chainItems.size() == 2 && grouped.chainItems[0].moduleCount == 4
+          && grouped.chainItems[1].moduleCount == 1 && grouped.modules.size() == 5,
+          "AB763: atualiza apenas os modulos internos do amp");
+    if (grouped.modules.size() != 5 || grouped.modules.front().type != "BlackfacePreamp")
+    {
+        check(false, "AB763: substitui o pre e o EQ pelo circuito entre os triodos");
+        return;
+    }
+
+    ModuleChain chain;
+    preset::apply(grouped, chain);
+    check(grouped.modules.front().bypassed, "AB763: preserva bypass do pre anterior");
+    checkClose(chain.moduleAt(0).findParameter("volume")->value(), 0.2f, "AB763: migra Gain para Volume");
+    checkClose(chain.moduleAt(0).findParameter("bass")->value(), 0.24f, "AB763: preserva Bass");
+    checkClose(chain.moduleAt(0).findParameter("mid")->value(), 0.58f, "AB763: preserva Mid");
+    checkClose(chain.moduleAt(0).findParameter("treble")->value(), 0.76f, "AB763: preserva Treble");
+    checkClose(chain.moduleAt(1).findParameter("gain")->value(), 2.5f, "AB763: preserva Power Master");
+    checkClose(chain.moduleAt(2).findParameter("sag")->value(), 0.12f, "AB763: preserva Sag");
+    checkClose(chain.moduleAt(3).findParameter("gain")->value(), 0.7f, "AB763: preserva Output");
+    checkClose(chain.moduleAt(4).findParameter("bass")->value(), 0.1f, "AB763: preserva EQ de rack ao lado");
+    const std::string saved = preset::serialize(grouped);
+    check(preset::serialize(preset::deserialize(saved)) == saved, "AB763: reabrir nao converte Volume outra vez");
+
+    const auto rig = preset::deserialize("preset AB763\nrig amp amp.american-clean\n" + modules + "module Limiter 0\n");
+    check(rig.modules.size() == 5 && rig.modules.front().type == "BlackfacePreamp",
+          "AB763: migra o amp identificado no rig antigo");
+    const auto raw = preset::deserialize("preset AB763\n" + modules);
+    check(raw.modules.size() == 7 && raw.modules[3].type == "ToneStack",
+          "AB763: modulos avulsos conservam o circuito salvo");
+}
 }
 
 // ---------------------------------------------------------------------
@@ -1760,6 +1845,8 @@ int main()
     testEveryRecipeParameterExistsAndFitsItsRange();
     testEveryControlPointsToARealParameter();
     testRigOrderIsStompAmpCabinetRackLimiter();
+    testAmpTonePresetMigration();
+    testBlackfacePresetMigration();
     testRigModelsMatchBuildPreset();
     testEmptyRigIsJustTheLimiter();
     testUnknownOrMisplacedGearThrows();

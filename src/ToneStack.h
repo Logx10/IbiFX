@@ -3,6 +3,7 @@
 #include <array>
 #include <vector>
 
+#include "AmpToneNetwork.h"
 #include "AudioModule.h"
 
 // ToneStack — o circuito passivo bass/mid/treble de um amplificador real,
@@ -120,12 +121,15 @@
 //       profundo e o grave generoso do Fender limpo — e knobs que mexem
 //       MUITO mais na resposta que os do Bassman.
 //
-// Escolher o circuito certo pra cada ampli da GearLibrary é o que faz os
-// knobs de tone responderem como nos amplificadores que eles lembram — um
-// American Clean com o stack de Bassman respondia pouco porque o Bassman
-// responde pouco; com o de Blackface, responde como um Fender limpo.
+// A opção Blackface clássica fica disponível no ToneStack avulso. O
+// American Clean resolve sua rede de EQ dentro do pré BlackfacePreamp.
 //
-// LIMITAÇÃO DESTA PRIMEIRA VERSÃO
+// REDES DEDICADAS
+// AmpToneNetwork resolve os esquemas do Major, Jubilee e Dual Rectifier,
+// incluindo a carga de entrada e saída e os controles próprios. Nesses
+// circuitos o movimento dos potenciômetros recebe rampas de 20 ms.
+//
+// LIMITAÇÃO DOS TRÊS CIRCUITOS CLÁSSICOS
 // Os coeficientes são recalculados uma vez por bloco, a partir dos valores
 // atuais de bass/mid/treble — não por amostra, e sem suavização entre um
 // jogo de coeficientes e o próximo. Um potenciômetro físico de verdade varia
@@ -149,8 +153,8 @@ public:
     void setTreble(float amount);
     float treble() const;
 
-    // Qual jogo de componentes usar — 0 Bassman, 1 Marshall, 2 Blackface
-    // (ver "OS COMPONENTES SÃO UM PARÂMETRO" no comentário da classe).
+    // 0 a 2 selecionam os circuitos clássicos. Os seguintes selecionam
+    // as redes dedicadas de AmpToneNetwork.
     void setCircuit(int circuitIndex);
     int circuit() const;
 
@@ -170,8 +174,11 @@ private:
     // sample rate. Chamado uma vez por bloco, não por amostra — ver a
     // LIMITAÇÃO no comentário da classe.
     void updateCoefficients();
+    void selectCircuit();
 
     double m_sampleRate = 44100.0;
+    int m_activeCircuit = -1;
+    AmpToneNetwork m_ampNetwork;
     bool m_deep = false;
     bool m_midShift = false;
     bool m_trebleShift = false;

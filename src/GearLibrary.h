@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Preset.h"
@@ -114,6 +115,15 @@ struct GearModel
 class GearLibrary
 {
 public:
+    struct AmpToneRevision
+    {
+        int circuit;
+        float previousPowerMaster, powerMaster;
+        float previousOutput, output;
+    };
+
+    static const AmpToneRevision* ampToneRevision(std::string_view id);
+
     // Já nasce com os pedais, amplis e racks embutidos. Cabinets só depois
     // de scanImpulseResponses().
     GearLibrary();

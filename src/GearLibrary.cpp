@@ -1,5 +1,7 @@
 #include "GearLibrary.h"
 
+#include "AmpToneNetwork.h"
+#include "BlackfacePreamp.h"
 #include "CleanBoost.h"
 #include "IronClamp.h"
 #include "OrangeSqueeze.h"
@@ -16,6 +18,13 @@
 namespace
 {
 using ParameterList = std::vector<std::pair<std::string, float>>;
+
+constexpr GearLibrary::AmpToneRevision kMajorEq{AmpToneNetwork::Major, 2.0f, 2.0f, 1.1f, 1.52f};
+constexpr GearLibrary::AmpToneRevision kJubileeEq{AmpToneNetwork::Jubilee, 2.0f, 2.0f, 0.26f, 1.04f};
+constexpr GearLibrary::AmpToneRevision kRectifierEq{AmpToneNetwork::Rectifier, 2.5f, 1.2f, 0.22f, 0.58f};
+constexpr GearLibrary::AmpToneRevision kTweedEq{0, 2.5f, 1.6f, 0.27f, 0.36f};
+constexpr GearLibrary::AmpToneRevision kPlexiEq{1, 3.5f, 1.1f, 0.28f, 0.54f};
+constexpr GearLibrary::AmpToneRevision kJcmEq{1, 2.5f, 0.72f, 0.22f, 0.40f};
 
 Preset::ModuleState module(const std::string& type, ParameterList parameters = {})
 {
@@ -261,23 +270,14 @@ void addStomps(std::vector<GearModel>& models)
         {module("SpringReverb", {{"decay", 0.45f}, {"damping", 0.72f}, {"mix", 0.22f}})}));
 }
 
-// Os amplis: a MESMA estrutura (filtro de entrada -> ganho -> Preamp ->
-// ToneStack -> volume -> PowerAmp), com valores diferentes. O que separa um
-// "limpo americano" de um "high gain moderno" é quanto ganho entra no
-// Preamp, onde o ToneStack está girado e quanto o PowerAmp respira (sag).
-//
-// O bias do Preamp (ver "O BIAS" em Preamp.h) segue o caráter de cada um:
-// um limpo quase simétrico, um Tweed rico em 2º harmônico (é o "quente"
-// dele), os Brit no meio, e o hi-gain moderno mais simétrico de novo —
-// ganho alto com muito harmônico par embola, o aperto dele vem dos ímpares.
+// No American Clean o pré contém o EQ entre os dois estágios. Nas receitas
+// com Preamp separado, ganho, bias e rede de tom dão a voz de cada amp.
 void addAmps(std::vector<GearModel>& models)
 {
     models.push_back(gear("amp.american-clean", "American Clean", GearCategory::Amp, "Clean",
-        "Limpo cristalino com agudo brilhante e muito headroom.",
-        {module("HighPass", {{"frequency", 70.0f}}),
-         module("Gain", {{"gain", 2.0f}}),
-         module("Preamp", {{"drive", 0.8f}, {"interstage", 11000.0f}, {"bias", 0.04f}}),
-         module("ToneStack", {{"bass", 0.6f}, {"mid", 0.35f}, {"treble", 0.7f}, {"circuit", 2.0f}}),
+        "Pré Blackface AB763 com EQ e Volume entre os dois triodos do canal Normal.",
+        {module("BlackfacePreamp", {{"volume", BlackfacePreamp::kDefaultVolume},
+                                     {"bass", 0.6f}, {"mid", 0.35f}, {"treble", 0.7f}}),
          module("Gain", {{"gain", 3.0f}}),
          module("PowerAmp", {{"drive", 0.8f}, {"sag", 0.1f}}),
          module("Gain", {{"gain", 1.0f}})}));
@@ -289,40 +289,40 @@ void addAmps(std::vector<GearModel>& models)
         {module("HighPass", {{"frequency", 80.0f}}),
          module("Gain", {{"gain", 1.5f}}),
          module("Preamp", {{"drive", 1.2f}, {"interstage", 6000.0f}, {"bias", 0.12f}}),
-         module("ToneStack", {{"bass", 0.5f}, {"mid", 0.6f}, {"treble", 0.55f}, {"circuit", 0.0f}}),
-         module("Gain", {{"gain", 2.5f}}),
+         module("ToneStack", {{"bass", 0.5f}, {"mid", 0.6f}, {"treble", 0.55f}, {"circuit", kTweedEq.circuit}}),
+         module("Gain", {{"gain", kTweedEq.powerMaster}}),
          module("PowerAmp", {{"drive", 2.0f}, {"sag", 0.7f}}),
-         module("Gain", {{"gain", 0.27f}})}));
+         module("Gain", {{"gain", kTweedEq.output}})}));
 
     models.push_back(gear("amp.brit-plexi", "Brit Plexi", GearCategory::Amp, "Crunch",
         "Crunch clássico de rock dos anos 60/70, aberto e com o power amp trabalhando.",
         {module("HighPass", {{"frequency", 100.0f}}),
          module("Gain", {{"gain", 1.5f}}),
          module("Preamp", {{"drive", 1.3f}, {"interstage", 9000.0f}, {"bias", 0.08f}, {"stage2", 0.8f}, {"stage3", 0.65f}}),
-         module("ToneStack", {{"bass", 0.45f}, {"mid", 0.7f}, {"treble", 0.6f}, {"circuit", 1.0f}}),
-         module("Gain", {{"gain", 3.5f}}),
+         module("ToneStack", {{"bass", 0.45f}, {"mid", 0.7f}, {"treble", 0.6f}, {"circuit", kPlexiEq.circuit}}),
+         module("Gain", {{"gain", kPlexiEq.powerMaster}}),
          module("PowerAmp", {{"drive", 2.2f}, {"sag", 0.5f}, {"presence", 0.5f}}),
-         module("Gain", {{"gain", 0.28f}})}));
+         module("Gain", {{"gain", kPlexiEq.output}})}));
 
     models.push_back(gear("amp.brit-800", "Brit 800", GearCategory::Amp, "High Gain",
         "Hard rock dos anos 80: médio para frente, grave apertado.",
         {module("HighPass", {{"frequency", 120.0f}}),
          module("Gain", {{"gain", 2.0f}}),
          module("Preamp", {{"drive", 1.9f}, {"interstage", 7500.0f}, {"bias", 0.07f}, {"stage2", 0.9f}, {"stage3", 0.85f}}),
-         module("ToneStack", {{"bass", 0.45f}, {"mid", 0.75f}, {"treble", 0.6f}, {"circuit", 1.0f}}),
-         module("Gain", {{"gain", 2.5f}}),
+         module("ToneStack", {{"bass", 0.45f}, {"mid", 0.75f}, {"treble", 0.6f}, {"circuit", kJcmEq.circuit}}),
+         module("Gain", {{"gain", kJcmEq.powerMaster}}),
          module("PowerAmp", {{"drive", 1.5f}, {"sag", 0.3f}, {"presence", 0.5f}}),
-         module("Gain", {{"gain", 0.22f}})}));
+         module("Gain", {{"gain", kJcmEq.output}})}));
 
     models.push_back(gear("amp.modern-hi-gain", "Modern Hi-Gain", GearCategory::Amp, "High Gain",
         "Metal moderno: saturação densa, médio cavado, grave firme.",
         {module("HighPass", {{"frequency", 140.0f}}),
          module("Gain", {{"gain", 1.2f}}),
          module("Preamp", {{"drive", 2.4f}, {"interstage", 6500.0f}, {"bias", 0.05f}, {"stage2", 0.95f}, {"stage3", 0.9f}}),
-         module("ToneStack", {{"bass", 0.65f}, {"mid", 0.3f}, {"treble", 0.65f}, {"circuit", 1.0f}}),
-         module("Gain", {{"gain", 2.5f}}),
+         module("ToneStack", {{"bass", 0.65f}, {"mid", 0.3f}, {"treble", 0.65f}, {"circuit", kRectifierEq.circuit}}),
+         module("Gain", {{"gain", kRectifierEq.powerMaster}}),
          module("PowerAmp", {{"drive", 1.2f}, {"sag", 0.2f}}),
-         module("Gain", {{"gain", 0.22f}})}));
+         module("Gain", {{"gain", kRectifierEq.output}})}));
 
     // --- Os dois Marshall do John Frusciante ---
     // De Californication a Stadium Arcadium ele dividia a guitarra entre
@@ -339,34 +339,26 @@ void addAmps(std::vector<GearModel>& models)
         {module("HighPass", {{"frequency", 90.0f}}),
          module("Gain", {{"gain", 1.5f}}),
          module("Preamp", {{"drive", 1.0f}, {"interstage", 10000.0f}}),
-         module("ToneStack", {{"bass", 0.4f}, {"mid", 0.6f}, {"treble", 0.65f}}),
-         module("Gain", {{"gain", 2.0f}}),
+         module("ToneStack", {{"bass", 0.4f}, {"mid", 0.6f}, {"treble", 0.65f}, {"circuit", kMajorEq.circuit}}),
+         module("Gain", {{"gain", kMajorEq.powerMaster}}),
          module("PowerAmp", {{"drive", 0.8f}, {"sag", 0.15f}, {"presence", 0.4f}}),
-         module("Gain", {{"gain", 1.1f}})}));
+         module("Gain", {{"gain", kMajorEq.output}})}));
 
-    // No espírito do Silver Jubilee: três estágios de pré, mais uma curva
-    // assimétrica antes do EQ. É uma aproximação de caráter, não a solução
-    // elétrica da rede de diodos. A receita atual usa o ToneStack padrão
-    // (Bassman), sem modelar os modos Clean/Rhythm Clip/Lead do hardware.
-    // Preservamos esse voicing como referência de escuta aprovada pelo usuário.
+    // O Brit Silver mantém a curva de clipagem comportamental. O EQ segue
+    // o 2555, com Bass duplo e ramos de Mid próprios.
     models.push_back(gear("amp.brit-silver", "Brit Silver", GearCategory::Amp, "Crunch",
         "Crunch denso de clipagem por LED: médio comprimido e agressivo, mais escuro que o 800.",
         {module("HighPass", {{"frequency", 100.0f}}),
          module("Gain", {{"gain", 2.0f}}),
          module("Preamp", {{"drive", 1.6f}, {"interstage", 8000.0f}}),
          module("AsymmetricClipper", {{"drive", 3.0f}, {"bias", 0.25f}}),
-         module("ToneStack", {{"bass", 0.5f}, {"mid", 0.65f}, {"treble", 0.55f}}),
-         module("Gain", {{"gain", 2.0f}}),
+         module("ToneStack", {{"bass", 0.5f}, {"mid", 0.65f}, {"treble", 0.55f}, {"circuit", kJubileeEq.circuit}}),
+         module("Gain", {{"gain", kJubileeEq.powerMaster}}),
          module("PowerAmp", {{"drive", 1.5f}, {"sag", 0.3f}, {"presence", 0.5f}}),
-         module("Gain", {{"gain", 0.26f}})}));
+         module("Gain", {{"gain", kJubileeEq.output}})}));
 
-    // Todos os amplis têm o mesmo painel — como o de um ampli real: Gain,
-    // Bass, Middle, Treble, Sag, Power Master e Output. Os knobs acham o módulo pelo TIPO
-    // (o Preamp, o ToneStack, o PowerAmp, o último Gain como master), não
-    // pela posição: o Silver Jubilee tem um estágio de clipagem a mais no
-    // meio, e o painel dele tem que continuar funcionando. O teto do Output
-    // é 2,5x o volume calibrado da receita, para o padrão cair perto do
-    // "4" na escala de 0 a 10.
+    // Vincula os knobs pelo tipo de módulo. O Blackface reúne Volume e EQ
+    // no mesmo módulo. O teto do Output é 2,5x o volume calibrado da receita.
     //
     // Presence aparece entre Treble e Sag, onde ele fica num painel
     // Marshall de verdade, nos amplis cuja receita define presence. Os
@@ -377,17 +369,20 @@ void addAmps(std::vector<GearModel>& models)
         if (model.category != GearCategory::Amp)
             continue;
 
-        const std::size_t preamp = moduleIndex(model, "Preamp");
-        const std::size_t toneStack = moduleIndex(model, "ToneStack");
+        const bool blackface = model.id == "amp.american-clean";
+        const std::size_t preamp = moduleIndex(model, blackface ? "BlackfacePreamp" : "Preamp");
+        const std::size_t toneStack = blackface ? preamp : moduleIndex(model, "ToneStack");
         const std::size_t powerAmp = moduleIndex(model, "PowerAmp");
         const std::size_t masterGain = model.modules.size() - 1;
         const std::size_t powerMaster = powerAmp - 1;
-        const float powerLevel = model.modules[powerMaster].parameters[0].second;
+        const auto* revision = GearLibrary::ampToneRevision(model.id);
+        const float powerLevel = revision ? revision->previousPowerMaster : model.modules[powerMaster].parameters[0].second;
         if (model.id != "amp.brit-silver")
             model.modules[powerAmp].parameters.emplace_back("coupling", 5.0f);
 
         const float master = model.modules[masterGain].parameters[0].second;
-        model.controls = {control("Gain", preamp, "drive", 0.1f, 5.0f),
+        model.controls = {blackface ? control("Volume", preamp, "volume", 0.0f, 1.0f)
+                                    : control("Gain", preamp, "drive", 0.1f, 5.0f),
                           control("Bass", toneStack, "bass", 0.0f, 1.0f),
                           control("Middle", toneStack, "mid", 0.0f, 1.0f),
                           control("Treble", toneStack, "treble", 0.0f, 1.0f)};
@@ -582,6 +577,17 @@ const char* gearCategoryName(GearCategory category)
     case GearCategory::Routing: return "Routing";
     }
     return "?";
+}
+
+const GearLibrary::AmpToneRevision* GearLibrary::ampToneRevision(std::string_view id)
+{
+    if (id == "amp.brit-200") return &kMajorEq;
+    if (id == "amp.brit-silver") return &kJubileeEq;
+    if (id == "amp.modern-hi-gain") return &kRectifierEq;
+    if (id == "amp.tweed-59") return &kTweedEq;
+    if (id == "amp.brit-plexi") return &kPlexiEq;
+    if (id == "amp.brit-800") return &kJcmEq;
+    return nullptr;
 }
 
 GearLibrary::GearLibrary()

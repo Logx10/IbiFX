@@ -6,6 +6,7 @@
 #include "ModuleChain.h"
 
 #include "AsymmetricClipper.h"
+#include "BlackfacePreamp.h"
 #include "Cabinet.h"
 #include "Chorus.h"
 #include "CleanBoost.h"
@@ -90,6 +91,7 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "Branch") return std::make_unique<ParallelMarker>(ParallelMarker::Kind::Branch);
     if (type == "Merge") return std::make_unique<ParallelMarker>(ParallelMarker::Kind::Merge);
     if (type == "Preamp") return std::make_unique<Preamp>();
+    if (type == "BlackfacePreamp") return std::make_unique<BlackfacePreamp>();
     if (type == "IronheartPreamp") return std::make_unique<IronheartPreamp>();
     if (type == "IronheartMaster") return std::make_unique<IronheartMaster>();
     if (type == "ToneStack") return std::make_unique<ToneStack>();
