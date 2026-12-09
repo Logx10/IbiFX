@@ -124,5 +124,8 @@ irs/Factory/*
 # pessoal, não código.
 recordings/
 
+# Pacotes de distribuição (tools/package_windows.sh)
+/dist/
+
 # Fork do SoundCraft em repositório próprio, usado como app principal de guitarra.
 soundcraft-guitar/

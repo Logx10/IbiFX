@@ -5,6 +5,10 @@
 #include "BlackfacePreamp.h"
 #include "CleanBoost.h"
 #include "GearLibrary.h"
+#include "IronClamp.h"
+#include "OrangeSqueeze.h"
+#include "ScreamerDrive.h"
+#include "ScreamerTone.h"
 
 #include <algorithm>
 #include <array>
@@ -107,12 +111,144 @@ bool migrateYellowDriveAt(Preset& preset, std::size_t first)
     return true;
 }
 
+// As variantes do Green Screamer viraram uma só receita: HighPass de DC,
+// ScreamerDrive, ScreamerTone e Gain. Drive: o padrão antigo 4 vai ao
+// padrão 0,25 e os extremos aos extremos. Tone: a posição em que o pedal
+// inteiro, em sinal fraco, mantém o mesmo corte de 4 kHz contra 220 Hz.
+// Level: compensa a diferença de RMS medida com a frase DI nos padrões
+// (tools/screamer_merge_audit.cpp).
+constexpr float kAsymmetricScreamerLevel = 0.1900f;
+constexpr float kSymmetricScreamerLevel = 0.3910f;
+
+bool isGreenScreamer(const std::string& id)
+{
+    return id == "stomp.green-screamer" || id == "stomp.green-screamer-symmetric"
+        || id == "stomp.green-screamer-808" || id == "stomp.green-screamer-808-circuit";
+}
+
+// Diferença em dB entre 4 kHz e 220 Hz num filtro RC de um polo.
+double onePoleTilt(double cutoff, bool highPass)
+{
+    const auto db = [&](double hz) {
+        const double r = (hz / cutoff) * (hz / cutoff);
+        return 10.0 * std::log10(highPass ? r / (1.0 + r) : 1.0 / (1.0 + r));
+    };
+    return db(4000.0) - db(220.0);
+}
+
+double driveTilt(double drive)
+{
+    return ScreamerDrive::smallSignalDb(drive, 4000.0) - ScreamerDrive::smallSignalDb(drive, 220.0);
+}
+
+bool migrateGreenScreamerAt(Preset& preset, std::size_t first)
+{
+    auto& modules = preset.modules;
+    if (first > modules.size() || modules.size() - first < 4 || modules[first].type != "HighPass"
+        || modules[first + 3].type != "Gain")
+        return false;
+    auto& lowCut = modules[first];
+    auto& drive = modules[first + 1];
+    auto& tone = modules[first + 2];
+    auto& level = modules[first + 3];
+    const bool clipper = drive.type == "AsymmetricClipper";
+    if ((!clipper && drive.type != "ScreamerDrive") || (tone.type != "LowPass" && tone.type != "ScreamerTone"))
+        return false;
+
+    float position = parameterOr(drive, "drive", 0.25f);
+    if (clipper)
+    {
+        const float old = std::clamp(parameterOr(drive, "drive", 4.0f), 0.5f, 12.0f);
+        position = old <= 4.0f ? 0.25f * (old - 0.5f) / 3.5f : 0.25f + 0.75f * (old - 4.0f) / 8.0f;
+    }
+    if (tone.type == "LowPass")
+    {
+        constexpr float dcBlock = 20.0f;
+        const double oldTilt = onePoleTilt(std::clamp(parameterOr(lowCut, "frequency", dcBlock), 20.0f, 900.0f), true)
+                             + onePoleTilt(std::clamp(parameterOr(tone, "frequency", 3000.0f), 500.0f, 8000.0f), false)
+                             + (clipper ? 0.0 : driveTilt(position));
+        const double toneTilt = oldTilt - onePoleTilt(dcBlock, true) - driveTilt(position);
+        tone.type = "ScreamerTone";
+        tone.parameters = {{"tone", ScreamerTone::positionForTrebleCut(toneTilt)}};
+        lowCut.parameters = {{"frequency", dcBlock}};
+    }
+    if (clipper)
+    {
+        const float scale = std::abs(parameterOr(drive, "bias", 0.15f)) > 0.075f ? kAsymmetricScreamerLevel
+                                                                                 : kSymmetricScreamerLevel;
+        drive.type = "ScreamerDrive";
+        drive.parameters = {{"drive", position}};
+        lowCut.parameters = {{"frequency", 20.0f}};
+        level.parameters = {{"gain", std::clamp(parameterOr(level, "gain", 1.2f) * scale, 0.0f, 3.0f)}};
+    }
+    return true;
+}
+
+// O Analog Echo trocou o Delay digital pelo AnalogEcho, com os mesmos
+// parâmetros. O tempo fica na faixa de 20 a 600 ms.
+void migrateAnalogEcho(Preset::ModuleState& module)
+{
+    if (module.type != "Delay") return;
+    module.type = "AnalogEcho";
+    for (auto& [id, value] : module.parameters)
+        if (id == "time") value = std::clamp(value, 0.02f, 0.6f);
+}
+
+// O Chapel Reverb e o Spring Room deixaram o Reverb compartilhado com os
+// racks: o primeiro virou o HallReverb e o segundo o SpringReverb, com os
+// mesmos parâmetros.
+void migrateStompReverb(Preset::ModuleState& module, const char* type)
+{
+    if (module.type == "Reverb") module.type = type;
+}
+
 void migrateCleanBoost(Preset::ModuleState& module)
 {
     if (module.type != "Gain") return;
     const float oldGain = parameterOr(module, "gain", 2.0f);
     module.type = "CleanBoost";
     module.parameters = {{"gain", CleanBoost::positionForGain(oldGain)}};
+}
+
+bool migrateOrangeSqueezeAt(Preset& preset, std::size_t first)
+{
+    constexpr std::array<const char*, 3> legacy{"Gain", "Compressor", "Gain"};
+    auto& modules = preset.modules;
+    if (first > modules.size() || legacy.size() > modules.size() - first) return false;
+    for (std::size_t i = 0; i < legacy.size(); ++i)
+        if (modules[first + i].type != legacy[i]) return false;
+
+    // Sensitivity: o padrão antigo 2 vai ao centro e os extremos 1 e 6 aos
+    // extremos. Output: preserva o nível relativo ao padrão antigo 3.
+    const float oldSensitivity = std::clamp(parameterOr(modules[first], "gain", 2.0f), 1.0f, 6.0f);
+    const float sensitivity = oldSensitivity <= 2.0f ? (oldSensitivity - 1.0f) * 0.5f
+                                                     : 0.5f + (oldSensitivity - 2.0f) / 8.0f;
+    const float oldOutput = std::clamp(parameterOr(modules[first + 2], "gain", 3.0f), 0.0f, 8.0f);
+    const float output = OrangeSqueeze::outputPositionForRatio(oldOutput / 3.0);
+    modules[first].type = "OrangeSqueeze";
+    modules[first].parameters = {{"sensitivity", sensitivity}, {"output", output}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + legacy.size()));
+    return true;
+}
+
+bool migrateIronClampAt(Preset& preset, std::size_t first)
+{
+    constexpr std::array<const char*, 3> legacy{"Gain", "Compressor", "Gain"};
+    auto& modules = preset.modules;
+    if (first > modules.size() || legacy.size() > modules.size() - first) return false;
+    for (std::size_t i = 0; i < legacy.size(); ++i)
+        if (modules[first + i].type != legacy[i]) return false;
+
+    const auto positions = IronClamp::fromLegacy(parameterOr(modules[first], "gain", 2.0f),
+                                                 parameterOr(modules[first + 1], "mix", 0.9f),
+                                                 parameterOr(modules[first + 2], "gain", 3.0f));
+    modules[first].type = "IronClamp";
+    modules[first].parameters = {{"sensitivity", positions.sensitivity}, {"blend", positions.blend},
+                                 {"output", positions.output}};
+    modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
+                  modules.begin() + static_cast<std::ptrdiff_t>(first + legacy.size()));
+    return true;
 }
 
 bool migrateRoundFuzzAt(Preset& preset, std::size_t first)
@@ -179,6 +315,22 @@ bool migrateBakersfieldFuzzAt(Preset& preset, std::size_t first)
     modules.erase(modules.begin() + static_cast<std::ptrdiff_t>(first + 1),
                   modules.begin() + static_cast<std::ptrdiff_t>(first + legacy.size()));
     return true;
+}
+
+// O Wah trocou o Q (resonance) pelo Depth do WH-10. O Q antigo padrão 3
+// vai ao Depth padrão, e os extremos 1,5 e 10 aos extremos de 6 e 12 dB.
+void migrateWahModules(Preset& preset)
+{
+    for (auto& module : preset.modules)
+    {
+        if (module.type != "Wah") continue;
+        const bool legacy = std::any_of(module.parameters.begin(), module.parameters.end(),
+                                        [](const auto& p) { return p.first == "resonance"; });
+        if (!legacy) continue;
+        const float q = std::clamp(parameterOr(module, "resonance", 3.0f), 1.5f, 10.0f);
+        const float depth = q <= 3.0f ? 6.0f + 3.0f * (q - 1.5f) / 1.5f : 9.0f + 3.0f * (q - 3.0f) / 7.0f;
+        module.parameters = {{"position", parameterOr(module, "position", 0.5f)}, {"depth", depth}, {"range", 0.0f}};
+    }
 }
 
 void storeParameter(Preset::ModuleState& module, const char* key, float value)
@@ -251,7 +403,9 @@ void migrateLegacyRig(Preset& preset)
 {
     const auto needsOrderedMigration = [](const std::string& id) {
         return id == "stomp.clean-boost" || id == "stomp.round-fuzz" || id == "stomp.green-siberian"
-            || id == "stomp.bakersfield-fuzz";
+            || id == "stomp.bakersfield-fuzz" || id == "stomp.orange-squeeze"
+            || id == "stomp.iron-clamp" || id == "stomp.analog-echo" || isGreenScreamer(id)
+            || id == "stomp.chapel-reverb" || id == "stomp.spring-room";
     };
     const auto* ampRevision = GearLibrary::ampToneRevision(preset.rig.amp);
     const bool migrateAmp = ampRevision && ampRevision->circuit >= AmpToneNetwork::Major;
@@ -263,8 +417,9 @@ void migrateLegacyRig(Preset& preset)
     // para identificar só os pedais que precisam ser atualizados.
     const GearLibrary library;
     std::size_t first = 0;
-    for (const std::string& id : preset.rig.stomps)
+    for (std::string& id : preset.rig.stomps)
     {
+        if (isGreenScreamer(id) && migrateGreenScreamerAt(preset, first)) id = "stomp.green-screamer";
         const auto* model = library.find(id);
         if (model == nullptr || model->category != GearCategory::Stomp
             || model->modules.size() > preset.modules.size() - first)
@@ -274,6 +429,11 @@ void migrateLegacyRig(Preset& preset)
         if (id == "stomp.round-fuzz") migrateRoundFuzzAt(preset, first);
         if (id == "stomp.green-siberian") migrateGreenSiberianAt(preset, first);
         if (id == "stomp.bakersfield-fuzz") migrateBakersfieldFuzzAt(preset, first);
+        if (id == "stomp.orange-squeeze") migrateOrangeSqueezeAt(preset, first);
+        if (id == "stomp.iron-clamp") migrateIronClampAt(preset, first);
+        if (id == "stomp.analog-echo") migrateAnalogEcho(preset.modules[first]);
+        if (id == "stomp.chapel-reverb") migrateStompReverb(preset.modules[first], "HallReverb");
+        if (id == "stomp.spring-room") migrateStompReverb(preset.modules[first], "SpringReverb");
         for (std::size_t i = 0; i < model->modules.size(); ++i)
             if (preset.modules[first + i].type != model->modules[i].type)
                 return;
@@ -304,10 +464,18 @@ void migrateEquipment(Preset& preset)
             if (item.gearId == "stomp.orange-turbo" && item.moduleCount == 5
                 && migrateOrangeTurboAt(preset, first))
                 item.moduleCount = 1;
+            if (isGreenScreamer(item.gearId) && item.moduleCount == 4 && migrateGreenScreamerAt(preset, first))
+                item.gearId = "stomp.green-screamer";
             if (item.gearId == "stomp.yellow-drive" && item.moduleCount == 2)
                 migrateYellowDriveAt(preset, first);
             if (item.gearId == "stomp.clean-boost" && item.moduleCount == 1)
                 migrateCleanBoost(preset.modules[first]);
+            if (item.gearId == "stomp.analog-echo" && item.moduleCount == 1)
+                migrateAnalogEcho(preset.modules[first]);
+            if (item.gearId == "stomp.chapel-reverb" && item.moduleCount == 1)
+                migrateStompReverb(preset.modules[first], "HallReverb");
+            if (item.gearId == "stomp.spring-room" && item.moduleCount == 1)
+                migrateStompReverb(preset.modules[first], "SpringReverb");
             if (item.gearId == "stomp.round-fuzz" && item.moduleCount == 2
                 && migrateRoundFuzzAt(preset, first))
                 item.moduleCount = 1;
@@ -316,6 +484,12 @@ void migrateEquipment(Preset& preset)
                 item.moduleCount = 1;
             if (item.gearId == "stomp.bakersfield-fuzz" && item.moduleCount == 5
                 && migrateBakersfieldFuzzAt(preset, first))
+                item.moduleCount = 1;
+            if (item.gearId == "stomp.orange-squeeze" && item.moduleCount == 3
+                && migrateOrangeSqueezeAt(preset, first))
+                item.moduleCount = 1;
+            if (item.gearId == "stomp.iron-clamp" && item.moduleCount == 3
+                && migrateIronClampAt(preset, first))
                 item.moduleCount = 1;
             if (item.gearId == "amp.american-clean" && item.moduleCount >= 4
                 && migrateBlackfacePreamp(preset, first))
@@ -375,10 +549,23 @@ std::string serialize(const Preset& p)
     for (const std::string& id : p.rig.rack)
         out << "rig rack " << id << '\n';
 
-    // gearId "-" representa um módulo cru, sem modelo no catálogo.
+    // gearId "-" representa um módulo cru, sem modelo no catálogo. Os
+    // grupos do item vão como letras no fim ("item ... 5 AC"); sem grupo,
+    // a linha fica igual à de antes dos grupos existirem.
     for (const Preset::ChainItemState& item : p.chainItems)
+    {
         out << "item " << (item.gearId.empty() ? "-" : item.gearId) << ' '
-            << item.moduleCount << '\n';
+            << item.moduleCount;
+        if (item.groups != 0)
+            out << ' ' << pedal_groups::toLetters(item.groups);
+        out << '\n';
+    }
+
+    for (std::size_t g = 0; g < pedal_groups::kCount; ++g)
+    {
+        if (!p.groupKeys[g].empty())
+            out << "groupkey " << pedal_groups::kLetters[g] << ' ' << p.groupKeys[g] << '\n';
+    }
 
     for (const Preset::ModuleState& state : p.modules)
     {
@@ -469,7 +656,24 @@ Preset deserialize(const std::string& text)
             Preset::ChainItemState item;
             item.gearId = gearId == "-" ? std::string{} : gearId;
             item.moduleCount = moduleCount;
+
+            // Opcional: as letras dos grupos. Presets antigos não têm.
+            std::string letters;
+            if ((lineStream >> letters) && !pedal_groups::fromLetters(letters, item.groups))
+                throw std::runtime_error("preset malformado: grupo desconhecido '" + letters + "' em 'item'");
+
             result.chainItems.push_back(std::move(item));
+        }
+        else if (keyword == "groupkey")
+        {
+            std::string letter;
+            std::string key;
+
+            if (!(lineStream >> letter >> key) || letter.size() != 1
+                || pedal_groups::indexOf(letter[0]) == pedal_groups::kCount)
+                throw std::runtime_error("preset malformado: 'groupkey' precisa de grupo (A/B/C) e tecla");
+
+            result.groupKeys[pedal_groups::indexOf(letter[0])] = key;
         }
         else if (keyword == "ir")
         {
@@ -509,6 +713,7 @@ Preset deserialize(const std::string& text)
     }
 
     migrateEquipment(result);
+    migrateWahModules(result);
     return result;
 }
 }

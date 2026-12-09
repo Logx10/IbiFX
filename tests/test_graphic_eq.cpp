@@ -7,6 +7,7 @@
 // A infra de verificação (check, checkClose, reportResults) vive em
 // test_helpers.h, compartilhada com os outros testes.
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -95,6 +96,47 @@ void testBandsAreIndependent()
     check(near(gainAtDb(agudo, 100.0), 0.0, 0.2), "3,2 kHz no maximo nao muda 100 Hz");
 }
 
+// Com bandas vizinhas movidas juntas, a matriz de interação mantém o ganho
+// de cada centro perto do slider, em qualquer taxa de amostragem.
+void testNeighbouringBandsFollowTheSliders()
+{
+    std::cout << "bandas vizinhas juntas seguem os sliders\n";
+
+    const auto centerGain = [](GraphicEQ& eq, double rate, double frequency) {
+        eq.prepare(rate, 128);
+        eq.reset();
+        std::vector<float> signal(static_cast<std::size_t>(rate / 2));
+        for (std::size_t i = 0; i < signal.size(); ++i)
+            signal[i] = 0.1f * static_cast<float>(std::sin(kTwoPi * frequency * static_cast<double>(i) / rate));
+        eq.process(signal);
+        double sum = 0.0;
+        for (std::size_t i = signal.size() / 2; i < signal.size(); ++i)
+            sum += static_cast<double>(signal[i]) * static_cast<double>(signal[i]);
+        return 20.0 * std::log10(std::sqrt(sum / static_cast<double>(signal.size() - signal.size() / 2)) / (0.1 / std::sqrt(2.0)));
+    };
+    struct Case
+    {
+        const char* name;
+        float sliders[GraphicEQ::kBandCount];
+        double tolerance;
+    };
+    const Case cases[] = {
+        {"todas em +15", {15, 15, 15, 15, 15, 15, 15}, 1.0},
+        {"todas em +6", {6, 6, 6, 6, 6, 6, 6}, 0.5},
+        {"zigue-zague de 6 dB", {6, -6, 6, -6, 6, -6, 6}, 0.5},
+    };
+    for (const Case& c : cases)
+        for (double rate : {44100.0, 48000.0, 96000.0})
+        {
+            GraphicEQ eq;
+            for (std::size_t band = 0; band < GraphicEQ::kBandCount; ++band) eq.setBandGain(band, c.sliders[band]);
+            double worst = 0.0;
+            for (std::size_t band = 0; band < GraphicEQ::kBandCount; ++band)
+                worst = std::max(worst, std::fabs(centerGain(eq, rate, GraphicEQ::bandFrequency(band)) - c.sliders[band]));
+            check(worst < c.tolerance, std::string(c.name) + " a " + std::to_string(static_cast<int>(rate)) + " Hz");
+        }
+}
+
 // O Level é um volume em dB, igual para todas as frequências.
 void testLevelIsAFlatVolume()
 {
@@ -148,6 +190,7 @@ int main()
     testFlatEqDoesNothing();
     testBandGainAtItsCenter();
     testBandsAreIndependent();
+    testNeighbouringBandsFollowTheSliders();
     testLevelIsAFlatVolume();
     testParameterRoundTrip();
     testCatalogPedalBuildsTheModule();

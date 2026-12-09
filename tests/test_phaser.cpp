@@ -50,11 +50,24 @@ void testNotchesWhereTheMathSays()
 {
     std::cout << "vales em 0,414*fc e 2,414*fc\n";
 
-    const double fc = std::sqrt(141.0 * 1600.0);
+    // O LFO começa no meio do triângulo, que anda linear em Hz.
+    const double fc = 0.5 * (141.0 + 1600.0);
 
-    check(earlyGainDb(0.414 * fc, 0.0f) < -15.0, "primeiro vale (~197 Hz) abaixo de -15 dB");
-    check(earlyGainDb(2.414 * fc, 0.0f) < -15.0, "segundo vale (~1147 Hz) abaixo de -15 dB");
-    check(earlyGainDb(600.0, 0.0f) > -3.0, "600 Hz, entre os vales, passa a menos de 3 dB");
+    check(earlyGainDb(0.414 * fc, 0.0f) < -15.0, "primeiro vale (~360 Hz) abaixo de -15 dB");
+    check(earlyGainDb(2.414 * fc, 0.0f) < -15.0, "segundo vale (~2,1 kHz) abaixo de -15 dB");
+    check(earlyGainDb(fc, 0.0f) > -1.0, "no corte, entre os vales, passa a menos de 1 dB");
+}
+
+// Com o R28 do block logo (0,417), no corte os estágios 3 e 4 invertem a
+// saída e a realimentação negativa vira positiva: o meio sobe
+// 0,5·(1 + 1/(1 - 0,417)), cerca de +2,6 dB.
+void testR28FeedbackRaisesTheMiddle()
+{
+    std::cout << "o R28 levanta o meio entre os vales\n";
+
+    const double fc = 0.5 * (141.0 + 1600.0);
+    const double expected = 20.0 * std::log10(0.5 * (1.0 + 1.0 / (1.0 - 0.417)));
+    check(std::fabs(earlyGainDb(fc, 0.417f) - expected) < 0.3, "+2,6 dB no corte com feedback 0,417");
 }
 
 // Sem realimentação, metade seco + metade all-pass nunca passa do volume
@@ -99,6 +112,7 @@ int main()
     std::cout << "\n=== testes do Phaser ===\n\n";
 
     testNotchesWhereTheMathSays();
+    testR28FeedbackRaisesTheMiddle();
     testNoFeedbackNeverBoosts();
     testMaxFeedbackStaysStable();
 

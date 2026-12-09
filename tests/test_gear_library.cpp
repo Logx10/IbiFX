@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <cstdint>
 #include <filesystem>
 #include <iostream>
 #include <set>
@@ -21,7 +22,12 @@
 
 #include "GearLibrary.h"
 #include "ModuleChain.h"
+#include "IronClamp.h"
+#include "OrangeSqueeze.h"
 #include "Preset.h"
+#include "HallReverb.h"
+#include "ScreamerDrive.h"
+#include "ScreamerTone.h"
 #include "Serialization.h"
 #include "WavFile.h"
 #include "offline.h"
@@ -461,7 +467,7 @@ void testTapeFinishRoundsPeaksAndDarkensTheTop()
 
 void testGreenScreamerSymmetricSuppressesTheSecondHarmonic()
 {
-    std::cout << "Green Screamer simetrico reduz o segundo harmonico\n";
+    std::cout << "Green Screamer clipa de forma simetrica\n";
     constexpr double twoPi = 6.283185307179586;
     constexpr double frequency = 1000.0;
     const GearLibrary library;
@@ -474,8 +480,8 @@ void testGreenScreamerSymmetricSuppressesTheSecondHarmonic()
         for (std::size_t n = 0; n < samples.size(); ++n)
             samples[n] = static_cast<float>(0.25 * std::sin(twoPi * frequency * n / rate));
 
-        const auto secondHarmonicRatio = [&](const char* id, int blockSize) {
-            const Preset saved = library.buildSignalChain({id}, "Green Screamer");
+        const auto secondHarmonicRatio = [&](int blockSize) {
+            const Preset saved = library.buildSignalChain({"stomp.green-screamer"}, "Green Screamer");
             const Preset reopened = preset::deserialize(preset::serialize(saved));
             ModuleChain chain;
             preset::apply(reopened, chain);
@@ -495,41 +501,126 @@ void testGreenScreamerSymmetricSuppressesTheSecondHarmonic()
             return magnitude(2) / magnitude(1);
         };
 
-        const double original = secondHarmonicRatio("stomp.green-screamer", 128);
-        const double symmetric = secondHarmonicRatio("stomp.green-screamer-symmetric", 128);
-        const double symmetricShortBlock = secondHarmonicRatio("stomp.green-screamer-symmetric", 64);
         const std::string hz = " em " + std::to_string(static_cast<int>(rate)) + " Hz";
-        check(original > 0.01, "original conserva segundo harmonico" + hz);
-        check(symmetric < 0.0001 && symmetricShortBlock < 0.0001,
-              "simetrico abaixo de -80 dBc nos dois tamanhos de bloco" + hz);
+        check(secondHarmonicRatio(128) < 0.0001 && secondHarmonicRatio(64) < 0.0001,
+              "segundo harmonico abaixo de -80 dBc nos dois tamanhos de bloco" + hz);
     }
 }
 
 void testGreenScreamer808RetainsBassAndFavorsMids()
 {
-    std::cout << "Green Screamer 808 preserva sinal grave e amplifica mais os medios\n";
+    std::cout << "Green Screamer preserva sinal grave e amplifica mais os medios\n";
     const GearLibrary library;
-    constexpr const char* id = "stomp.green-screamer-808";
+    constexpr const char* id = "stomp.green-screamer";
     const double low = recipeGainDb(library, id, 20.0, 0.001f);
     const double bass = recipeGainDb(library, id, 82.0, 0.001f);
     const double mid = recipeGainDb(library, id, 1000.0, 0.001f);
     check(low > -2.0 && low < 6.0, "grave profundo passa em vez de sumir no filtro de 400 Hz");
-    check(mid > bass + 10.0, "ganho extra se concentra nos medios");
+    check(mid > bass + 7.0, "ganho extra se concentra nos medios");
     const double hot = recipeGainDb(library, id, 1000.0, 0.25f);
-    check(hot < mid - 10.0 && hot > 0.0, "saturacao reduz o ganho sem suprimir a nota");
+    check(hot < mid - 10.0 && hot > -6.0, "saturacao reduz o ganho sem suprimir a nota");
+}
+
+void testGreenScreamerVariantsMigrateToOneModel()
+{
+    std::cout << "Variantes do Green Screamer abrem como o modelo consolidado\n";
+    const GearLibrary library;
+    int listed = 0;
+    for (const GearModel* model : library.modelsIn(GearCategory::Stomp))
+        if (model->id.rfind("stomp.green-screamer", 0) == 0) ++listed;
+    const GearModel* alias = library.find("stomp.green-screamer-808-circuit");
+    check(listed == 1 && library.find("stomp.green-screamer-symmetric") == nullptr
+          && library.find("stomp.green-screamer-808") == nullptr && alias != nullptr && alias->hidden,
+          "catalogo lista um Green Screamer e mantem o ID do 808 fora do navegador");
+    const auto& controls = library.find("stomp.green-screamer")->controls;
+    check(controls.size() == 4 && controls[3].label == "Low Cut" && controls[3].moduleOffset == 0
+          && controls[3].minValue == 20.0f, "Low Cut opcional parte do bloqueio de DC");
+
+    const auto parameter = [](const Preset& preset, std::size_t module, const char* id) {
+        for (const auto& [key, value] : preset.modules.at(module).parameters)
+            if (key == id) return value;
+        return -1.0f;
+    };
+    const GearModel* model = library.find("stomp.green-screamer");
+    const auto types = [&](const Preset& preset, std::size_t first) {
+        for (std::size_t i = 0; i < model->modules.size(); ++i)
+            if (preset.modules.at(first + i).type != model->modules[i].type) return false;
+        return true;
+    };
+    // Corte de 4 kHz contra 220 Hz do pedal em sinal fraco, pelos filtros
+    // de um polo da receita anterior e pela resposta analógica da nova.
+    const auto onePole = [](double cutoff, bool highPass) {
+        const auto db = [&](double hz) {
+            const double r = (hz / cutoff) * (hz / cutoff);
+            return 10.0 * std::log10(highPass ? r / (1.0 + r) : 1.0 / (1.0 + r));
+        };
+        return db(4000.0) - db(220.0);
+    };
+    const auto newTilt = [&](double drive, double tone) {
+        return onePole(20.0, true) + ScreamerDrive::smallSignalDb(drive, 4000.0)
+             - ScreamerDrive::smallSignalDb(drive, 220.0) + ScreamerTone::responseDb(tone, 4000.0)
+             - ScreamerTone::responseDb(tone, 220.0);
+    };
+
+    const auto old = preset::deserialize(
+        "preset antigo\nitem stomp.green-screamer 4\nitem stomp.green-screamer-symmetric 4\n"
+        "item stomp.green-screamer-808 4\nitem stomp.green-screamer-808-circuit 4\n"
+        "module HighPass 0\nparam frequency 400\nmodule AsymmetricClipper 1\nparam drive 4\nparam bias 0.15\n"
+        "module LowPass 0\nparam frequency 3000\nmodule Gain 0\nparam gain 1.2\n"
+        "module HighPass 0\nparam frequency 400\nmodule AsymmetricClipper 0\nparam drive 12\nparam bias 0\n"
+        "module LowPass 0\nparam frequency 500\nmodule Gain 0\nparam gain 3\n"
+        "module HighPass 0\nparam frequency 20\nmodule ScreamerDrive 0\nparam drive 0.6\n"
+        "module LowPass 0\nparam frequency 3000\nmodule Gain 0\nparam gain 0.7\n"
+        "module HighPass 0\nparam frequency 20\nmodule ScreamerDrive 0\nparam drive 0.2\n"
+        "module ScreamerTone 0\nparam tone 0.8\nmodule Gain 0\nparam gain 1.6\n");
+    bool sameId = old.chainItems.size() == 4;
+    for (const auto& item : old.chainItems) sameId = sameId && item.gearId == "stomp.green-screamer";
+    check(sameId && types(old, 0) && types(old, 4) && types(old, 8) && types(old, 12),
+          "as quatro variantes viram o mesmo modelo");
+    check(old.modules[1].bypassed && parameter(old, 1, "drive") == 0.25f && parameter(old, 0, "frequency") == 20.0f
+          && std::abs(newTilt(0.25, parameter(old, 2, "tone")) - onePole(400.0, true) - onePole(3000.0, false)) < 0.01
+          && parameter(old, 3, "gain") > 0.0f && parameter(old, 3, "gain") < 1.2f,
+          "assimetrico: Drive padrao, Tone com o mesmo corte, Level compensado e bypass preservado");
+    check(parameter(old, 5, "drive") == 1.0f && parameter(old, 6, "tone") == 0.0f
+          && parameter(old, 7, "gain") > 0.0f && parameter(old, 7, "gain") < 3.0f,
+          "simetrico: extremos de Drive e Tone vao aos extremos");
+    check(parameter(old, 9, "drive") == 0.6f && parameter(old, 11, "gain") == 0.7f
+          && std::abs(ScreamerTone::responseDb(parameter(old, 10, "tone"), 4000.0)
+                      - ScreamerTone::responseDb(parameter(old, 10, "tone"), 220.0) - onePole(3000.0, false)) < 0.01,
+          "808 de Tone simples troca so o Tone");
+    check(parameter(old, 13, "drive") == 0.2f && parameter(old, 14, "tone") == 0.8f
+          && parameter(old, 15, "gain") == 1.6f, "808 de circuito so troca o ID");
+
+    const auto rig = preset::deserialize(
+        "preset rig\nrig stomp stomp.green-screamer-symmetric\nrig amp amp.american-clean\n"
+        "module HighPass 0\nparam frequency 400\nmodule AsymmetricClipper 0\nparam drive 4\nparam bias 0\n"
+        "module LowPass 0\nparam frequency 3000\nmodule Gain 0\nparam gain 1.2\n");
+    check(rig.rig.stomps.front() == "stomp.green-screamer" && types(rig, 0), "rig antigo troca o ID e os modulos");
+
+    // A receita do 808 de circuito soa igual depois da migração.
+    WavFile input;
+    input.sampleRate = 48000.0;
+    auto& x = input.channels.emplace_back(4800);
+    for (std::size_t n = 0; n < x.size(); ++n) x[n] = 0.3f * static_cast<float>(std::sin(0.05 * n));
+    const auto renderOf = [&](const Preset& preset) {
+        ModuleChain chain;
+        preset::apply(preset, chain);
+        return offline::processFile(input, chain, 128).channels.front();
+    };
+    const auto before = library.buildSignalChain({"stomp.green-screamer-808-circuit"}, "808");
+    check(renderOf(preset::deserialize(preset::serialize(before)))
+              == renderOf(library.buildSignalChain({"stomp.green-screamer"}, "Green Screamer")),
+          "preset do 808 de circuito soa igual ao Green Screamer");
 }
 
 void testGreenScreamer808ActiveToneMatchesCircuit()
 {
-    std::cout << "Tone ativo do 808 segue a curva analogica\n";
+    std::cout << "Tone ativo do Green Screamer segue a curva analogica\n";
     const GearLibrary library;
-    const auto legacy = library.buildSignalChain({"stomp.green-screamer-808"}, "Tone simples");
-    const auto active = library.buildSignalChain({"stomp.green-screamer-808-circuit"}, "Tone ativo");
+    const auto active = library.buildSignalChain({"stomp.green-screamer"}, "Tone ativo");
     ModuleChain chain;
-    preset::apply(preset::deserialize(preset::serialize(legacy)), chain);
-    check(std::string(chain.moduleAt(2).name()) == "LowPass", "preset anterior carrega o LowPass");
     preset::apply(preset::deserialize(preset::serialize(active)), chain);
-    check(std::string(chain.moduleAt(2).name()) == "ScreamerTone", "preset novo carrega o Tone ativo");
+    check(std::string(chain.moduleAt(2).name()) == "ScreamerTone", "preset carrega o Tone ativo");
 
     // Ganho AC em dB da rede de resistores e capacitores da Fig. 15
     // (DAFx-07), para 220, 1000 e 4000 Hz, sem Drive ou Level.
@@ -565,6 +656,16 @@ void testGreenScreamer808ActiveToneMatchesCircuit()
         }
         check(matchesCurve, "curvas em ate 0,35 dB da rede analogica em " + std::to_string(static_cast<int>(rate)) + " Hz");
     }
+
+    bool analogMatches = true;
+    for (std::size_t pos = 0; pos < reference.size(); ++pos)
+        for (std::size_t i = 0; i < frequencies.size(); ++i)
+            analogMatches = analogMatches
+                         && std::abs(ScreamerTone::responseDb(0.5 * static_cast<double>(pos), frequencies[i])
+                                     - reference[pos][i]) < 0.01;
+    const double cut = ScreamerTone::responseDb(0.7, 4000.0) - ScreamerTone::responseDb(0.7, 220.0);
+    check(analogMatches && std::abs(ScreamerTone::positionForTrebleCut(cut) - 0.7f) < 1e-4f,
+          "resposta analogica e busca pelo corte de agudos conferem");
 }
 
 void testBlackRodentFilterFollowsRatCircuit()
@@ -837,12 +938,12 @@ void testCleanBoostHeadroomAndPresetMigration()
     rig.stomps = {"stomp.orange-squeeze", "stomp.clean-boost"};
     auto legacy = library.buildPreset(rig, "Rig antigo");
     legacy.rig = rig;
-    legacy.modules[3].type = "Gain";
-    legacy.modules[3].parameters = {{"gain", 2.0f}};
-    legacy.modules[3].bypassed = true;
+    legacy.modules[1].type = "Gain";
+    legacy.modules[1].parameters = {{"gain", 2.0f}};
+    legacy.modules[1].bypassed = true;
     const auto oldRig = preset::deserialize(preset::serialize(legacy));
-    check(library.matchesRig(oldRig, rig) && oldRig.modules[0].type == "Gain"
-          && oldRig.modules[3].bypassed, "migra o boost no rig sem trocar o ganho do compressor");
+    check(library.matchesRig(oldRig, rig) && oldRig.modules[0].type == "OrangeSqueeze"
+          && oldRig.modules[1].bypassed, "migra o boost no rig sem trocar o compressor");
 
     const auto mixed = preset::deserialize(
         "preset misto\nitem - 1\nitem stomp.clean-boost 1\nitem stomp.clean-boost 1\n"
@@ -1073,6 +1174,400 @@ void testBakersfieldFuzzCircuitAndPresetMigration()
     }
 }
 
+void testOrangeSqueezeCircuitAndPresetMigration()
+{
+    std::cout << "Orange Squeeze: nivelamento, ataque, recuperacao e migracao\n";
+    const GearLibrary library;
+    const auto legacyModules = [](float sensitivity, float output, int bypass) {
+        const std::string flag = std::to_string(bypass);
+        return "module Gain " + flag + "\nparam gain " + std::to_string(sensitivity) + "\nmodule Compressor " + flag
+            + "\nparam threshold -24\nparam ratio 8\nparam attack 0.004\nparam release 0.3\nmodule Gain " + flag
+            + "\nparam gain " + std::to_string(output) + "\n";
+    };
+    const auto migrated = preset::deserialize("preset antigo\nitem stomp.orange-squeeze 3\nitem stomp.iron-clamp 3\n"
+                                             "item stomp.orange-squeeze 3\nitem stomp.orange-squeeze 3\n"
+                                             + legacyModules(2.0f, 3.0f, 1) + legacyModules(2.0f, 3.0f, 0)
+                                             + legacyModules(6.0f, 8.0f, 0) + legacyModules(1.0f, 0.0f, 0));
+    check(migrated.modules.size() == 4 && migrated.chainItems[0].moduleCount == 1
+          && migrated.chainItems[1].moduleCount == 1 && migrated.modules[0].type == "OrangeSqueeze"
+          && migrated.modules[0].bypassed && migrated.modules[1].type == "IronClamp"
+          && migrated.modules[2].type == "OrangeSqueeze" && migrated.modules[3].type == "OrangeSqueeze",
+          "cada compressor antigo vira o seu modelo e o bypass e preservado");
+    ModuleChain chain;
+    preset::apply(migrated, chain);
+    checkClose(chain.moduleAt(0).findParameter("sensitivity")->value(), 0.5f, "Sensitivity padrao antigo vai ao centro");
+    checkClose(chain.moduleAt(0).findParameter("output")->value(), OrangeSqueeze::kDefaultOutput,
+               "Output padrao antigo vira o novo padrao");
+    checkClose(chain.moduleAt(2).findParameter("sensitivity")->value(), 1.0f, "Sensitivity maxima continua maxima");
+    checkClose(chain.moduleAt(2).findParameter("output")->value(), 1.0f, "Output acima da faixa vai ao maximo");
+    checkClose(chain.moduleAt(3).findParameter("sensitivity")->value(), 0.0f, "Sensitivity minima continua minima");
+    checkClose(chain.moduleAt(3).findParameter("output")->value(), 0.0f, "Output zero continua mudo");
+
+    const auto legacyRig = preset::deserialize("preset antigo\nrig stomp stomp.orange-squeeze\nrig stomp stomp.iron-clamp\n"
+                                               + legacyModules(2.0f, 3.0f, 0) + legacyModules(2.0f, 3.0f, 0)
+                                               + "module Limiter 0\n");
+    check(library.matchesRig(legacyRig, legacyRig.rig) && legacyRig.modules[0].type == "OrangeSqueeze"
+          && legacyRig.modules[1].type == "IronClamp", "migra o Orange Squeeze e o Iron Clamp em rigs antigos");
+
+    const auto recipe = library.buildSignalChain({"stomp.orange-squeeze"}, "Orange Squeeze");
+    // Seno de 220 Hz em trechos de pico fixo.
+    const auto render = [&](double rate, int block, float sensitivity,
+                            const std::vector<std::pair<double, double>>& parts) {
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(sensitivity);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back();
+        for (const auto& [peak, seconds] : parts)
+        {
+            const std::size_t start = signal.size();
+            for (std::size_t n = 0; n < static_cast<std::size_t>(seconds * rate); ++n)
+                signal.push_back(static_cast<float>(peak * std::sin(6.283185307179586 * 220.0
+                                                                    * static_cast<double>(start + n) / rate)));
+        }
+        return offline::processFile(input, chain, block).channels.front();
+    };
+    // Pico equivalente, em dBFS, de uma janela de um período.
+    const auto levelAt = [](const std::vector<float>& samples, double rate, double seconds) {
+        const auto start = static_cast<std::size_t>(seconds * rate);
+        const auto period = static_cast<std::size_t>(std::round(rate / 220.0));
+        double energy = 0.0;
+        for (std::size_t n = start; n < start + period; ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 20.0 * std::log10(std::sqrt(2.0 * energy / static_cast<double>(period)));
+    };
+    const std::vector<std::pair<double, double>> steps{{0.0316, 1.0}, {0.316, 1.0}, {0.0316, 2.0}};
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto middle = render(rate, 128, 0.5f, steps);
+        check(middle == render(rate, 64, 0.5f, steps), "resposta independe do tamanho do bloco");
+        const double loud = levelAt(middle, rate, 1.98);
+        const double quiet = levelAt(middle, rate, 3.98);
+        check(loud - quiet < 8.0, "20 dB de diferenca na entrada viram menos de 8 dB no centro");
+        check(levelAt(middle, rate, 1.002) > loud + 3.0, "o ataque deixa passar o inicio da palhetada");
+        check(levelAt(middle, rate, 1.2) < loud + 1.0, "o ganho assenta em menos de 200 ms");
+        check(levelAt(middle, rate, 2.3) < quiet - 3.0, "a recuperacao leva mais de 300 ms");
+        check(std::abs(levelAt(middle, rate, 3.9) - quiet) < 1.5, "e termina em menos de 1,9 s");
+        const auto maximum = render(rate, 128, 1.0f, steps);
+        const auto minimum = render(rate, 128, 0.0f, steps);
+        const double spreadMax = levelAt(maximum, rate, 1.98) - levelAt(maximum, rate, 3.98);
+        const double spreadMin = levelAt(minimum, rate, 1.98) - levelAt(minimum, rate, 3.98);
+        check(spreadMax < 1.5, "Sensitivity maxima deixa as duas palhetadas quase no mesmo nivel");
+        check(spreadMin > loud - quiet + 3.0, "Sensitivity minima comprime menos que o centro");
+
+        // Abaixo do limiar, a pré-ênfase na entrada do OTA e a de-ênfase na
+        // carga quase se cancelam entre graves e agudos.
+        const auto tone = [&](double hz) {
+            preset::apply(recipe, chain);
+            chain.moduleAt(0).findParameter("sensitivity")->setValue(0.0f);
+            WavFile input;
+            input.sampleRate = rate;
+            auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate));
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = 0.002f * static_cast<float>(std::sin(6.283185307179586 * hz * static_cast<double>(n) / rate));
+            const auto out = offline::processFile(input, chain, 128).channels.front();
+            double energy = 0.0;
+            for (std::size_t n = out.size() / 2; n < out.size(); ++n) energy += static_cast<double>(out[n]) * out[n];
+            return 10.0 * std::log10(energy);
+        };
+        check(std::abs(tone(110.0) - tone(1760.0)) < 3.0, "abaixo do limiar, 110 Hz e 1,76 kHz ficam a 3 dB");
+    }
+
+    // Ruído, rajadas e automação: saída finita, sem DC e dentro da excursão.
+    preset::apply(recipe, chain);
+    chain.prepare(48000.0, 128);
+    std::uint32_t seed = 12345;
+    double maxPeak = 0.0, sum = 0.0;
+    std::size_t count = 0;
+    bool finite = true;
+    for (int block = 0; block < 3000; ++block)
+    {
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(static_cast<float>((block % 300) / 299.0));
+        chain.moduleAt(0).findParameter("output")->setValue(block % 500 < 250 ? 1.0f : 0.6f);
+        const float gain = block % 200 < 20 ? 4.0f : 0.05f;
+        std::vector<float> samples(128);
+        for (float& sample : samples)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            sample = gain * (static_cast<float>(seed >> 8) / 8388608.0f - 1.0f);
+        }
+        chain.process(samples);
+        for (float sample : samples)
+        {
+            finite = finite && std::isfinite(sample);
+            maxPeak = std::max(maxPeak, std::abs(static_cast<double>(sample)));
+            sum += sample;
+            ++count;
+        }
+    }
+    check(finite, "saida finita com ruido, rajadas e automacao");
+    check(maxPeak < 2.2, "pico fica dentro da excursao do divisor de fase");
+    check(std::abs(sum / static_cast<double>(count)) < 1e-3, "sem DC na saida");
+}
+
+void testIronClampDetectorBlendAndPresetMigration()
+{
+    std::cout << "Iron Clamp: detector com hold, Blend sem salto de nivel e migracao\n";
+    const GearLibrary library;
+    const auto legacyModules = [](float sensitivity, float mix, float output, int bypass) {
+        const std::string flag = std::to_string(bypass);
+        return "module Gain " + flag + "\nparam gain " + std::to_string(sensitivity) + "\nmodule Compressor " + flag
+            + "\nparam threshold -30\nparam ratio 12\nparam attack 0.001\nparam release 0.08\nparam mix "
+            + std::to_string(mix) + "\nmodule Gain " + flag + "\nparam gain " + std::to_string(output) + "\n";
+    };
+    const auto migrated = preset::deserialize("preset antigo\nitem stomp.iron-clamp 3\nitem - 1\nitem stomp.iron-clamp 3\n"
+                                             + legacyModules(2.0f, 0.9f, 3.0f, 1) + "module Gain 0\nparam gain 1\n"
+                                             + legacyModules(6.0f, 1.0f, 0.0f, 0));
+    check(migrated.modules.size() == 3 && migrated.chainItems[0].moduleCount == 1
+          && migrated.modules[0].type == "IronClamp" && migrated.modules[0].bypassed
+          && migrated.modules[1].type == "Gain" && migrated.modules[2].type == "IronClamp",
+          "migra o Iron Clamp e preserva o bypass e o modulo vizinho");
+    ModuleChain chain;
+    preset::apply(migrated, chain);
+    const auto parameter = [&](std::size_t index, const char* id) { return chain.moduleAt(index).findParameter(id)->value(); };
+    check(std::abs(parameter(0, "sensitivity") - IronClamp::kDefaultSensitivity) < 0.002f
+          && std::abs(parameter(0, "blend") - IronClamp::kDefaultBlend) < 0.002f
+          && std::abs(parameter(0, "output") - IronClamp::kDefaultOutput) < 0.01f,
+          "os ajustes de fabrica antigos viram os novos padroes");
+    check(parameter(2, "blend") == 1.0f && parameter(2, "output") == 0.0f && parameter(2, "sensitivity") > 0.95f,
+          "Blend 1, Output 0 e Sensitivity maxima continuam nos extremos");
+    const auto legacyRig = preset::deserialize("preset antigo\nrig stomp stomp.iron-clamp\n"
+                                               + legacyModules(2.0f, 0.9f, 3.0f, 0) + "module Limiter 0\n");
+    check(library.matchesRig(legacyRig, legacyRig.rig) && legacyRig.modules[0].type == "IronClamp",
+          "migra o Iron Clamp em rigs antigos");
+
+    const auto recipe = library.buildSignalChain({"stomp.iron-clamp"}, "Iron Clamp");
+    const auto render = [&](double rate, int block, float sensitivity, float blend, double hz,
+                            const std::vector<std::pair<double, double>>& parts) {
+        preset::apply(recipe, chain);
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(sensitivity);
+        chain.moduleAt(0).findParameter("blend")->setValue(blend);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& signal = input.channels.emplace_back();
+        for (const auto& [peak, seconds] : parts)
+        {
+            const std::size_t start = signal.size();
+            for (std::size_t n = 0; n < static_cast<std::size_t>(seconds * rate); ++n)
+                signal.push_back(static_cast<float>(peak * std::sin(6.283185307179586 * hz
+                                                                    * static_cast<double>(start + n) / rate)));
+        }
+        return offline::processFile(input, chain, block).channels.front();
+    };
+    // Janela de Hann na segunda metade: sem ela, o vazamento da fundamental
+    // em 55 e 82 Hz aparece nos bins dos harmônicos perto de -45 dBc.
+    const auto harmonic = [](const std::vector<float>& samples, double rate, double hz) {
+        double real = 0.0, imaginary = 0.0;
+        const std::size_t start = samples.size() / 2;
+        const double length = static_cast<double>(samples.size() - start);
+        for (std::size_t n = start; n < samples.size(); ++n)
+        {
+            const double window = 1.0 - std::cos(6.283185307179586 * static_cast<double>(n - start) / length);
+            const double phase = 6.283185307179586 * hz * static_cast<double>(n) / rate;
+            real += window * samples[n] * std::cos(phase);
+            imaginary += window * samples[n] * std::sin(phase);
+        }
+        return std::hypot(real, imaginary) * 2.0 / length;
+    };
+    const auto levelAt = [](const std::vector<float>& samples, double rate, double hz, double seconds) {
+        const auto start = static_cast<std::size_t>(seconds * rate);
+        const auto period = static_cast<std::size_t>(std::round(rate / hz));
+        double energy = 0.0;
+        for (std::size_t n = start; n < start + period; ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 20.0 * std::log10(std::sqrt(2.0 * energy / static_cast<double>(period)));
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        // Numa palhetada de -12 dBFS, Blend e Sensitivity não mudam o nível.
+        for (float blend : {0.0f, IronClamp::kDefaultBlend, 1.0f})
+            for (float sensitivity : {0.0f, 0.5f, 1.0f})
+            {
+                const auto out = render(rate, 128, sensitivity, blend, 220.0, {{0.251, 1.0}});
+                check(std::abs(20.0 * std::log10(harmonic(out, rate, 220.0) / 0.251)) < 1.0,
+                      "palhetada de referencia sai a 1 dB da entrada com qualquer Blend e Sensitivity");
+            }
+        // O hold cobre um ciclo inteiro do grave: a redução não ondula.
+        for (double hz : {55.0, 82.41})
+        {
+            const auto out = render(rate, 128, 0.5f, 1.0f, hz, {{0.251, 1.0}});
+            const double fundamental = harmonic(out, rate, hz);
+            check(harmonic(out, rate, 2.0 * hz) < 1e-3 * fundamental && harmonic(out, rate, 3.0 * hz) < 1e-3 * fundamental,
+                  "grave sustentado sai com harmonicos abaixo de -60 dBc");
+        }
+        const std::vector<std::pair<double, double>> steps{{0.0316, 0.5}, {0.251, 0.5}, {0.0316, 0.5}};
+        const auto middle = render(rate, 128, 0.5f, 1.0f, 220.0, steps);
+        check(middle == render(rate, 64, 0.5f, 1.0f, 220.0, steps), "resposta independe do tamanho do bloco");
+        const double quiet = levelAt(middle, rate, 220.0, 1.45);
+        const double loud = levelAt(middle, rate, 220.0, 0.95);
+        check(loud - quiet < 3.0, "18 dB de diferenca na entrada viram menos de 3 dB com Blend 1");
+        check(levelAt(middle, rate, 220.0, 1.03) < quiet - 3.0, "logo depois da nota forte o ganho ainda esta reduzido");
+        check(std::abs(levelAt(middle, rate, 220.0, 1.15) - quiet) < 1.0, "e se recupera em menos de 150 ms");
+    }
+
+    // Automação e rajadas fortes: saída finita.
+    preset::apply(recipe, chain);
+    chain.prepare(48000.0, 128);
+    bool finite = true;
+    for (int block = 0; block < 2000; ++block)
+    {
+        chain.moduleAt(0).findParameter("sensitivity")->setValue(static_cast<float>((block % 200) / 199.0));
+        chain.moduleAt(0).findParameter("blend")->setValue(static_cast<float>((block % 130) / 129.0));
+        std::vector<float> samples(128);
+        for (std::size_t n = 0; n < samples.size(); ++n)
+            samples[n] = (block % 50 < 5 ? 2.0f : 0.01f) * static_cast<float>(std::sin(0.05 * static_cast<double>(n + 128 * block)));
+        chain.process(samples);
+        for (float sample : samples) finite = finite && std::isfinite(sample);
+    }
+    check(finite, "saida finita com rajadas e automacao");
+}
+
+void testStompReverbsHaveTheirOwnTails()
+{
+    std::cout << "Chapel Reverb e Spring Room: hall longo, chirp de mola e migracao\n";
+    const GearLibrary library;
+    const auto migrated = preset::deserialize(
+        "preset antigo\nitem stomp.chapel-reverb 1\nitem stomp.spring-room 1\nitem rack.hall 1\n"
+        "module Reverb 1\nparam decay 0.8\nparam damping 0.45\nparam mix 0.3\n"
+        "module Reverb 0\nparam decay 0.45\nparam damping 0.72\nparam mix 0.22\n"
+        "module Reverb 0\nparam decay 0.85\nparam damping 0.3\nparam mix 0.35\n");
+    check(migrated.modules[0].type == "HallReverb" && migrated.modules[0].bypassed
+          && migrated.modules[1].type == "SpringReverb" && migrated.modules[2].type == "Reverb"
+          && migrated.modules[1].parameters[0].second == 0.45f,
+          "pedais trocam de modulo com os mesmos valores e o rack fica no Reverb");
+
+    // Passa-faixa RBJ (Q = 1,4) e RT60 pela reta de -5 a -25 dB de Schroeder.
+    const auto band = [](const std::vector<float>& x, double rate, double hz) {
+        const double w0 = 6.283185307179586 * hz / rate;
+        const double alpha = std::sin(w0) / 2.8;
+        const double a0 = 1.0 + alpha;
+        const double b0 = alpha / a0, a1 = -2.0 * std::cos(w0) / a0, a2 = (1.0 - alpha) / a0;
+        std::vector<double> y(x.size());
+        double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+        for (std::size_t i = 0; i < x.size(); ++i)
+        {
+            y[i] = b0 * x[i] - b0 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x[i];
+            y2 = y1;
+            y1 = y[i];
+        }
+        return y;
+    };
+    const auto rt60 = [](const std::vector<double>& y, double rate) {
+        std::vector<double> curve(y.size());
+        double sum = 0.0;
+        for (std::size_t i = y.size(); i-- > 0;) curve[i] = sum += y[i] * y[i];
+        double t5 = -1.0;
+        for (std::size_t i = 0; i < curve.size(); ++i)
+        {
+            const double level = 10.0 * std::log10(std::max(curve[i] / curve.front(), 1e-30));
+            if (t5 < 0.0 && level <= -5.0) t5 = static_cast<double>(i) / rate;
+            if (level <= -25.0) return 3.0 * (static_cast<double>(i) / rate - t5);
+        }
+        return 0.0;
+    };
+    const auto halfEnergy = [](const std::vector<double>& y) {
+        double total = 0.0;
+        for (double v : y) total += v * v;
+        double sum = 0.0;
+        for (std::size_t i = 0; i < y.size(); ++i)
+            if ((sum += y[i] * y[i]) >= 0.5 * total) return i;
+        return y.size();
+    };
+    const auto impulse = [&](const char* id, double rate, int blockSize, float decay) {
+        ModuleChain chain;
+        preset::apply(library.buildSignalChain({id}, id), chain);
+        chain.moduleAt(0).findParameter("mix")->setValue(1.0f);
+        if (decay >= 0.0f) chain.moduleAt(0).findParameter("decay")->setValue(decay);
+        WavFile input;
+        input.sampleRate = rate;
+        auto& x = input.channels.emplace_back(static_cast<std::size_t>(5.0 * rate), 0.0f);
+        x[0] = 1.0f;
+        return offline::processFile(input, chain, blockSize).channels.front();
+    };
+
+    for (const double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const std::string hz = " em " + std::to_string(static_cast<int>(rate)) + " Hz";
+        const auto hall = impulse("stomp.chapel-reverb", rate, 128, -1.0f);
+        const double mid = rt60(band(hall, rate, 1000.0), rate);
+        const double treble = rt60(band(hall, rate, 4000.0), rate);
+        check(std::abs(mid / HallReverb::rt60ForDecay(0.8f) - 1.0) < 0.15 && treble < 0.85 * mid,
+              "hall com o RT60 do Decay e cauda mais escura nos agudos" + hz);
+
+        const auto spring = impulse("stomp.spring-room", rate, 64, -1.0f);
+        check(halfEnergy(band(spring, rate, 4000.0)) > halfEnergy(band(spring, rate, 500.0)) + rate * 0.003,
+              "na mola os agudos chegam pelo menos 3 ms depois dos graves" + hz);
+
+        bool finite = true;
+        for (const char* id : {"stomp.chapel-reverb", "stomp.spring-room"})
+            for (float v : impulse(id, rate, 128, 1.0f)) finite = finite && std::isfinite(v) && std::abs(v) < 4.0f;
+        check(finite, "Decay maximo continua finito e limitado" + hz);
+    }
+}
+
+void testAnalogEchoDarkensRepeatsAndGlides()
+{
+    std::cout << "Analog Echo: repeticoes escurecem, Time desliza e migracao\n";
+    const GearLibrary library;
+    const auto migrated = preset::deserialize("preset antigo\nitem stomp.analog-echo 1\nitem - 1\n"
+                                             "module Delay 1\nparam time 0.9\nparam feedback 0.4\nparam mix 0.3\n"
+                                             "module Delay 0\nparam time 0.5\n");
+    check(migrated.modules[0].type == "AnalogEcho" && migrated.modules[0].bypassed
+          && migrated.modules[0].parameters[0].second == 0.6f && migrated.modules[1].type == "Delay",
+          "migra so o Analog Echo, preserva o bypass e limita o tempo");
+
+    ModuleChain chain;
+    preset::apply(library.buildSignalChain({"stomp.analog-echo"}, "Analog Echo"), chain);
+    chain.moduleAt(0).findParameter("time")->setValue(0.1f);
+    chain.moduleAt(0).findParameter("feedback")->setValue(0.6f);
+    chain.moduleAt(0).findParameter("mix")->setValue(1.0f);
+    WavFile input;
+    input.sampleRate = 48000.0;
+    auto& x = input.channels.emplace_back(48000, 0.0f);
+    x[0] = 0.5f;
+    const auto y = offline::processFile(input, chain, 128).channels.front();
+    // Energia e energia de agudos (diferença entre amostras) de cada eco.
+    std::vector<double> energy, bright;
+    for (int k = 1; k <= 3; ++k)
+    {
+        const auto start = static_cast<std::size_t>(k * 4800 - 600);
+        double e = 0.0, h = 0.0;
+        for (std::size_t i = start; i < start + 1200; ++i)
+        {
+            e += static_cast<double>(y[i]) * y[i];
+            const double d = static_cast<double>(y[i]) - y[i - 1];
+            h += d * d;
+        }
+        energy.push_back(e);
+        bright.push_back(h / e);
+    }
+    check(energy[0] > 0.0 && energy[1] < energy[0] && energy[2] < energy[1], "cada repeticao fica mais baixa");
+    check(bright[1] < 0.9 * bright[0] && bright[2] < 0.9 * bright[1], "cada repeticao fica mais escura");
+
+    // Mudar o Time com a cauda soando não cria degrau: a maior diferença
+    // entre amostras vizinhas fica perto da que o tom já tem.
+    preset::apply(library.buildSignalChain({"stomp.analog-echo"}, "Analog Echo"), chain);
+    chain.prepare(48000.0, 128);
+    double worst = 0.0, previous = 0.0;
+    for (int block = 0; block < 750; ++block)
+    {
+        if (block == 300) chain.moduleAt(0).findParameter("time")->setValue(0.12f);
+        std::vector<float> samples(128);
+        for (std::size_t i = 0; i < samples.size(); ++i)
+        {
+            const double t = static_cast<double>(block * 128 + static_cast<int>(i)) / 48000.0;
+            samples[i] = t < 0.5 ? static_cast<float>(0.3 * std::sin(6.283185307179586 * 220.0 * t)) : 0.0f;
+        }
+        chain.process(samples);
+        for (float sample : samples)
+        {
+            if (block >= 200) worst = std::max(worst, std::abs(sample - previous));
+            previous = sample;
+        }
+    }
+    check(worst < 0.02, "Time girado durante a cauda desliza sem estalo");
+}
+
 // O tone stack é passivo e perde volume; a receita avulsa repõe com um
 // estágio de ganho, como os amplis. Com os knobs no meio, tons de 250 Hz,
 // 1 kHz e 3 kHz saem a até 4 dB do nível de entrada.
@@ -1090,8 +1585,8 @@ void testStandaloneToneStackKeepsTheLevel()
 }
 
 // O compressor de pedal nos valores do catálogo: uma palhetada forte
-// (-12 dBFS) sai perto do mesmo nível — o Output repõe o que o compressor
-// tira —, e uma nota fraca (-30 dBFS) sobe bem mais que ela. A distância
+// (-12 dBFS) sai perto do mesmo nível — o Output padrão repõe o que o
+// compressor tira —, e uma nota fraca (-30 dBFS) sobe bem mais que ela. A distância
 // entre as duas, 18 dB na entrada, encolhe: é o sustain do pedal.
 void testCompressorPedalKeepsTheLevelAndSqueezes()
 {
@@ -1360,6 +1855,7 @@ int main()
     testTapeFinishRoundsPeaksAndDarkensTheTop();
     testGreenScreamerSymmetricSuppressesTheSecondHarmonic();
     testGreenScreamer808RetainsBassAndFavorsMids();
+    testGreenScreamerVariantsMigrateToOneModel();
     testGreenScreamer808ActiveToneMatchesCircuit();
     testBlackRodentFilterFollowsRatCircuit();
     testBlackRodentDriveFollowsFeedbackNetwork();
@@ -1369,6 +1865,10 @@ int main()
     testRoundFuzzCircuitAndPresetMigration();
     testGreenSiberianCircuitAndPresetMigration();
     testBakersfieldFuzzCircuitAndPresetMigration();
+    testOrangeSqueezeCircuitAndPresetMigration();
+    testIronClampDetectorBlendAndPresetMigration();
+    testAnalogEchoDarkensRepeatsAndGlides();
+    testStompReverbsHaveTheirOwnTails();
     testStandaloneToneStackKeepsTheLevel();
     testCompressorPedalKeepsTheLevelAndSqueezes();
     testMetalCompressorEvensTheChugs();

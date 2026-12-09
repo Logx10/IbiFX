@@ -168,6 +168,8 @@ add_library(ibifx_core STATIC
     src/TapeFinish.cpp
     src/ScreamerDrive.cpp
     src/ScreamerTone.cpp
+    src/HallReverb.cpp
+    src/SpringReverb.cpp
     src/RodentFilter.cpp
     src/RodentDrive.cpp
     src/OrangeTurbo.cpp
@@ -179,6 +181,9 @@ add_library(ibifx_core STATIC
     src/Limiter.cpp
     src/NoiseGate.cpp
     src/Compressor.cpp
+    src/OrangeSqueeze.cpp
+    src/IronClamp.cpp
+    src/AnalogEcho.cpp
     src/Reverb.cpp
     src/AsymmetricClipper.cpp
     src/ToneStack.cpp
@@ -386,6 +391,61 @@ add_executable(ibifx_rodent_audit tools/rodent_audit.cpp)
 target_compile_options(ibifx_rodent_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_rodent_audit PRIVATE ibifx_core)
 
+# Mede ataque, recuperação e nivelamento do Orange Squeeze contra a receita anterior.
+add_executable(ibifx_squeeze_audit tools/squeeze_audit.cpp)
+target_compile_options(ibifx_squeeze_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_squeeze_audit PRIVATE ibifx_core)
+
+# Mede palm mutes, acordes, ataque com Blend e recuperação do Iron Clamp.
+add_executable(ibifx_clamp_audit tools/clamp_audit.cpp)
+target_compile_options(ibifx_clamp_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_clamp_audit PRIVATE ibifx_core)
+
+# Mede a resposta das bandas do Seven Band EQ e a interação entre elas.
+add_executable(ibifx_eq_audit tools/eq_audit.cpp)
+target_compile_options(ibifx_eq_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_eq_audit PRIVATE ibifx_core)
+
+# Mede pico, nível e transições do Chrome Wah.
+add_executable(ibifx_wah_audit tools/wah_audit.cpp)
+target_compile_options(ibifx_wah_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_wah_audit PRIVATE ibifx_core)
+
+# Mede vales, velocidade e Feedback do Orange Swirl.
+add_executable(ibifx_phaser_audit tools/phaser_audit.cpp)
+target_compile_options(ibifx_phaser_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_phaser_audit PRIVATE ibifx_core)
+
+# Mede atraso, Color e estabilidade do Silver Siren.
+add_executable(ibifx_flanger_audit tools/flanger_audit.cpp)
+target_compile_options(ibifx_flanger_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_flanger_audit PRIVATE ibifx_core)
+
+# Mede atraso, desafinação e nível do Ensemble e do Blue Chorus.
+add_executable(ibifx_chorus_audit tools/chorus_audit.cpp)
+target_compile_options(ibifx_chorus_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_chorus_audit PRIVATE ibifx_core)
+
+# Mede vales, velocidade, vibrato e nível do Rotovibe.
+add_executable(ibifx_rotovibe_audit tools/rotovibe_audit.cpp)
+target_compile_options(ibifx_rotovibe_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_rotovibe_audit PRIVATE ibifx_core)
+
+# Mede repetições e mudança de Time do Analog Echo.
+add_executable(ibifx_echo_audit tools/echo_audit.cpp)
+target_compile_options(ibifx_echo_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_echo_audit PRIVATE ibifx_core)
+
+# Mede RT60, densidade e atraso por banda do Chapel Reverb e do Spring Room.
+add_executable(ibifx_reverb_audit tools/reverb_audit.cpp)
+target_compile_options(ibifx_reverb_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_reverb_audit PRIVATE ibifx_core)
+
+# Mede a migração das variantes do Green Screamer para o modelo consolidado.
+add_executable(ibifx_screamer_merge_audit tools/screamer_merge_audit.cpp)
+target_compile_options(ibifx_screamer_merge_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_screamer_merge_audit PRIVATE ibifx_core)
+
 # O frontend desktop (Fase 12, AI_GUIDELINES §36) — Dear ImGui + SDL3, a
 # escolha registrada em docs/adr/0001-portabilidade-desktop-e-web.md: é a
 # única dupla em que o mesmo código C++ de interface roda numa janela
@@ -474,6 +534,31 @@ if(IBIFX_BUILD_DESKTOP)
 
     target_compile_options(ibifx_desktop PRIVATE ${IBIFX_WARNINGS})
     target_link_libraries(ibifx_desktop PRIVATE ibifx_gui)
+
+    # Ícone e "Detalhes" do .exe (ver apps/desktop/ibifx_desktop.rc.in).
+    if(WIN32)
+        enable_language(RC)
+        set(IBIFX_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/brand/ibifx.ico")
+        configure_file(apps/desktop/ibifx_desktop.rc.in
+                       ${CMAKE_CURRENT_BINARY_DIR}/ibifx_desktop.rc @ONLY)
+        target_sources(ibifx_desktop PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/ibifx_desktop.rc)
+    endif()
+
+    # Build de distribuição: sem a janela preta de console atrás da janela
+    # do app (quem baixa e dá duplo clique não espera ver um terminal).
+    # Desligado por padrão porque no dia a dia o console mostra avisos úteis;
+    # tools/package_windows.sh liga num diretório de build próprio. Os erros
+    # fatais também viram uma caixa de mensagem (apps/desktop/main.cpp).
+    option(IBIFX_DESKTOP_NO_CONSOLE "Gera ibifx_desktop sem janela de console (Windows)" OFF)
+    # Só troca o subsistema; o ponto de entrada continua sendo o main() de
+    # sempre (no MSVC, /ENTRY evita que o linker exija um WinMain).
+    if(WIN32 AND IBIFX_DESKTOP_NO_CONSOLE)
+        if(MINGW)
+            target_link_options(ibifx_desktop PRIVATE -mwindows)
+        elseif(MSVC)
+            target_link_options(ibifx_desktop PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+        endif()
+    endif()
 endif()
 
 # Liga o CTest, o executor de testes que vem junto com o CMake.

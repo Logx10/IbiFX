@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 #include "Interpolation.h"
 
@@ -66,9 +67,32 @@ const char* Flanger::name() const
     return "Flanger";
 }
 
+float Flanger::LowPass::process(float x)
+{
+    const double y = b0 * x + z1;
+    z1 = b1 * x - a1 * y + z2;
+    z2 = b2 * x - a2 * y;
+    return static_cast<float>(y);
+}
+
 void Flanger::prepare(double sampleRate, int /*blockSize*/)
 {
     m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
+
+    // Bilinear com pré-distorção no corte (Q = 1/sqrt(2)).
+    const double k = std::tan(std::numbers::pi * std::min(kBbdFilterHz, 0.45 * m_sampleRate) / m_sampleRate);
+    const double norm = 1.0 / (1.0 + std::numbers::sqrt2 * k + k * k);
+    for (LowPass* filter : {&m_antiAlias, &m_reconstruction})
+    {
+        filter->b0 = k * k * norm;
+        filter->b1 = 2.0 * filter->b0;
+        filter->b2 = filter->b0;
+        filter->a1 = 2.0 * (k * k - 1.0) * norm;
+        filter->a2 = (1.0 - std::numbers::sqrt2 * k + k * k) * norm;
+    }
+    // Atraso de grupo em DC de cada Butterworth digital: com a bilinear,
+    // s = (1/k)(1 - z^-1)/(1 + z^-1), vale sqrt(2) / (2 fs k).
+    m_filterDelay = 2.0 * std::numbers::sqrt2 / (2.0 * m_sampleRate * k);
 
     const std::size_t samples = static_cast<std::size_t>(std::ceil(kMaxDelay * m_sampleRate)) + kInterpolationMargin;
     m_circular.assign(samples, 0.0f);
@@ -83,6 +107,8 @@ void Flanger::reset()
     std::fill(m_circular.begin(), m_circular.end(), 0.0f);
     m_writePosition = 0;
     m_phase = 0.0;
+    m_antiAlias.z1 = m_antiAlias.z2 = 0.0;
+    m_reconstruction.z1 = m_reconstruction.z2 = 0.0;
 
     m_smoothedRange.snapTo(m_parameters[1].value());
     m_smoothedColor.snapTo(m_parameters[2].value());
@@ -108,7 +134,9 @@ void Flanger::process(std::vector<float>& buffer)
 
         // O atraso vai do mínimo até onde o Range deixa.
         const double delay = kMinDelay + rangeAmount * (kMaxDelay - kMinDelay) * triangle(m_phase);
-        double readPosition = static_cast<double>(m_writePosition) - delay * m_sampleRate;
+        // Os dois filtros já atrasam o sinal; a linha entrega o resto, e o
+        // atraso total segue o medido na unidade.
+        double readPosition = static_cast<double>(m_writePosition) - (delay - m_filterDelay) * m_sampleRate;
         if (readPosition < 0.0)
             readPosition += static_cast<double>(size);
 
@@ -118,10 +146,14 @@ void Flanger::process(std::vector<float>& buffer)
         // Lê ANTES de escrever: a amostra atual ainda não está na linha, e
         // o atraso mínimo (~38 amostras a 48 kHz) é muito maior que as duas
         // vizinhas à frente que a interpolação usa.
-        const float wet = hermite(m_circular[(base + size - 1) % size], m_circular[base % size],
-                                  m_circular[(base + 1) % size], m_circular[(base + 2) % size], fraction);
+        // O BBD amostra o sinal: passa-baixa antes (anti-aliasing) e depois
+        // (reconstrução). A realimentação sai depois da reconstrução e volta
+        // pelo anti-aliasing, então Color não ressoa acima do corte.
+        const float wet = m_reconstruction.process(
+            hermite(m_circular[(base + size - 1) % size], m_circular[base % size],
+                    m_circular[(base + 1) % size], m_circular[(base + 2) % size], fraction));
 
-        m_circular[m_writePosition] = sample + colorAmount * wet;
+        m_circular[m_writePosition] = m_antiAlias.process(sample + colorAmount * wet);
 
         sample = 0.5f * (sample + wet);
 

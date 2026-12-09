@@ -65,7 +65,6 @@ void Phaser::reset()
 {
     m_stages = {};
     m_phase = 0.0;
-    m_lastWet = 0.0f;
     m_smoothedFeedback.snapTo(m_parameters[1].value());
 }
 
@@ -74,32 +73,39 @@ void Phaser::process(std::vector<float>& buffer)
     m_smoothedFeedback.setTarget(m_parameters[1].value());
 
     const double phaseIncrement = static_cast<double>(m_parameters[0].value()) / m_sampleRate;
-    const double octaves = std::log2(kHighestHz / kLowestHz);
 
     for (float& sample : buffer)
     {
-        // LFO de 0 a 1, convertido em oitavas acima do piso.
-        const double lfo = 0.5 + 0.5 * std::sin(kTwoPi * m_phase);
-        const double cutoff = kLowestHz * std::pow(2.0, octaves * lfo);
+        // Triângulo de 0 a 1 começando no meio, subindo, como o seno antigo.
+        const double ramp = m_phase < 0.25 ? 0.5 + 2.0 * m_phase
+                          : m_phase < 0.75 ? 1.5 - 2.0 * m_phase
+                                           : 2.0 * m_phase - 1.5;
+        const double cutoff = kLowestHz + (kHighestHz - kLowestHz) * ramp;
         const float a = allPassCoefficient(cutoff, m_sampleRate);
+        const float feedback = m_smoothedFeedback.nextValue();
 
-        // A realimentação entra com a saída da amostra ANTERIOR: na mesma
-        // amostra ela ainda não existe.
-        float wet = sample + m_smoothedFeedback.nextValue() * m_lastWet;
-
-        for (Stage& stage : m_stages)
-        {
-            const float output = a * wet + stage.previousInput - a * stage.previousOutput;
-            stage.previousInput = wet;
+        // Cada all-pass: y = a·x + c, com c = x[n-1] - a·y[n-1].
+        const auto carry = [a](const Stage& stage) { return stage.previousInput - a * stage.previousOutput; };
+        const auto advance = [](Stage& stage, float input, float output) {
+            stage.previousInput = input;
             stage.previousOutput = output;
-            wet = output;
-        }
+        };
+        const float y1 = a * sample + carry(m_stages[0]);
+        const float c2 = carry(m_stages[1]);
+        const float c3 = carry(m_stages[2]);
+        const float c4 = carry(m_stages[3]);
+        // y2 = a·y1 + c2 - f·y4 e y4 = a²·y2 + a·c3 + c4.
+        const float y2 = (a * y1 + c2 - feedback * (a * c3 + c4)) / (1.0f + feedback * a * a);
+        const float y3 = a * y2 + c3;
+        const float y4 = a * y3 + c4;
+        // A entrada do segundo all-pass é y1; o termo realimentado entra
+        // na soma do amplificador, depois do filtro.
+        advance(m_stages[0], sample, y1);
+        advance(m_stages[1], y1, y2 + feedback * y4);
+        advance(m_stages[2], y2, y3);
+        advance(m_stages[3], y3, y4);
 
-        m_lastWet = wet;
-
-        // Meio a meio, como o mixer de saída do Phase 90: é a soma com o
-        // seco que cria os vales.
-        sample = 0.5f * (sample + wet);
+        sample = 0.5f * (sample + y4);
 
         m_phase += phaseIncrement;
         if (m_phase >= 1.0)

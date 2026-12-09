@@ -1,6 +1,8 @@
 #include "GraphicEQ.h"
 
+#include <algorithm>
 #include <cmath>
+#include <complex>
 
 namespace
 {
@@ -14,10 +16,15 @@ constexpr const char* kIds[GraphicEQ::kBandCount] = {"band100", "band200", "band
 constexpr const char* kLabels[GraphicEQ::kBandCount] = {"100", "200", "400", "800",
                                                         "1.6k", "3.2k", "6.4k"};
 
-// Largura de uma oitava — ver o header.
-constexpr double kQ = 1.4;
+// Sinos de 1,4 oitava: com a matriz de interação, foi a largura de menor
+// erro entre as testadas (Q 0,8 a 1,4). Ver o header.
+constexpr double kQ = 1.0;
 
 constexpr float kMaxGainDb = 15.0f;
+
+// Ganho do protótipo da matriz de interação e limite dos ganhos internos.
+constexpr double kPrototypeDb = 17.0;
+constexpr double kMaxFilterDb = 40.0;
 
 // O Level vem depois das sete bandas na lista de parâmetros.
 constexpr std::size_t kLevelIndex = GraphicEQ::kBandCount;
@@ -65,6 +72,17 @@ const char* GraphicEQ::name() const
 void GraphicEQ::prepare(double sampleRate, int /*blockSize*/)
 {
     m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
+    // Pontos de projeto: os sete centros e os pontos geométricos entre eles.
+    for (std::size_t k = 0; k < kBandCount; ++k)
+    {
+        m_pointOmega[2 * k] = 2.0 * kPi * kFrequencies[k] / m_sampleRate;
+        if (k + 1 < kBandCount)
+            m_pointOmega[2 * k + 1] = 2.0 * kPi * std::sqrt(static_cast<double>(kFrequencies[k]) * kFrequencies[k + 1])
+                / m_sampleRate;
+    }
+    for (std::size_t band = 0; band < kBandCount; ++band)
+        m_prototype[band] = bandResponse(band, kPrototypeDb);
+    m_dirty = true;
     updateCoefficients();
 }
 
@@ -74,27 +92,118 @@ void GraphicEQ::reset()
         band.x1 = band.x2 = band.y1 = band.y2 = 0.0;
 }
 
-// As fórmulas do peaking EQ do "Audio EQ Cookbook" (Bristow-Johnson),
-// com os mesmos nomes do texto — ver o header.
+namespace
+{
+struct Coefficients
+{
+    double b0, b1, b2, a1, a2;
+};
+
+Coefficients peaking(double frequency, double gainDb, double sampleRate)
+{
+    const double A = std::pow(10.0, gainDb / 40.0);
+    const double w0 = 2.0 * kPi * frequency / sampleRate;
+    const double alpha = std::sin(w0) / (2.0 * kQ);
+    const double cosW0 = std::cos(w0);
+    const double a0 = 1.0 + alpha / A;
+    return {(1.0 + alpha * A) / a0, (-2.0 * cosW0) / a0, (1.0 - alpha * A) / a0,
+            (-2.0 * cosW0) / a0, (1.0 - alpha / A) / a0};
+}
+
+// Mínimos quadrados pelas equações normais (7 x 7), com pivotamento.
+template <std::size_t Rows, std::size_t Cols>
+std::array<double, Cols> leastSquares(const std::array<std::array<double, Rows>, Cols>& columns,
+                                      const std::array<double, Rows>& target)
+{
+    std::array<std::array<double, Cols + 1>, Cols> m{};
+    for (std::size_t i = 0; i < Cols; ++i)
+    {
+        for (std::size_t j = 0; j < Cols; ++j)
+            for (std::size_t r = 0; r < Rows; ++r) m[i][j] += columns[i][r] * columns[j][r];
+        for (std::size_t r = 0; r < Rows; ++r) m[i][Cols] += columns[i][r] * target[r];
+    }
+    for (std::size_t c = 0; c < Cols; ++c)
+    {
+        std::size_t pivot = c;
+        for (std::size_t r = c + 1; r < Cols; ++r)
+            if (std::abs(m[r][c]) > std::abs(m[pivot][c])) pivot = r;
+        std::swap(m[c], m[pivot]);
+        for (std::size_t r = c + 1; r < Cols; ++r)
+        {
+            const double f = m[r][c] / m[c][c];
+            for (std::size_t j = c; j <= Cols; ++j) m[r][j] -= f * m[c][j];
+        }
+    }
+    std::array<double, Cols> x{};
+    for (std::size_t r = Cols; r-- > 0;)
+    {
+        double v = m[r][Cols];
+        for (std::size_t j = r + 1; j < Cols; ++j) v -= m[r][j] * x[j];
+        x[r] = v / m[r][r];
+    }
+    return x;
+}
+}
+
+GraphicEQ::Column GraphicEQ::bandResponse(std::size_t band, double gainDb) const
+{
+    const Coefficients c = peaking(kFrequencies[band], gainDb, m_sampleRate);
+    Column response{};
+    for (std::size_t p = 0; p < kPointCount; ++p)
+    {
+        const std::complex<double> z1 = std::polar(1.0, -m_pointOmega[p]);
+        const std::complex<double> z2 = z1 * z1;
+        const std::complex<double> h = (c.b0 + c.b1 * z1 + c.b2 * z2) / (1.0 + c.a1 * z1 + c.a2 * z2);
+        response[p] = 20.0 * std::log10(std::abs(h));
+    }
+    return response;
+}
+
+void GraphicEQ::setBandFilter(std::size_t band, double gainDb)
+{
+    const Coefficients c = peaking(kFrequencies[band], gainDb, m_sampleRate);
+    Band& b = m_bands[band];
+    b.b0 = c.b0;
+    b.b1 = c.b1;
+    b.b2 = c.b2;
+    b.a1 = c.a1;
+    b.a2 = c.a2;
+}
+
 void GraphicEQ::updateCoefficients()
 {
-    for (std::size_t i = 0; i < kBandCount; ++i)
+    std::array<float, kBandCount> sliders{};
+    for (std::size_t i = 0; i < kBandCount; ++i) sliders[i] = m_parameters[i].value();
+    if (!m_dirty && sliders == m_appliedSliders) return;
+    m_dirty = false;
+    m_appliedSliders = sliders;
+
+    // Alvo: o slider em cada centro e a média dos vizinhos entre eles.
+    std::array<double, kPointCount> target{};
+    for (std::size_t k = 0; k < kBandCount; ++k)
     {
-        const double gainDb = static_cast<double>(m_parameters[i].value());
+        target[2 * k] = sliders[k];
+        if (k + 1 < kBandCount) target[2 * k + 1] = 0.5 * (static_cast<double>(sliders[k]) + sliders[k + 1]);
+    }
 
-        const double A = std::pow(10.0, gainDb / 40.0);
-        const double w0 = 2.0 * kPi * static_cast<double>(kFrequencies[i]) / m_sampleRate;
-        const double alpha = std::sin(w0) / (2.0 * kQ);
-        const double cosW0 = std::cos(w0);
+    std::array<Column, kBandCount> matrix{};
+    for (std::size_t band = 0; band < kBandCount; ++band)
+        for (std::size_t p = 0; p < kPointCount; ++p) matrix[band][p] = m_prototype[band][p] / kPrototypeDb;
+    std::array<double, kBandCount> gains = leastSquares(matrix, target);
 
-        const double a0 = 1.0 + alpha / A;
+    // Segunda passada: a forma do sino em dB depende um pouco do ganho.
+    for (std::size_t band = 0; band < kBandCount; ++band)
+    {
+        if (std::abs(gains[band]) < 0.01) continue;
+        const Column response = bandResponse(band, gains[band]);
+        for (std::size_t p = 0; p < kPointCount; ++p) matrix[band][p] = response[p] / gains[band];
+    }
+    gains = leastSquares(matrix, target);
 
-        Band& band = m_bands[i];
-        band.b0 = (1.0 + alpha * A) / a0;
-        band.b1 = (-2.0 * cosW0) / a0;
-        band.b2 = (1.0 - alpha * A) / a0;
-        band.a1 = (-2.0 * cosW0) / a0;
-        band.a2 = (1.0 - alpha / A) / a0;
+    for (std::size_t band = 0; band < kBandCount; ++band)
+    {
+        m_filterGains[band] = std::clamp(gains[band], -kMaxFilterDb, kMaxFilterDb);
+        setBandFilter(band, m_filterGains[band]);
     }
 }
 

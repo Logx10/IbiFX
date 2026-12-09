@@ -23,6 +23,9 @@
 #include "LowPassFilter.h"
 #include "NoiseGate.h"
 #include "NamModel.h"
+#include "AnalogEcho.h"
+#include "IronClamp.h"
+#include "OrangeSqueeze.h"
 #include "OrangeTurbo.h"
 #include "ParallelMarker.h"
 #include "Phaser.h"
@@ -37,6 +40,8 @@
 #include "BakersfieldFuzz.h"
 #include "ScreamerDrive.h"
 #include "ScreamerTone.h"
+#include "HallReverb.h"
+#include "SpringReverb.h"
 #include "SoftClipper.h"
 #include "TapeFinish.h"
 #include "ToneStack.h"
@@ -57,6 +62,8 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "TapeFinish") return std::make_unique<TapeFinish>();
     if (type == "ScreamerDrive") return std::make_unique<ScreamerDrive>();
     if (type == "ScreamerTone") return std::make_unique<ScreamerTone>();
+    if (type == "HallReverb") return std::make_unique<HallReverb>();
+    if (type == "SpringReverb") return std::make_unique<SpringReverb>();
     if (type == "RodentFilter") return std::make_unique<RodentFilter>();
     if (type == "RodentDrive") return std::make_unique<RodentDrive>();
     if (type == "OrangeTurbo") return std::make_unique<OrangeTurbo>();
@@ -68,6 +75,9 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "AsymmetricClipper") return std::make_unique<AsymmetricClipper>();
     if (type == "NoiseGate") return std::make_unique<NoiseGate>();
     if (type == "Compressor") return std::make_unique<Compressor>();
+    if (type == "OrangeSqueeze") return std::make_unique<OrangeSqueeze>();
+    if (type == "IronClamp") return std::make_unique<IronClamp>();
+    if (type == "AnalogEcho") return std::make_unique<AnalogEcho>();
     if (type == "HighPass") return std::make_unique<HighPassFilter>();
     if (type == "LowPass") return std::make_unique<LowPassFilter>();
     if (type == "Delay") return std::make_unique<Delay>();

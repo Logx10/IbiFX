@@ -3,6 +3,9 @@
 #include "AmpToneNetwork.h"
 #include "BlackfacePreamp.h"
 #include "CleanBoost.h"
+#include "IronClamp.h"
+#include "OrangeSqueeze.h"
+#include "Wah.h"
 #include "ModuleChain.h"
 
 #include <algorithm>
@@ -95,85 +98,57 @@ void addStomps(std::vector<GearModel>& models)
     models.back().controls = {control("Threshold", 0, "threshold", 0.0f, 0.05f),
                               control("Release", 0, "release", 0.01f, 1.0f)};
 
-    // No espírito do Dyna Comp: dois knobs só. Sensitivity é ganho ANTES do
-    // compressor — quanto mais sinal entra, mais passa do threshold e mais
-    // o pedal espreme, como no circuito original. Threshold, ratio, attack
-    // e release ficam fixos (compressão forte, soltando devagar). Output é
-    // o ganho depois, porque o Compressor não repõe o volume que tira: sem
-    // ele, ligar o pedal derrubava a cadeia. 3x devolve o nível de uma
-    // palhetada forte (-12 dBFS) com a Sensitivity no padrão.
+    // MXR Dyna Comp com CA3080. Sensitivity é o RV1 que limita a corrente
+    // de polarização do OTA e Output é o potenciômetro de saída.
     models.push_back(gear("stomp.orange-squeeze", "Orange Squeeze", GearCategory::Stomp, "Dynamics",
         "Compressor de pedal: nivela a palhetada e alonga o sustain.",
-        {module("Gain", {{"gain", 2.0f}}),
-         module("Compressor", {{"threshold", -24.0f}, {"ratio", 8.0f},
-                               {"attack", 0.004f}, {"release", 0.3f}}),
-         module("Gain", {{"gain", 3.0f}})}));
-    models.back().controls = {control("Sensitivity", 0, "gain", 1.0f, 6.0f),
-                              control("Output", 2, "gain", 0.0f, 8.0f)};
+        {module("OrangeSqueeze", {{"sensitivity", OrangeSqueeze::kDefaultSensitivity},
+                                  {"output", OrangeSqueeze::kDefaultOutput}})}));
+    models.back().controls = {control("Sensitivity", 0, "sensitivity", 0.0f, 1.0f),
+                              control("Output", 0, "output", 0.0f, 1.0f)};
 
-    // Compressor de metal, para ir antes de um ampli high gain. Difere do
-    // Orange Squeeze em três pontos: ataque no mínimo (1 ms), para pegar a
-    // palhetada em vez de deixá-la passar; release curto, para soltar entre
-    // um chug e outro de um riff rápido em vez de afundar o próximo; e ratio
-    // alto, que deixa os palm mutes e as notas abertas no mesmo volume. O
-    // Blend (mix do Compressor) devolve parte do sinal seco: sem ele, o
-    // ataque rápido apagaria a definição da palhetada. Pouco seco já basta:
-    // com 22 dB de redução numa palhetada forte, 10% de seco é quase tanto
-    // volume quanto os 90% comprimidos — em 0.8 a palhetada forte já
-    // passava 4 dB da entrada e a nivelação caía para 7 dB.
+    // Compressor de metal do IbiFX, para ir antes de um ampli high gain:
+    // ataque de 1 ms, release curto, ratio 12 e Blend com o seco em ganho
+    // unitário para manter a definição da palhetada.
     models.push_back(gear("stomp.iron-clamp", "Iron Clamp", GearCategory::Stomp, "Dynamics",
         "Compressor de metal: ataque rápido e ratio alto para riffs tight, com Blend para manter a palhetada.",
-        {module("Gain", {{"gain", 2.0f}}),
-         module("Compressor", {{"threshold", -30.0f}, {"ratio", 12.0f},
-                               {"attack", 0.001f}, {"release", 0.08f}, {"mix", 0.9f}}),
-         module("Gain", {{"gain", 3.0f}})}));
-    models.back().controls = {control("Sensitivity", 0, "gain", 1.0f, 6.0f),
-                              control("Blend", 1, "mix", 0.0f, 1.0f),
-                              control("Output", 2, "gain", 0.0f, 8.0f)};
+        {module("IronClamp", {{"sensitivity", IronClamp::kDefaultSensitivity},
+                              {"blend", IronClamp::kDefaultBlend},
+                              {"output", IronClamp::kDefaultOutput}})}));
+    models.back().controls = {control("Sensitivity", 0, "sensitivity", 0.0f, 1.0f),
+                              control("Blend", 0, "blend", 0.0f, 1.0f),
+                              control("Output", 0, "output", 0.0f, 1.0f)};
 
     models.push_back(gear("stomp.clean-boost", "Clean Boost", GearCategory::Stomp, "Boost",
         "Booster limpo de ganho variável com margem correspondente à alimentação de 9 V.",
         {module("CleanBoost", {{"gain", CleanBoost::positionForGain(2.0f)}})}));
     models.back().controls = {control("Gain", 0, "gain", 0.0f, 1.0f)};
 
-    // Bias zero centraliza a curva. Usar o mesmo módulo mantém o filtro DC
-    // e o oversampling iguais nos dois modelos para a comparação.
-    const auto addScreamer = [&models](const char* id, const char* name,
-                                     const char* description, float bias) {
-        models.push_back(gear(id, name, GearCategory::Stomp, "Overdrive", description,
-            {module("HighPass", {{"frequency", 400.0f}}),
-             module("AsymmetricClipper", {{"drive", 4.0f}, {"bias", bias}}),
-             module("LowPass", {{"frequency", 3000.0f}}),
-             module("Gain", {{"gain", 1.2f}})}));
-        models.back().controls = {control("Drive", 1, "drive", 0.5f, 12.0f),
-                                  control("Tone", 2, "frequency", 500.0f, 8000.0f),
-                                  control("Low Cut", 0, "frequency", 100.0f, 900.0f),
-                                  control("Level", 3, "gain", 0.0f, 3.0f)};
-    };
-    addScreamer("stomp.green-screamer", "Green Screamer",
-        "Overdrive de médio saliente: corta o grave antes de clipar, assimétrico.", 0.15f);
-    addScreamer("stomp.green-screamer-symmetric", "Green Screamer Simétrico",
-        "Variante de médios salientes com clipagem suave simétrica.", 0.0f);
-
-    models.push_back(gear("stomp.green-screamer-808", "Green Screamer 808 (Tone simples)", GearCategory::Stomp, "Overdrive",
-        "Versão com passa-baixa ajustável para comparação e presets anteriores.",
-        {module("HighPass", {{"frequency", 20.0f}}),
-         module("ScreamerDrive", {{"drive", 0.25f}}),
-         module("LowPass", {{"frequency", 3000.0f}}),
-         module("Gain", {{"gain", 1.2f}})}));
-    models.back().controls = {control("Drive", 1, "drive", 0.0f, 1.0f),
-                              control("Tone", 2, "frequency", 500.0f, 8000.0f),
-                              control("Level", 3, "gain", 0.0f, 3.0f)};
-
-    models.push_back(gear("stomp.green-screamer-808-circuit", "Green Screamer 808", GearCategory::Stomp, "Overdrive",
-        "Overdrive com clipagem suave e Tone baseado na rede ativa do circuito.",
-        {module("HighPass", {{"frequency", 20.0f}}),
-         module("ScreamerDrive", {{"drive", 0.25f}}),
-         module("ScreamerTone", {{"tone", 0.5f}}),
-         module("Gain", {{"gain", 1.2f}})}));
-    models.back().controls = {control("Drive", 1, "drive", 0.0f, 1.0f),
-                              control("Tone", 2, "tone", 0.0f, 1.0f),
-                              control("Level", 3, "gain", 0.0f, 3.0f)};
+    // Rodada 1 do plano de revisão: o Green Screamer é o estágio de ganho
+    // do TS808 (ScreamerDrive) seguido da rede ativa de Tone
+    // (ScreamerTone), com os valores do circuito em Yeh, Abel e Smith,
+    // DAFx-07. As variantes da comparação (assimétrica, simétrica e com
+    // Tone simples) migram para este ID ao abrir um preset.
+    const std::vector<Preset::ModuleState> screamer{module("HighPass", {{"frequency", 20.0f}}),
+                                                    module("ScreamerDrive", {{"drive", 0.25f}}),
+                                                    module("ScreamerTone", {{"tone", 0.5f}}),
+                                                    module("Gain", {{"gain", 1.2f}})};
+    const std::vector<GearControl> screamerControls{control("Drive", 1, "drive", 0.0f, 1.0f),
+                                                    control("Tone", 2, "tone", 0.0f, 1.0f),
+                                                    control("Level", 3, "gain", 0.0f, 3.0f),
+                                                    // Opção do IbiFX, fora do TS808: em 20 Hz só
+                                                    // bloqueia DC; subindo, enxuga o grave antes da
+                                                    // clipagem para um amp já saturado.
+                                                    control("Low Cut", 0, "frequency", 20.0f, 900.0f)};
+    models.push_back(gear("stomp.green-screamer", "Green Screamer", GearCategory::Stomp, "Overdrive",
+        "Overdrive de médios salientes: clipagem suave simétrica e Tone ativo do circuito do TS808.", screamer));
+    models.back().controls = screamerControls;
+    // ID da última variante, mantido fora do navegador para receitas que
+    // ainda o citam. Os presets salvos com ele abrem como Green Screamer.
+    models.push_back(gear("stomp.green-screamer-808-circuit", "Green Screamer", GearCategory::Stomp, "Overdrive",
+        "Nome anterior do Green Screamer.", screamer));
+    models.back().controls = screamerControls;
+    models.back().hidden = true;
 
     models.push_back(gear("stomp.yellow-drive", "Yellow Drive", GearCategory::Stomp, "Overdrive",
         "Overdrive de clipagem assimétrica, graves contidos e Tone ativo.",
@@ -229,13 +204,15 @@ void addStomps(std::vector<GearModel>& models)
     models.back().controls = {control("Depth", 0, "depth", 0.0f, 1.0f),
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
 
-    // No espírito do Ibanez WH-10, o wah dele desde o fim dos anos 80:
-    // 350 Hz a 2,2 kHz, pico largo de filtro com amplificador operacional
-    // (Q 3), não o pico espetado do indutor de um Cry Baby. Um módulo só:
-    // o painel (Pedal, Resonance) sai das faixas do próprio Wah.
+    // Ibanez WH-10: sinal seco mais um passa-banda de amplificador
+    // operacional, com Depth de +6 a +12 dB e chave de faixa guitarra/baixo.
     models.push_back(gear("stomp.chrome-wah", "Chrome Wah", GearCategory::Stomp, "Filter",
         "Wah de pico largo e quente, menos espetado que o clássico de indutor.",
-        {module("Wah", {{"position", 0.5f}, {"resonance", 3.0f}})}));
+        {module("Wah", {{"position", 0.5f}, {"depth", Wah::kDefaultDepthDb}, {"range", 0.0f}})}));
+    models.back().controls = {control("Pedal", 0, "position", 0.0f, 1.0f),
+                              control("Depth", 0, "depth", 6.0f, 12.0f),
+                              control("Range", 0, "range", 0.0f, 1.0f)};
+    models.back().controls.back().choices = {"Guitarra", "Baixo"};
 
     // No espírito do MXR Phase 90 "script" (sem realimentação), do board
     // de Californication: quatro all-pass, dois vales. Feedback em ~0,4
@@ -256,13 +233,13 @@ void addStomps(std::vector<GearModel>& models)
     // chorus do original sai mono com a mistura fixa em 50%.
     models.push_back(gear("stomp.ensemble-chorus", "Ensemble Chorus", GearCategory::Stomp, "Modulation",
         "Chorus lento e largo dos anos 70, para limpos com brilho.",
-        {module("Chorus", {{"rate", 0.5f}, {"depth", 0.65f}, {"mix", 0.5f}})}));
+        {module("Chorus", {{"rate", 0.8f}, {"depth", 1.0f}, {"mix", 0.5f}})}));
 
     // No espírito do Holy Grail (By the Way, Stadium Arcadium) no modo hall:
     // cauda longa e escura, por baixo do som.
     models.push_back(gear("stomp.chapel-reverb", "Chapel Reverb", GearCategory::Stomp, "Reverb",
         "Reverb de pedal com cauda longa e escura, no modo hall.",
-        {module("Reverb", {{"decay", 0.8f}, {"damping", 0.45f}, {"mix", 0.3f}})}));
+        {module("HallReverb", {{"decay", 0.8f}, {"damping", 0.45f}, {"mix", 0.3f}})}));
 
     // Um módulo só: os oito knobs (sete bandas + Level) saem automáticos das
     // faixas do próprio GraphicEQ. Tudo em 0 dB é o pedal flat.
@@ -274,19 +251,23 @@ void addStomps(std::vector<GearModel>& models)
     // do próprio Chorus — ver o construtor de GearLibrary.
     models.push_back(gear("stomp.blue-chorus", "Blue Chorus", GearCategory::Stomp, "Modulation",
         "Chorus clássico dos anos 80: uma cópia levemente desafinada que ondula junto com o som.",
-        {module("Chorus", {{"rate", 0.8f}, {"depth", 0.5f}, {"mix", 0.5f}})}));
+        {module("Chorus", {{"rate", 1.5f}, {"depth", 0.8f}, {"mix", 0.5f}})}));
 
     models.push_back(gear("stomp.rotovibe", "Rotovibe", GearCategory::Stomp, "Modulation",
         "Vibe de quatro estágios: prancha controla a velocidade; alterna Chorus e Vibrato.",
         {module("Rotovibe", {{"position", 0.35f}, {"intensity", 0.7f}, {"mode", 0.0f}})}));
 
+    // Eco de BBD no espírito do Boss DM-2: repetições escurecem a cada volta
+    // e o Time desliza em vez de saltar.
     models.push_back(gear("stomp.analog-echo", "Analog Echo", GearCategory::Stomp, "Delay",
         "Delay de pedal escuro e curto para base e solos.",
-        {module("Delay", {{"time", 0.32f}, {"feedback", 0.38f}, {"mix", 0.28f}})}));
+        {module("AnalogEcho", {{"time", 0.32f}, {"feedback", 0.38f}, {"mix", 0.28f}})}));
 
+    // Tanque de duas molas pelo modelo paramétrico de Välimäki, Parker e
+    // Abel: cada passagem chega como um chirp, graves antes dos agudos.
     models.push_back(gear("stomp.spring-room", "Spring Room", GearCategory::Stomp, "Reverb",
-        "Ambiência curta inspirada em reverb de mola de amplificador.",
-        {module("Reverb", {{"decay", 0.45f}, {"damping", 0.72f}, {"mix", 0.22f}})}));
+        "Reverb de mola de amplificador, curto e com o drip das molas.",
+        {module("SpringReverb", {{"decay", 0.45f}, {"damping", 0.72f}, {"mix", 0.22f}})}));
 }
 
 // No American Clean o pré contém o EQ entre os dois estágios. Nas receitas
@@ -733,7 +714,7 @@ std::vector<const GearModel*> GearLibrary::modelsIn(GearCategory category) const
     std::vector<const GearModel*> result;
     for (const GearModel& model : m_models)
     {
-        if (model.category == category)
+        if (model.category == category && !model.hidden)
             result.push_back(&model);
     }
     return result;
@@ -887,6 +868,7 @@ bool parseRig(const std::vector<GearModel>& catalog, const std::vector<Preset::M
 
     for (const GearModel& model : catalog)
     {
+        if (model.hidden) continue;
         RigStage next = stage;
         switch (model.category)
         {

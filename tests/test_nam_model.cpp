@@ -91,7 +91,7 @@ int main()
         / ("ibifx_nam_catalog_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(tempRoot / "models");
     fs::create_directories(tempRoot / "presets");
-    const fs::path localModel = tempRoot / "models/Example Head.nam";
+    const fs::path localModel = (tempRoot / "models/Example Head.nam").lexically_normal();
     fs::copy_file(path, localModel);
 
     GearLibrary library;
@@ -100,7 +100,7 @@ int main()
     check(library.scanNamModels((tempRoot / "models").string()) == 1,
           "releitura nao duplica o modelo NAM");
     const GearModel* gear = library.find("amp.nam-file.example-head");
-    check(gear != nullptr && gear->modules[0].modelPath == localModel.string(),
+    check(gear != nullptr && fs::path(gear->modules[0].modelPath).lexically_normal() == localModel,
           "modelo local aparece como ampli Neural");
 
     Preset portable;
@@ -112,7 +112,7 @@ int main()
     const fs::path presetPath = tempRoot / "presets/nam.ibifxpreset";
     preset::save(portable, presetPath.string());
     const Preset reloaded = preset::load(presetPath.string());
-    check(reloaded.modules[0].modelPath == localModel.string(),
+    check(fs::path(reloaded.modules[0].modelPath).lexically_normal() == localModel,
           "preset resolve modelo relativo a partir da pasta do projeto");
     fs::remove_all(tempRoot);
 

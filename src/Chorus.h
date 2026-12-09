@@ -13,19 +13,22 @@
 // Duas guitarras tocando a mesma parte nunca estão perfeitamente juntas:
 // uma adianta e atrasa alguns milissegundos em relação à outra, e a
 // afinação das duas difere um pouco. O pedal imita isso com uma só: uma
-// cópia atrasada ~5 a 12 ms (curto demais para ouvir como eco) cujo atraso
+// cópia atrasada de poucos milissegundos (curto demais para ouvir como eco) cujo atraso
 // sobe e desce devagar. Atraso crescendo = a cópia "anda mais devagar" =
 // soa um pouco mais grave; atraso diminuindo = um pouco mais aguda. Somada
 // à original, essa cópia levemente desafinada que vai e volta é a ondulação
 // característica do chorus.
 //
-// O QUE O OSCILADOR (LFO) CONTROLA
-// Um seno lento (rate, de 0,1 a 5 Hz) decide o atraso a cada amostra:
+// O QUE O OSCILADOR (LFO) CONTROLA: O CLOCK DO BBD
+// Nos Boss CE-1 (modo chorus) e CE-2, um triângulo lento move o clock do
+// BBD, e o atraso é o número de estágios dividido pelo dobro do clock:
 //
-//     atraso = kBaseDelay + depth × kMaxSweep × (0,5 + 0,5 × sen(2π·fase))
+//     clock  = 110 kHz × (1 + 0,251 × depth × triângulo)
+//     atraso = 1024 / (2 × clock)
 //
-// depth 0 vira um atraso fixo de kBaseDelay — sem modulação, só um leve
-// "dobrado" no som. depth 1 varre o atraso inteiro, de 5 a 12 ms.
+// depth 0 deixa o atraso fixo em 4,65 ms. depth 1 varre de 3,7 a 6,2 ms,
+// como as medições de clock do CE-2. Rate vai de 0,1 a 5 Hz; o CE-2 cobre
+// de 0,3 a 3,5 Hz.
 //
 // ATRASO FRACIONÁRIO: INTERPOLAÇÃO DE HERMITE
 // O atraso do chorus quase nunca cai numa amostra inteira — ele desliza
