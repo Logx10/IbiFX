@@ -617,19 +617,25 @@ concluída.** **Fase 20 (WebAssembly) em andamento** — ver status abaixo.
      `ibifx_core` que lê ou grava `.wav` funcionaria rodando dentro de uma
      aba.
   3. Instalar o emsdk e compilar `ibifx_core`/os testes em WASM,
-     rodando-os no Node — **bloqueado nesta máquina**: o disco tem só
-     ~11 GB livres (98% ocupado) no momento desta sessão, e o emsdk
-     (toolchain LLVM/Binaryen completo) não cabe com segurança nessa
-     folga. Node.js (v22) e Python já estão instalados, então a única
-     barreira real é espaço em disco — assim que houver folga, este passo
-     é o próximo.
+     rodando-os no Node — **primeira validação concluída em 2026-12-08**:
+     o núcleo completo compilou com Emscripten 7.0.3, e cinco testes
+     de DSP e dados de áudio passaram no Node. Ver `docs/webassembly.md`.
   4. Escolher a biblioteca de UI e montar uma janela mínima — **já
      concluído**, fora de ordem: é a Fase 12 inteira (Dear ImGui + SDL3).
-  5. Rodar essa mesma janela no navegador — depende do passo 3.
-  Nada aqui tocou em `ibifx_core`/`ibifx_platform` além do `WavFile`: o
-  resto do plano é puramente sobre o AMBIENTE de build, não sobre o DSP.
-  34 testes continuam passando nativamente; a compilação em WASM é o que
-  falta verificar.
+  5. Rodar uma interface no navegador — **protótipo parcial concluído em
+     2026-12-08**: `apps/web/` liga entrada mono, filtros, saturação e
+     cabinet/IR C++/WASM no `AudioWorklet`, saída e medidores. Agora também
+     aceita um `.nam` mono opcional antes de ligar o áudio, substituindo a
+     saturação interna; o navegador solicita 48 kHz e informa erros de modelo.
+     A escolha entre ImGui/SDL3 e React compartilhado com o desktop segue a
+     avaliação registrada em `docs/interface-desktop.md`.
+  O código do protótipo fica em `apps/web/`; o DSP e a plataforma nativa
+  continuam independentes da interface do navegador.
+  A validação WASM inicial cobre cinco testes. O protótipo foi exercitado
+  no Chromium com entrada de áudio simulada, IR de fábrica e uma segunda IR
+  carregada pelo usuário, modelos NAM de referência e erro de arquivo inválido.
+  Um oscilador controlado confirmou saída processada no caminho NAM. Latência
+  e estabilidade com interface de áudio real ainda precisam de medição.
 
 - **Biblioteca de equipamentos (GearLibrary) — fora da ordem, a pedido
   direto. Passo 1 de 3 concluído (núcleo).**

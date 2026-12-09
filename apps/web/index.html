@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IbiFX • WebAssembly</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #141616; color: #f4eee3; }
+    body { max-width: 540px; margin: 10vh auto; padding: 24px; }
+    h1 { font-size: 2rem; margin-bottom: .3rem; }
+    p { color: #bdb8ad; line-height: 1.5; }
+    .panel { background: #222625; border: 1px solid #3b403c; border-radius: 16px; padding: 24px; margin-top: 24px; }
+    .buttons { display: flex; gap: 12px; margin-bottom: 24px; }
+    button { background: #dcad65; color: #171917; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    label { display: flex; justify-content: space-between; margin: 18px 0 7px; }
+    input[type=range], meter { width: 100%; }
+    meter { height: 14px; }
+    #status { min-height: 1.5em; }
+  </style>
+</head>
+<body>
+  <h1>IbiFX no navegador</h1>
+  <p>Rig experimental ao vivo com modelo NAM ou drive interno, filtros e IR de gabinete no motor C++ compilado para WebAssembly. Use fones para monitorar a guitarra.</p>
+  <div class="panel">
+    <div class="buttons">
+      <button id="start">Iniciar áudio</button>
+      <button id="stop" disabled>Parar</button>
+    </div>
+    <label for="cabinet">IR de gabinete</label>
+    <input id="cabinet" type="file" accept=".wav,audio/wav">
+    <p>Sem arquivo selecionado, usa a IR Brit 4x12 de fábrica. Troque a IR antes de iniciar.</p>
+    <label for="model">Modelo NAM (opcional)</label>
+    <input id="model" type="file" accept=".nam">
+    <p>Sem modelo, usa o drive interno. Escolha um .nam mono de até 32 MB antes de iniciar. O áudio será solicitado a 48 kHz.</p>
+    <label for="gain"><span>Entrada</span><strong id="gain-value">−12 dB</strong></label>
+    <input id="gain" type="range" min="-24" max="12" step="1" value="-12">
+    <label for="low-cut"><span>Corte de graves</span><strong id="low-cut-value">100 Hz</strong></label>
+    <input id="low-cut" type="range" min="20" max="250" step="5" value="100">
+    <label for="drive"><span>Drive interno</span><strong id="drive-value">4</strong></label>
+    <input id="drive" type="range" min="1" max="30" step="1" value="4">
+    <label for="output-gain"><span>Saída</span><strong id="output-value">−6 dB</strong></label>
+    <input id="output-gain" type="range" min="-24" max="12" step="1" value="-6">
+    <label for="input-meter">Entrada</label><meter id="input-meter" min="0" max="100" value="0"></meter>
+    <label for="output-meter">Saída</label><meter id="output-meter" min="0" max="100" value="0"></meter>
+    <p id="status" role="status">Parado</p>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

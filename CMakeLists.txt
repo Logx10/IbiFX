@@ -240,6 +240,59 @@ add_library(ibifx_core STATIC
 )
 set_target_properties(ibifx_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Compila o mesmo DSP para WebAssembly, executa testes no Node e monta o
+# protótipo AudioWorklet. CLI, dispositivo nativo de áudio e plugins ficam
+# fora deste build.
+if(EMSCRIPTEN)
+    target_include_directories(ibifx_core PUBLIC src)
+    target_compile_options(ibifx_core PRIVATE ${IBIFX_WARNINGS} -fwasm-exceptions)
+    target_compile_options(ibifx_nam_dsp PRIVATE -fwasm-exceptions)
+    target_link_libraries(ibifx_core PUBLIC Threads::Threads PRIVATE ibifx_nam_dsp)
+
+    enable_testing()
+    function(ibifx_add_wasm_test name)
+        add_executable(test_wasm_${name} tests/test_${name}.cpp)
+        target_compile_options(test_wasm_${name} PRIVATE -fwasm-exceptions)
+        target_link_libraries(test_wasm_${name} PRIVATE ibifx_core)
+        target_link_options(test_wasm_${name} PRIVATE -fwasm-exceptions)
+        add_test(NAME wasm_${name} COMMAND test_wasm_${name})
+    endfunction()
+
+    ibifx_add_wasm_test(gain_processor)
+    ibifx_add_wasm_test(wav_file)
+    ibifx_add_wasm_test(module_chain)
+    ibifx_add_wasm_test(fft)
+    ibifx_add_wasm_test(cabinet)
+
+    # Fatia vertical do navegador: ABI C, DSP e módulo ES para AudioWorklet.
+    add_executable(ibifx_web apps/web/wasm_engine.cpp)
+    target_compile_options(ibifx_web PRIVATE -fwasm-exceptions)
+    target_link_libraries(ibifx_web PRIVATE ibifx_core)
+    target_link_options(ibifx_web PRIVATE
+        -fwasm-exceptions
+        --no-entry
+        -sMODULARIZE=1
+        -sEXPORT_ES6=1
+        -sENVIRONMENT=worklet
+        -sSINGLE_FILE=1
+        -sALLOW_MEMORY_GROWTH=0
+        -sINITIAL_MEMORY=134217728
+        -sFORCE_FILESYSTEM=1
+        -sEXPORTED_FUNCTIONS=_ibifx_create,_ibifx_last_error,_ibifx_destroy,_ibifx_buffer,_ibifx_process,_ibifx_set_gain_db,_ibifx_set_drive,_ibifx_set_low_cut_hz,_ibifx_set_output_db
+        -sEXPORTED_RUNTIME_METHODS=HEAPF32,FS,UTF8ToString
+    )
+    set_target_properties(ibifx_web PROPERTIES
+        OUTPUT_NAME ibifx-core
+        SUFFIX .mjs
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/web"
+    )
+    configure_file(apps/web/index.html "${CMAKE_BINARY_DIR}/web/index.html" COPYONLY)
+    configure_file(apps/web/main.js "${CMAKE_BINARY_DIR}/web/main.js" COPYONLY)
+    configure_file(apps/web/processor.js "${CMAKE_BINARY_DIR}/web/processor.js" COPYONLY)
+    configure_file("irs/Factory/Brit 4x12.wav" "${CMAKE_BINARY_DIR}/web/default-cabinet.wav" COPYONLY)
+    return()
+endif()
+
 # Plugin CLAP com os três rigs NAM + cabinet locais. O SDK é só de headers;
 # os modelos e a IR continuam fora do repositório e são carregados no host.
 FetchContent_Declare(
