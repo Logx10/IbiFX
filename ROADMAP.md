@@ -627,8 +627,28 @@ concluída.** **Fase 20 (WebAssembly) em andamento** — ver status abaixo.
      cabinet/IR C++/WASM no `AudioWorklet`, saída e medidores. Agora também
      aceita um `.nam` mono opcional antes de ligar o áudio, substituindo a
      saturação interna; o navegador solicita 48 kHz e informa erros de modelo.
-     A escolha entre ImGui/SDL3 e React compartilhado com o desktop segue a
-     avaliação registrada em `docs/interface-desktop.md`.
+     Primeira tela React/TypeScript iniciada em 2026-12-18: controles, medidores
+     e arquivos do protótipo migrados, com Vite separado do build C++.
+     Coleção visual da Série 01 integrada com 21 pedais e 64 controles sobre
+     renders do Blender; ainda sem instanciar esses pedais no áudio web.
+     Série 02 incorporada à mesma coleção: 10 amps, um rack e quatro gabinetes,
+     com 115 controles, energia visual e vista dos falantes. O catálogo reúne
+     36 equipamentos; a seleção desses equipamentos ainda não muda o áudio.
+     Integração seguinte concluída: instâncias da coleção conectadas ao WASM
+     com receitas do GearLibrary, parâmetros e bypass ao vivo e cadeia linear
+     editável com áudio parado. Catálogo exportado do binário evita usar as
+     faixas antigas dos assets. Duas IRs de fábrica e arquivos NAM/IR importados
+     atendem os equipamentos correspondentes. Validação: 23 testes web/WASM,
+     cinco testes C++/WASM e build React aprovados; hardware real ainda pendente.
+     Layout web reorganizado para ocupar a janela sem rolagem vertical:
+     editor central, biblioteca lateral paginada, cadeia inferior React Flow e
+     barra compacta IN/OUT. Arraste da biblioteca insere equipamentos; arraste
+     na cadeia muda a ordem real. Selecionar um pedal mostra a pedaleira toda,
+     com renders em cards discretos. IR/NAM ficam junto ao modelo e pertencem
+     a cada instância. Controles adicionais paginados e renders ajustados ao
+     espaço disponível.
+     O compartilhamento com o desktop segue a avaliação registrada em
+     `docs/interface-desktop.md`; a janela ImGui não foi migrada.
   O código do protótipo fica em `apps/web/`; o DSP e a plataforma nativa
   continuam independentes da interface do navegador.
   A validação WASM inicial cobre cinco testes. O protótipo foi exercitado
