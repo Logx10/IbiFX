@@ -72,6 +72,9 @@ endif()
 # embutido, e o resultado deixa de depender de qual PATH o lançou.
 if(MINGW)
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libgcc -static-libstdc++ -static")
+    # O plugin CLAP é carregado dentro do processo do host, que não tem a
+    # toolchain no PATH — o mesmo runtime embutido vale para ele.
+    set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -static-libgcc -static-libstdc++ -static")
 endif()
 
 # Liga o frontend desktop (Dear ImGui + SDL3, ver docs/adr/0001).
