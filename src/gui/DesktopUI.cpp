@@ -2667,7 +2667,13 @@ void DesktopUI::drawPresetPanel(bool showHeader)
 
     ImGui::Spacing();
 
-    ImGui::SetNextItemWidth(220.0f);
+    // A coluna da biblioteca tem ~285 px úteis: um campo de largura fixa
+    // empurrava "Atualizar lista" para fora dela. O campo ocupa só o que
+    // sobra ao lado do "Salvar", e "Atualizar lista" vai para a linha de baixo.
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float saveWidth = ImGui::CalcTextSize("Salvar").x + style.FramePadding.x * 2.0f;
+    ImGui::SetNextItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x - saveWidth
+                                                - style.ItemSpacing.x));
     ImGui::InputTextWithHint("##presetName", "nome para salvar...", m_presetNameBuffer, sizeof(m_presetNameBuffer));
 
     ImGui::SameLine();
@@ -2680,8 +2686,6 @@ void DesktopUI::drawPresetPanel(bool showHeader)
     if (ImGui::Button("Salvar"))
         savePreset(m_presetNameBuffer);
     ImGui::EndDisabled();
-
-    ImGui::SameLine();
 
     if (ImGui::Button("Atualizar lista"))
         refreshPresetList();
