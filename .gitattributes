@@ -31,6 +31,8 @@
 *.jpg  binary
 *.ico  binary
 *.pdf  binary
+*.glb  binary
+*.blend binary
 
 # Dependência vendorizada: um único header de ~96 mil linhas.
 # Marcada como código de terceiros para não poluir as estatísticas de

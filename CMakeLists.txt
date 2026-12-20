@@ -273,6 +273,7 @@ if(EMSCRIPTEN)
     add_executable(ibifx_web apps/web/wasm_engine.cpp)
     target_compile_options(ibifx_web PRIVATE -fwasm-exceptions)
     target_link_libraries(ibifx_web PRIVATE ibifx_core)
+    target_include_directories(ibifx_web SYSTEM PRIVATE "${nam_core_SOURCE_DIR}/Dependencies/nlohmann")
     target_link_options(ibifx_web PRIVATE
         -fwasm-exceptions
         --no-entry
@@ -283,7 +284,7 @@ if(EMSCRIPTEN)
         -sALLOW_MEMORY_GROWTH=0
         -sINITIAL_MEMORY=134217728
         -sFORCE_FILESYSTEM=1
-        -sEXPORTED_FUNCTIONS=_ibifx_create,_ibifx_last_error,_ibifx_destroy,_ibifx_buffer,_ibifx_process,_ibifx_set_gain_db,_ibifx_set_drive,_ibifx_set_low_cut_hz,_ibifx_set_output_db
+        -sEXPORTED_FUNCTIONS=_ibifx_create,_ibifx_catalog_json,_ibifx_snapshot_json,_ibifx_last_error,_ibifx_destroy,_ibifx_buffer,_ibifx_process,_ibifx_set_parameter,_ibifx_set_bypassed,_ibifx_set_gain_db,_ibifx_set_low_cut_hz,_ibifx_set_output_db
         -sEXPORTED_RUNTIME_METHODS=HEAPF32,FS,UTF8ToString
     )
     set_target_properties(ibifx_web PROPERTIES
@@ -291,10 +292,10 @@ if(EMSCRIPTEN)
         SUFFIX .mjs
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/web"
     )
-    configure_file(apps/web/index.html "${CMAKE_BINARY_DIR}/web/index.html" COPYONLY)
-    configure_file(apps/web/main.js "${CMAKE_BINARY_DIR}/web/main.js" COPYONLY)
+    # O frontend React é compilado separadamente pelo Vite (apps/web).
     configure_file(apps/web/processor.js "${CMAKE_BINARY_DIR}/web/processor.js" COPYONLY)
     configure_file("irs/Factory/Brit 4x12.wav" "${CMAKE_BINARY_DIR}/web/default-cabinet.wav" COPYONLY)
+    configure_file("irs/Factory/Open 1x12.wav" "${CMAKE_BINARY_DIR}/web/open-cabinet.wav" COPYONLY)
     return()
 endif()
 

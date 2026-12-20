@@ -1,0 +1,5 @@
+{
+  "stomp.orange-squeeze": { "0:gain": "0:sensitivity", "2:gain": "0:output" },
+  "stomp.iron-clamp": { "0:gain": "0:sensitivity", "1:mix": "0:blend", "2:gain": "0:output" },
+  "stomp.green-screamer": { "2:frequency": "2:tone" }
+}

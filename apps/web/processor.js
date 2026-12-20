@@ -8,15 +8,24 @@ class IbifxProcessor extends AudioWorkletProcessor {
     this.module = null;
     this.engine = 0;
     this.samples = null;
-    this.cabinetBytes = options.processorOptions?.cabinetBytes;
-    this.modelBytes = options.processorOptions?.modelBytes;
-    this.controls = { gain: -12, drive: 4, lowCut: 100, output: -6 };
+    this.bindings = new Map();
+    this.controls = { gain: -12, lowCut: 100, output: -6 };
     this.active = true;
 
     this.port.onmessage = ({ data }) => {
-      if (data?.type === 'control' && Object.hasOwn(this.controls, data.id)) {
+      if (!this.active) return;
+      if (data?.type === 'control' && Object.hasOwn(this.controls, data.id) && Number.isFinite(data.value)) {
         this.controls[data.id] = data.value;
         if (this.engine) this.applyControl(data.id, data.value);
+      } else if (data?.type === 'parameter' || data?.type === 'bypass') {
+        const binding = this.bindings.get(data.instanceId);
+        if (!this.engine || !binding) return;
+        if (data.type === 'parameter' && Number.isFinite(data.value)) {
+          const index = binding.controls.get(data.key);
+          if (index !== undefined) this.module._ibifx_set_parameter(this.engine, binding.index, index, data.value);
+        } else if (data.type === 'bypass') {
+          this.module._ibifx_set_bypassed(this.engine, binding.index, data.bypassed ? 1 : 0);
+        }
       } else if (data?.type === 'dispose') {
         this.active = false;
         if (this.engine) this.module._ibifx_destroy(this.engine);
@@ -26,10 +35,11 @@ class IbifxProcessor extends AudioWorkletProcessor {
 
     createIbifxModule().then((module) => {
       if (!this.active) return;
-      if (!this.cabinetBytes) throw new Error('Nenhuma IR de gabinete foi fornecida');
-      module.FS.writeFile('/cabinet.wav', new Uint8Array(this.cabinetBytes));
-      if (this.modelBytes) module.FS.writeFile('/model.nam', new Uint8Array(this.modelBytes));
-      const engine = module._ibifx_create(sampleRate, MAX_FRAMES, this.modelBytes ? 1 : 0);
+      for (const [path, bytes] of Object.entries(options.processorOptions?.files ?? {})) {
+        module.FS.writeFile(path, new Uint8Array(bytes));
+      }
+      module.FS.writeFile('/rig.json', JSON.stringify({ items: options.processorOptions?.items ?? [] }));
+      const engine = module._ibifx_create(sampleRate, MAX_FRAMES);
       if (!engine) {
         const detail = module.UTF8ToString(module._ibifx_last_error());
         throw new Error(detail || 'Não foi possível preparar o motor');
@@ -39,6 +49,10 @@ class IbifxProcessor extends AudioWorkletProcessor {
       this.module = module;
       this.engine = engine;
       this.samples = new Float32Array(module.HEAPF32.buffer, pointer, MAX_FRAMES);
+      const snapshot = JSON.parse(module.UTF8ToString(module._ibifx_snapshot_json(engine)));
+      snapshot.forEach((item, index) => this.bindings.set(item.instanceId, {
+        index, controls: new Map(item.controls.map((control, at) => [control.key, at])),
+      }));
       for (const [id, value] of Object.entries(this.controls)) this.applyControl(id, value);
       this.port.postMessage({ type: 'ready' });
     }).catch((error) => {
@@ -48,7 +62,6 @@ class IbifxProcessor extends AudioWorkletProcessor {
 
   applyControl(id, value) {
     if (id === 'gain') this.module._ibifx_set_gain_db(this.engine, value);
-    else if (id === 'drive') this.module._ibifx_set_drive(this.engine, value);
     else if (id === 'lowCut') this.module._ibifx_set_low_cut_hz(this.engine, value);
     else if (id === 'output') this.module._ibifx_set_output_db(this.engine, value);
   }

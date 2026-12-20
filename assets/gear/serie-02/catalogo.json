@@ -1,0 +1,3337 @@
+[
+  {
+    "id": "amp.american-clean",
+    "key": "american-clean",
+    "name": "American Clean",
+    "index": 0,
+    "kind": "amp",
+    "w": 666,
+    "h": 266,
+    "d": 231,
+    "W": 702,
+    "H": 341,
+    "skin": "vinyl",
+    "cloth": "silver",
+    "cap": "ivory",
+    "face": "171a1b",
+    "reference": "Fender Twin Reverb • AB763",
+    "comparison": "Grade prateada e placa preta no alto. O combo vira cabeçote para permitir a troca de caixa. O painel do canal Normal mantém Volume, o EQ e os três controles de potência do ibiFX.",
+    "url": "https://jp.fender.com/products/65-twin-reverb",
+    "family": "Clean",
+    "controls": [
+      {
+        "id": "volume",
+        "label": "Volume",
+        "value": 0.4,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -194.0,
+        "y": 69.0,
+        "size": 33.5,
+        "printname": "Volume",
+        "key": "0/volume",
+        "center": [
+          0.22364672,
+          0.32111437
+        ],
+        "width": 0.050106837606837616,
+        "asset": "ivory.png"
+      },
+      {
+        "id": "bass",
+        "label": "Bass",
+        "value": 0.6,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -124.5,
+        "y": 69.0,
+        "size": 33.5,
+        "printname": "Bass",
+        "key": "0/bass",
+        "center": [
+          0.32264957,
+          0.32111437
+        ],
+        "width": 0.050106837606837616,
+        "asset": "ivory.png"
+      },
+      {
+        "id": "mid",
+        "label": "Middle",
+        "value": 0.35,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -55.0,
+        "y": 69.0,
+        "size": 33.5,
+        "printname": "Middle",
+        "key": "0/mid",
+        "center": [
+          0.42165242,
+          0.32111437
+        ],
+        "width": 0.050106837606837616,
+        "asset": "ivory.png"
+      },
+      {
+        "id": "treble",
+        "label": "Treble",
+        "value": 0.7,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 14.5,
+        "y": 69.0,
+        "size": 33.5,
+        "printname": "Treble",
+        "key": "0/treble",
+        "center": [
+          0.52065527,
+          0.32111437
+        ],
+        "width": 0.050106837606837616,
+        "asset": "ivory.png"
+      },
+      {
+        "id": "sag",
+        "label": "Sag",
+        "value": 0.1,
+        "min": 0,
+        "max": 1,
+        "module": 2,
+        "type": "knob",
+        "choices": null,
+        "x": 84.0,
+        "y": 69.0,
+        "size": 33.5,
+        "printname": "Sag",
+        "key": "2/sag",
+        "center": [
+          0.61965812,
+          0.32111437
+        ],
+        "width": 0.050106837606837616,
+        "asset": "ivory.png"
+      },
+      {
+        "id": "gain",
+        "label": "Power Master",
+        "value": 3,
+        "min": 0,
+        "max": 6,
+        "module": 1,
+        "type": "knob",
+        "choices": null,
+        "x": 153.5,
+        "y": 69.0,
+        "size": 33.5,
+        "printname": "Power Master",
+        "key": "1/gain",
+        "center": [
+          0.71866097,
+          0.32111437
+        ],
+        "width": 0.050106837606837616,
+        "asset": "ivory.png"
+      },
+      {
+        "id": "gain",
+        "label": "Output",
+        "value": 1,
+        "min": 0,
+        "max": 2.5,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": 223.0,
+        "y": 69.0,
+        "size": 33.5,
+        "printname": "Output",
+        "key": "3/gain",
+        "center": [
+          0.81766382,
+          0.32111437
+        ],
+        "width": 0.050106837606837616,
+        "asset": "ivory.png"
+      }
+    ],
+    "mounts": [
+      [
+        276.0,
+        71.0
+      ]
+    ],
+    "places": [
+      [
+        -280.0,
+        71.0
+      ]
+    ],
+    "status": [
+      -247.0,
+      72.5
+    ],
+    "pw": 618,
+    "ph": 80,
+    "cy": 71.0,
+    "speakers": [],
+    "ledCenter": [
+      0.14814815,
+      0.31085044
+    ],
+    "ledWidth": 0.02452991452991453,
+    "rockerCenter": [
+      0.1011396,
+      0.31524927
+    ],
+    "frame": {
+      "width": 702,
+      "height": 341,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.tweed-59",
+    "key": "tweed-59",
+    "name": "Tweed '59",
+    "index": 1,
+    "kind": "amp",
+    "w": 602,
+    "h": 248,
+    "d": 227,
+    "W": 638,
+    "H": 323,
+    "skin": "tweed",
+    "cloth": "brown",
+    "cap": "chicken",
+    "face": "562b20",
+    "reference": "Fender ’59 Bassman",
+    "comparison": "O tweed e o tecido marrom evocam o combo 4×10. O painel foi trazido para a frente e as caixas são independentes, como na cadeia do ibiFX.",
+    "url": "https://skymusic.com.au/products/fender-59-bassman-45w-4x10-combo-tube-amp",
+    "family": "Crunch",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Gain",
+        "value": 1.2,
+        "min": 0.1,
+        "max": 5,
+        "module": 2,
+        "type": "knob",
+        "choices": null,
+        "x": -162.0,
+        "y": 62.0,
+        "size": 33.5,
+        "printname": "Gain",
+        "key": "2/drive",
+        "center": [
+          0.2460815,
+          0.33281734
+        ],
+        "width": 0.0551332288401254,
+        "asset": "chicken.png"
+      },
+      {
+        "id": "bass",
+        "label": "Bass",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -103.16666666666666,
+        "y": 62.0,
+        "size": 33.5,
+        "printname": "Bass",
+        "key": "3/bass",
+        "center": [
+          0.33829676,
+          0.33281734
+        ],
+        "width": 0.0551332288401254,
+        "asset": "chicken.png"
+      },
+      {
+        "id": "mid",
+        "label": "Middle",
+        "value": 0.6,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -44.33333333333333,
+        "y": 62.0,
+        "size": 33.5,
+        "printname": "Middle",
+        "key": "3/mid",
+        "center": [
+          0.43051202,
+          0.33281734
+        ],
+        "width": 0.0551332288401254,
+        "asset": "chicken.png"
+      },
+      {
+        "id": "treble",
+        "label": "Treble",
+        "value": 0.55,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": 14.5,
+        "y": 62.0,
+        "size": 33.5,
+        "printname": "Treble",
+        "key": "3/treble",
+        "center": [
+          0.52272727,
+          0.33281734
+        ],
+        "width": 0.0551332288401254,
+        "asset": "chicken.png"
+      },
+      {
+        "id": "sag",
+        "label": "Sag",
+        "value": 0.7,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 73.33333333333334,
+        "y": 62.0,
+        "size": 33.5,
+        "printname": "Sag",
+        "key": "5/sag",
+        "center": [
+          0.61494253,
+          0.33281734
+        ],
+        "width": 0.0551332288401254,
+        "asset": "chicken.png"
+      },
+      {
+        "id": "gain",
+        "label": "Power Master",
+        "value": 1.6,
+        "min": 0,
+        "max": 5.0,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": 132.16666666666669,
+        "y": 62.0,
+        "size": 33.5,
+        "printname": "Power Master",
+        "key": "4/gain",
+        "center": [
+          0.70715778,
+          0.33281734
+        ],
+        "width": 0.0551332288401254,
+        "asset": "chicken.png"
+      },
+      {
+        "id": "gain",
+        "label": "Output",
+        "value": 0.36,
+        "min": 0,
+        "max": 0.8999999999999999,
+        "module": 6,
+        "type": "knob",
+        "choices": null,
+        "x": 191.0,
+        "y": 62.0,
+        "size": 33.5,
+        "printname": "Output",
+        "key": "6/gain",
+        "center": [
+          0.79937304,
+          0.33281734
+        ],
+        "width": 0.0551332288401254,
+        "asset": "chicken.png"
+      }
+    ],
+    "mounts": [
+      [
+        244.0,
+        64.0
+      ]
+    ],
+    "places": [
+      [
+        -248.0,
+        64.0
+      ]
+    ],
+    "status": [
+      -215.0,
+      65.5
+    ],
+    "pw": 554,
+    "ph": 76,
+    "cy": 64.0,
+    "speakers": [],
+    "ledCenter": [
+      0.1630094,
+      0.32198142
+    ],
+    "ledWidth": 0.026990595611285265,
+    "rockerCenter": [
+      0.11128527,
+      0.32662539
+    ],
+    "frame": {
+      "width": 638,
+      "height": 323,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.brit-plexi",
+    "key": "brit-plexi",
+    "name": "Brit Plexi",
+    "index": 2,
+    "kind": "amp",
+    "w": 703,
+    "h": 266,
+    "d": 230,
+    "W": 739,
+    "H": 341,
+    "skin": "dark",
+    "cloth": "cloth",
+    "cap": "gold",
+    "face": "d1ac67",
+    "reference": "Marshall 1959 Super Lead",
+    "comparison": "A frente dourada e os quatro jacks remetem ao Plexi. O painel incorpora Presence, Sag e os dois níveis de saída da receita. Os jacks são decorativos.",
+    "url": "https://www.bajaao.com/products/marshall-1959slp-super-lead-100w-tube-amplifier-head",
+    "family": "Crunch",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Gain",
+        "value": 1.3,
+        "min": 0.1,
+        "max": 5,
+        "module": 2,
+        "type": "knob",
+        "choices": null,
+        "x": -201.5,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Gain",
+        "key": "2/drive",
+        "center": [
+          0.22733424,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      },
+      {
+        "id": "bass",
+        "label": "Bass",
+        "value": 0.45,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -142.64285714285714,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Bass",
+        "key": "3/bass",
+        "center": [
+          0.30697854,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      },
+      {
+        "id": "mid",
+        "label": "Middle",
+        "value": 0.7,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -83.78571428571429,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Middle",
+        "key": "3/mid",
+        "center": [
+          0.38662285,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      },
+      {
+        "id": "treble",
+        "label": "Treble",
+        "value": 0.6,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -24.928571428571416,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Treble",
+        "key": "3/treble",
+        "center": [
+          0.46626716,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      },
+      {
+        "id": "presence",
+        "label": "Presence",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 33.928571428571416,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Presence",
+        "key": "5/presence",
+        "center": [
+          0.54591146,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      },
+      {
+        "id": "sag",
+        "label": "Sag",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 92.78571428571428,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Sag",
+        "key": "5/sag",
+        "center": [
+          0.62555577,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Power Master",
+        "value": 1.1,
+        "min": 0,
+        "max": 7.0,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": 151.64285714285717,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Power Master",
+        "key": "4/gain",
+        "center": [
+          0.70520008,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Output",
+        "value": 0.54,
+        "min": 0,
+        "max": 1.35,
+        "module": 6,
+        "type": "knob",
+        "choices": null,
+        "x": 210.5,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Output",
+        "key": "6/gain",
+        "center": [
+          0.78484438,
+          0.73753666
+        ],
+        "width": 0.047598105548037895,
+        "asset": "gold.png"
+      }
+    ],
+    "mounts": [
+      [
+        260.5,
+        -59.0
+      ],
+      [
+        285.5,
+        -59.0
+      ],
+      [
+        260.5,
+        -83.0
+      ],
+      [
+        285.5,
+        -83.0
+      ]
+    ],
+    "places": [
+      [
+        -287.5,
+        -71.0
+      ]
+    ],
+    "status": [
+      -254.5,
+      -69.5
+    ],
+    "pw": 633,
+    "ph": 80,
+    "cy": -71.0,
+    "speakers": [],
+    "ledCenter": [
+      0.1556157,
+      0.72727273
+    ],
+    "ledWidth": 0.023301759133964817,
+    "rockerCenter": [
+      0.11096076,
+      0.73167155
+    ],
+    "frame": {
+      "width": 739,
+      "height": 341,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.brit-800",
+    "key": "brit-800",
+    "name": "Brit 800",
+    "index": 3,
+    "kind": "amp",
+    "w": 720,
+    "h": 282,
+    "d": 240,
+    "W": 756,
+    "H": 357,
+    "skin": "vinyl",
+    "cloth": "dark",
+    "cap": "gold",
+    "face": "bb8d40",
+    "reference": "Marshall JCM800 2203",
+    "comparison": "Painel dourado de ponta a ponta, fundo de vinil escuro e duas entradas. A receita usa um Gain e mantém os volumes de potência e saída separados.",
+    "url": "https://www.gear4music.com/Guitar-and-Bass/Marshall-2203-JCM800-Vintage-Series-Guitar-Tube-Amp-Head-Nearly-New/1EOQ",
+    "family": "High gain",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Gain",
+        "value": 1.9,
+        "min": 0.1,
+        "max": 5,
+        "module": 2,
+        "type": "knob",
+        "choices": null,
+        "x": -221.0,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Gain",
+        "key": "2/drive",
+        "center": [
+          0.20767196,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      },
+      {
+        "id": "bass",
+        "label": "Bass",
+        "value": 0.45,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -153.71428571428572,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Bass",
+        "key": "3/bass",
+        "center": [
+          0.29667423,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      },
+      {
+        "id": "mid",
+        "label": "Middle",
+        "value": 0.75,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -86.42857142857142,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Middle",
+        "key": "3/mid",
+        "center": [
+          0.38567649,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      },
+      {
+        "id": "treble",
+        "label": "Treble",
+        "value": 0.6,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -19.14285714285714,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Treble",
+        "key": "3/treble",
+        "center": [
+          0.47467876,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      },
+      {
+        "id": "presence",
+        "label": "Presence",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 48.14285714285717,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Presence",
+        "key": "5/presence",
+        "center": [
+          0.56368103,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      },
+      {
+        "id": "sag",
+        "label": "Sag",
+        "value": 0.3,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 115.42857142857144,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Sag",
+        "key": "5/sag",
+        "center": [
+          0.6526833,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Power Master",
+        "value": 0.72,
+        "min": 0,
+        "max": 5.0,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": 182.71428571428572,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Power Master",
+        "key": "4/gain",
+        "center": [
+          0.74168556,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Output",
+        "value": 0.4,
+        "min": 0,
+        "max": 1.0,
+        "module": 6,
+        "type": "knob",
+        "choices": null,
+        "x": 250.0,
+        "y": -81.0,
+        "size": 33.5,
+        "printname": "Output",
+        "key": "6/gain",
+        "center": [
+          0.83068783,
+          0.74929972
+        ],
+        "width": 0.046527777777777786,
+        "asset": "gold.png"
+      }
+    ],
+    "mounts": [
+      [
+        303.0,
+        -67.0
+      ],
+      [
+        303.0,
+        -91.0
+      ]
+    ],
+    "places": [
+      [
+        -307.0,
+        -79.0
+      ]
+    ],
+    "status": [
+      -274.0,
+      -77.5
+    ],
+    "pw": 672,
+    "ph": 80,
+    "cy": -79.0,
+    "speakers": [],
+    "ledCenter": [
+      0.13756614,
+      0.7394958
+    ],
+    "ledWidth": 0.022777777777777775,
+    "rockerCenter": [
+      0.09391534,
+      0.74369748
+    ],
+    "frame": {
+      "width": 756,
+      "height": 357,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.modern-hi-gain",
+    "key": "modern-hi-gain",
+    "name": "Modern Hi-Gain",
+    "index": 4,
+    "kind": "amp",
+    "w": 683,
+    "h": 266,
+    "d": 260,
+    "W": 719,
+    "H": 341,
+    "skin": "dark",
+    "cloth": "diamond",
+    "cap": "nickel",
+    "face": "1a1c20",
+    "reference": "Mesa/Boogie Dual Rectifier • referência visual",
+    "comparison": "Chapa metálica em relevo e janela de ventilação. A fileira única de sete controles segue o catálogo, sem seletores de canal adicionais.",
+    "url": "https://www.andertons.co.uk/mesa-boogie-dual-rectifier-head-p2drxuk1alc-1/",
+    "family": "High gain",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Gain",
+        "value": 2.4,
+        "min": 0.1,
+        "max": 5,
+        "module": 2,
+        "type": "knob",
+        "choices": null,
+        "x": -202.5,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Gain",
+        "key": "2/drive",
+        "center": [
+          0.21835883,
+          0.73753666
+        ],
+        "width": 0.048922114047287905,
+        "asset": "nickel.png"
+      },
+      {
+        "id": "bass",
+        "label": "Bass",
+        "value": 0.65,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -130.16666666666669,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Bass",
+        "key": "3/bass",
+        "center": [
+          0.31896152,
+          0.73753666
+        ],
+        "width": 0.048922114047287905,
+        "asset": "nickel.png"
+      },
+      {
+        "id": "mid",
+        "label": "Middle",
+        "value": 0.3,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -57.83333333333334,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Middle",
+        "key": "3/mid",
+        "center": [
+          0.41956421,
+          0.73753666
+        ],
+        "width": 0.048922114047287905,
+        "asset": "nickel.png"
+      },
+      {
+        "id": "treble",
+        "label": "Treble",
+        "value": 0.65,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": 14.5,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Treble",
+        "key": "3/treble",
+        "center": [
+          0.5201669,
+          0.73753666
+        ],
+        "width": 0.048922114047287905,
+        "asset": "nickel.png"
+      },
+      {
+        "id": "sag",
+        "label": "Sag",
+        "value": 0.2,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 86.83333333333331,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Sag",
+        "key": "5/sag",
+        "center": [
+          0.62076959,
+          0.73753666
+        ],
+        "width": 0.048922114047287905,
+        "asset": "nickel.png"
+      },
+      {
+        "id": "gain",
+        "label": "Power Master",
+        "value": 1.2,
+        "min": 0,
+        "max": 5.0,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": 159.16666666666669,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Power Master",
+        "key": "4/gain",
+        "center": [
+          0.72137228,
+          0.73753666
+        ],
+        "width": 0.048922114047287905,
+        "asset": "nickel.png"
+      },
+      {
+        "id": "gain",
+        "label": "Output",
+        "value": 0.58,
+        "min": 0,
+        "max": 1.45,
+        "module": 6,
+        "type": "knob",
+        "choices": null,
+        "x": 231.5,
+        "y": -73.0,
+        "size": 33.5,
+        "printname": "Output",
+        "key": "6/gain",
+        "center": [
+          0.82197497,
+          0.73753666
+        ],
+        "width": 0.048922114047287905,
+        "asset": "nickel.png"
+      }
+    ],
+    "mounts": [
+      [
+        284.5,
+        -71.0
+      ]
+    ],
+    "places": [
+      [
+        -288.5,
+        -71.0
+      ]
+    ],
+    "status": [
+      -255.5,
+      -69.5
+    ],
+    "pw": 635,
+    "ph": 80,
+    "cy": -71.0,
+    "speakers": [],
+    "ledCenter": [
+      0.14464534,
+      0.72727273
+    ],
+    "ledWidth": 0.02394993045897079,
+    "rockerCenter": [
+      0.09874826,
+      0.73167155
+    ],
+    "frame": {
+      "width": 719,
+      "height": 341,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.brit-200",
+    "key": "brit-200",
+    "name": "Brit 200",
+    "index": 5,
+    "kind": "amp",
+    "w": 740,
+    "h": 284,
+    "d": 255,
+    "W": 776,
+    "H": 359,
+    "skin": "green",
+    "cloth": "grille",
+    "cap": "darkgold",
+    "face": "d4b880",
+    "reference": "Marshall Major 200",
+    "comparison": "Cabeçote largo com placa champanhe, quatro entradas e revestimento verde profundo. O painel mantém Presence e os oito parâmetros da receita de alto headroom.",
+    "url": "https://www.themusiczoo.com/products/1969-marshall-major-200w-head-and-4x12-full-stack",
+    "family": "Clean",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Gain",
+        "value": 1,
+        "min": 0.1,
+        "max": 5,
+        "module": 2,
+        "type": "knob",
+        "choices": null,
+        "x": -220.0,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Gain",
+        "key": "2/drive",
+        "center": [
+          0.21649485,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "bass",
+        "label": "Bass",
+        "value": 0.4,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -155.85714285714286,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Bass",
+        "key": "3/bass",
+        "center": [
+          0.29915317,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "mid",
+        "label": "Middle",
+        "value": 0.6,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -91.71428571428572,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Middle",
+        "key": "3/mid",
+        "center": [
+          0.38181149,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "treble",
+        "label": "Treble",
+        "value": 0.65,
+        "min": 0,
+        "max": 1,
+        "module": 3,
+        "type": "knob",
+        "choices": null,
+        "x": -27.571428571428584,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Treble",
+        "key": "3/treble",
+        "center": [
+          0.46446981,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "presence",
+        "label": "Presence",
+        "value": 0.4,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 36.571428571428555,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Presence",
+        "key": "5/presence",
+        "center": [
+          0.54712813,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "sag",
+        "label": "Sag",
+        "value": 0.15,
+        "min": 0,
+        "max": 1,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 100.71428571428572,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Sag",
+        "key": "5/sag",
+        "center": [
+          0.62978645,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Power Master",
+        "value": 2,
+        "min": 0,
+        "max": 4,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": 164.85714285714283,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Power Master",
+        "key": "4/gain",
+        "center": [
+          0.71244477,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Output",
+        "value": 1.52,
+        "min": 0,
+        "max": 3.8,
+        "module": 6,
+        "type": "knob",
+        "choices": null,
+        "x": 229.0,
+        "y": -82.0,
+        "size": 33.5,
+        "printname": "Output",
+        "key": "6/gain",
+        "center": [
+          0.79510309,
+          0.75069638
+        ],
+        "width": 0.045328608247422686,
+        "asset": "darkgold.png"
+      }
+    ],
+    "mounts": [
+      [
+        279.0,
+        -68.0
+      ],
+      [
+        304.0,
+        -68.0
+      ],
+      [
+        279.0,
+        -92.0
+      ],
+      [
+        304.0,
+        -92.0
+      ]
+    ],
+    "places": [
+      [
+        -306.0,
+        -80.0
+      ]
+    ],
+    "status": [
+      -273.0,
+      -78.5
+    ],
+    "pw": 670,
+    "ph": 80,
+    "cy": -80.0,
+    "speakers": [],
+    "ledCenter": [
+      0.14819588,
+      0.74094708
+    ],
+    "ledWidth": 0.022190721649484536,
+    "rockerCenter": [
+      0.1056701,
+      0.74512535
+    ],
+    "frame": {
+      "width": 776,
+      "height": 359,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.brit-silver",
+    "key": "brit-silver",
+    "name": "Brit Silver",
+    "index": 6,
+    "kind": "amp",
+    "w": 714,
+    "h": 278,
+    "d": 242,
+    "W": 750,
+    "H": 353,
+    "skin": "stone",
+    "cloth": "grille",
+    "cap": "darkgold",
+    "face": "c5c4be",
+    "reference": "Marshall Silver Jubilee 2555",
+    "comparison": "Revestimento prateado, tecido preto e moldura de latão inspirados também no estudo de identidade do ibiFX. O pré e a saída têm controles independentes.",
+    "url": "https://www.guitarcenter.com/Marshall/2555X-Silver-Jubilee-100W-Tube-Guitar-Head-1416325125694.gc",
+    "family": "Crunch",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Gain",
+        "value": 1.6,
+        "min": 0.1,
+        "max": 5,
+        "module": 2,
+        "type": "knob",
+        "choices": null,
+        "x": -218.0,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Gain",
+        "key": "2/drive",
+        "center": [
+          0.20933333,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "bass",
+        "label": "Bass",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": -151.57142857142856,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Bass",
+        "key": "4/bass",
+        "center": [
+          0.29790476,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "mid",
+        "label": "Middle",
+        "value": 0.65,
+        "min": 0,
+        "max": 1,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": -85.14285714285714,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Middle",
+        "key": "4/mid",
+        "center": [
+          0.38647619,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "treble",
+        "label": "Treble",
+        "value": 0.55,
+        "min": 0,
+        "max": 1,
+        "module": 4,
+        "type": "knob",
+        "choices": null,
+        "x": -18.714285714285722,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Treble",
+        "key": "4/treble",
+        "center": [
+          0.47504762,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "presence",
+        "label": "Presence",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 6,
+        "type": "knob",
+        "choices": null,
+        "x": 47.71428571428572,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Presence",
+        "key": "6/presence",
+        "center": [
+          0.56361905,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "sag",
+        "label": "Sag",
+        "value": 0.3,
+        "min": 0,
+        "max": 1,
+        "module": 6,
+        "type": "knob",
+        "choices": null,
+        "x": 114.14285714285717,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Sag",
+        "key": "6/sag",
+        "center": [
+          0.65219048,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Power Master",
+        "value": 2,
+        "min": 0,
+        "max": 4,
+        "module": 5,
+        "type": "knob",
+        "choices": null,
+        "x": 180.57142857142856,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Power Master",
+        "key": "5/gain",
+        "center": [
+          0.7407619,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      },
+      {
+        "id": "gain",
+        "label": "Output",
+        "value": 1.04,
+        "min": 0,
+        "max": 2.6,
+        "module": 7,
+        "type": "knob",
+        "choices": null,
+        "x": 247.0,
+        "y": -79.0,
+        "size": 33.5,
+        "printname": "Output",
+        "key": "7/gain",
+        "center": [
+          0.82933333,
+          0.74645892
+        ],
+        "width": 0.046900000000000004,
+        "asset": "darkgold.png"
+      }
+    ],
+    "mounts": [
+      [
+        300.0,
+        -77.0
+      ]
+    ],
+    "places": [
+      [
+        -304.0,
+        -77.0
+      ]
+    ],
+    "status": [
+      -271.0,
+      -75.5
+    ],
+    "pw": 666,
+    "ph": 80,
+    "cy": -77.0,
+    "speakers": [],
+    "ledCenter": [
+      0.13866667,
+      0.73654391
+    ],
+    "ledWidth": 0.022959999999999998,
+    "rockerCenter": [
+      0.09466667,
+      0.7407932
+    ],
+    "frame": {
+      "width": 750,
+      "height": 353,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.nam",
+    "key": "nam",
+    "name": "NAM Model",
+    "index": 7,
+    "kind": "amp",
+    "w": 436,
+    "h": 154,
+    "d": 191,
+    "W": 472,
+    "H": 229,
+    "skin": "charcoal",
+    "cloth": "vent",
+    "cap": "nickel",
+    "face": "20272a",
+    "reference": "Neural Amp Modeler • módulo virtual",
+    "comparison": "Desenho próprio para capturas mono. Input e Output cobrem ±24 dB. O visor indica a função do módulo e não carrega arquivos de áudio.",
+    "url": "https://github.com/Logx10/IbiFX/blob/8cfd6d3b685ddb6484c196a1cc45f39fcec069e5/models/README.md",
+    "family": "Neural",
+    "controls": [
+      {
+        "id": "input",
+        "label": "Input",
+        "value": 0,
+        "min": -24,
+        "max": 24,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -111,
+        "y": -2,
+        "size": 45,
+        "printname": "Input",
+        "key": "0/input",
+        "center": [
+          0.26483051,
+          0.49126638
+        ],
+        "width": 0.10010593220338983,
+        "asset": "nickel.png"
+      },
+      {
+        "id": "output",
+        "label": "Output",
+        "value": 0,
+        "min": -24,
+        "max": 24,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 111,
+        "y": -2,
+        "size": 45,
+        "printname": "Output",
+        "key": "0/output",
+        "center": [
+          0.73516949,
+          0.49126638
+        ],
+        "width": 0.10010593220338983,
+        "asset": "nickel.png"
+      }
+    ],
+    "mounts": [
+      [
+        -176.0,
+        0
+      ]
+    ],
+    "places": [],
+    "status": [
+      176.0,
+      0
+    ],
+    "pw": 398,
+    "ph": 116,
+    "cy": 0,
+    "speakers": [],
+    "ledCenter": [
+      0.87288136,
+      0.48253275
+    ],
+    "ledWidth": 0.03648305084745763,
+    "rockerCenter": null,
+    "frame": {
+      "width": 472,
+      "height": 229,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.ironheart-120",
+    "key": "ironheart-120",
+    "name": "Ironheart 120",
+    "index": 8,
+    "kind": "amp",
+    "w": 768,
+    "h": 317,
+    "d": 273,
+    "W": 804,
+    "H": 397,
+    "skin": "dark",
+    "cloth": "vent",
+    "cap": "iron",
+    "face": "25272b",
+    "reference": "Laney Ironheart IRT120H",
+    "comparison": "O painel completo reúne 21 parâmetros de pré e 7 de potência. Clean compartilha a equalização de Rhythm. Lead tem prioridade e as seis funções pull aparecem em chaves individuais.",
+    "url": "https://www.laney.co.uk/discontinued/irt120h",
+    "family": "High gain",
+    "controls": [
+      {
+        "id": "lead",
+        "label": "Channel",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Cln/Rhy",
+          "Lead"
+        ],
+        "x": -322.0,
+        "y": -49.5,
+        "size": 16.56,
+        "printname": "Channel",
+        "key": "0/lead",
+        "center": [
+          0.09950249,
+          0.64483627
+        ],
+        "width": 0.027462686567164177,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "clean",
+        "label": "Clean / Rhythm",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Rhythm",
+          "Clean"
+        ],
+        "x": -286.0,
+        "y": -49.5,
+        "size": 16.56,
+        "printname": "Cln/Rhy",
+        "key": "0/clean",
+        "center": [
+          0.14427861,
+          0.64483627
+        ],
+        "width": 0.027462686567164177,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "boostEnabled",
+        "label": "Boost On",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": -338.0,
+        "y": -109.5,
+        "size": 16.56,
+        "printname": "Boost On",
+        "key": "0/boostEnabled",
+        "center": [
+          0.07960199,
+          0.79596977
+        ],
+        "width": 0.027462686567164177,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "boost",
+        "label": "Pre-Boost",
+        "value": 0.3,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -300.0,
+        "y": -109.5,
+        "size": 23,
+        "printname": "Pre-Boost",
+        "key": "0/boost",
+        "center": [
+          0.12686567,
+          0.79596977
+        ],
+        "width": 0.030037313432835822,
+        "asset": "iron.png"
+      },
+      {
+        "id": "cleanVolume",
+        "label": "Clean Volume",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -260.0,
+        "y": -109.5,
+        "size": 23,
+        "printname": "Clean Vol",
+        "key": "0/cleanVolume",
+        "center": [
+          0.17661692,
+          0.79596977
+        ],
+        "width": 0.030037313432835822,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmGain",
+        "label": "Rhythm Gain",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -201.0,
+        "y": -46.5,
+        "size": 24,
+        "printname": "Gain",
+        "key": "0/rhythmGain",
+        "center": [
+          0.25,
+          0.6372796
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmBass",
+        "label": "Rhythm Bass",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -160.0,
+        "y": -46.5,
+        "size": 24,
+        "printname": "Bass",
+        "key": "0/rhythmBass",
+        "center": [
+          0.30099502,
+          0.6372796
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmMid",
+        "label": "Rhythm Middle",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -119.0,
+        "y": -46.5,
+        "size": 24,
+        "printname": "Middle",
+        "key": "0/rhythmMid",
+        "center": [
+          0.35199005,
+          0.6372796
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmTreble",
+        "label": "Rhythm Treble",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -78.0,
+        "y": -46.5,
+        "size": 24,
+        "printname": "Treble",
+        "key": "0/rhythmTreble",
+        "center": [
+          0.40298507,
+          0.6372796
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmDeep",
+        "label": "Rhythm Deep",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": -37.0,
+        "y": -46.5,
+        "size": 17.28,
+        "printname": "Deep",
+        "key": "0/rhythmDeep",
+        "center": [
+          0.4539801,
+          0.6372796
+        ],
+        "width": 0.028656716417910448,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "rhythmMidShift",
+        "label": "Rhythm Mid Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 4.0,
+        "y": -46.5,
+        "size": 17.28,
+        "printname": "Mid Shift",
+        "key": "0/rhythmMidShift",
+        "center": [
+          0.50497512,
+          0.6372796
+        ],
+        "width": 0.028656716417910448,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "rhythmTrebleShift",
+        "label": "Rhythm Treble Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 45.0,
+        "y": -46.5,
+        "size": 17.28,
+        "printname": "T Shift",
+        "key": "0/rhythmTrebleShift",
+        "center": [
+          0.55597015,
+          0.6372796
+        ],
+        "width": 0.028656716417910448,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "rhythmVolume",
+        "label": "Rhythm Volume",
+        "value": 0.35,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 86.0,
+        "y": -46.5,
+        "size": 24,
+        "printname": "Volume",
+        "key": "0/rhythmVolume",
+        "center": [
+          0.60696517,
+          0.6372796
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadGain",
+        "label": "Lead Gain",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -201.0,
+        "y": -109.5,
+        "size": 24,
+        "printname": "Gain",
+        "key": "0/leadGain",
+        "center": [
+          0.25,
+          0.79596977
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadBass",
+        "label": "Lead Bass",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -160.0,
+        "y": -109.5,
+        "size": 24,
+        "printname": "Bass",
+        "key": "0/leadBass",
+        "center": [
+          0.30099502,
+          0.79596977
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadMid",
+        "label": "Lead Middle",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -119.0,
+        "y": -109.5,
+        "size": 24,
+        "printname": "Middle",
+        "key": "0/leadMid",
+        "center": [
+          0.35199005,
+          0.79596977
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadTreble",
+        "label": "Lead Treble",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -78.0,
+        "y": -109.5,
+        "size": 24,
+        "printname": "Treble",
+        "key": "0/leadTreble",
+        "center": [
+          0.40298507,
+          0.79596977
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadDeep",
+        "label": "Lead Deep",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": -37.0,
+        "y": -109.5,
+        "size": 17.28,
+        "printname": "Deep",
+        "key": "0/leadDeep",
+        "center": [
+          0.4539801,
+          0.79596977
+        ],
+        "width": 0.028656716417910448,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "leadMidShift",
+        "label": "Lead Mid Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 4.0,
+        "y": -109.5,
+        "size": 17.28,
+        "printname": "Mid Shift",
+        "key": "0/leadMidShift",
+        "center": [
+          0.50497512,
+          0.79596977
+        ],
+        "width": 0.028656716417910448,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "leadTrebleShift",
+        "label": "Lead Treble Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 45.0,
+        "y": -109.5,
+        "size": 17.28,
+        "printname": "T Shift",
+        "key": "0/leadTrebleShift",
+        "center": [
+          0.55597015,
+          0.79596977
+        ],
+        "width": 0.028656716417910448,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "leadVolume",
+        "label": "Lead Volume",
+        "value": 0.32,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 86.0,
+        "y": -109.5,
+        "size": 24,
+        "printname": "Volume",
+        "key": "0/leadVolume",
+        "center": [
+          0.60696517,
+          0.79596977
+        ],
+        "width": 0.03134328358208956,
+        "asset": "iron.png"
+      },
+      {
+        "id": "dynamics",
+        "label": "Dynamics",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "type": "knob",
+        "choices": null,
+        "x": 157.0,
+        "y": -46.5,
+        "size": 25,
+        "printname": "Dynamics",
+        "key": "1/dynamics",
+        "center": [
+          0.69527363,
+          0.6372796
+        ],
+        "width": 0.03264925373134328,
+        "asset": "iron.png"
+      },
+      {
+        "id": "tone",
+        "label": "Tone",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "type": "knob",
+        "choices": null,
+        "x": 205.0,
+        "y": -46.5,
+        "size": 25,
+        "printname": "Tone",
+        "key": "1/tone",
+        "center": [
+          0.75497512,
+          0.6372796
+        ],
+        "width": 0.03264925373134328,
+        "asset": "iron.png"
+      },
+      {
+        "id": "reverbEnabled",
+        "label": "Reverb On",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 157.0,
+        "y": -109.5,
+        "size": 18.0,
+        "printname": "Rev On",
+        "key": "1/reverbEnabled",
+        "center": [
+          0.69527363,
+          0.79596977
+        ],
+        "width": 0.029850746268656716,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "reverb",
+        "label": "Reverb",
+        "value": 0.15,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "type": "knob",
+        "choices": null,
+        "x": 205.0,
+        "y": -109.5,
+        "size": 25,
+        "printname": "Reverb",
+        "key": "1/reverb",
+        "center": [
+          0.75497512,
+          0.79596977
+        ],
+        "width": 0.03264925373134328,
+        "asset": "iron.png"
+      },
+      {
+        "id": "watts",
+        "label": "Watts",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "type": "knob",
+        "choices": null,
+        "x": 253.0,
+        "y": -46.5,
+        "size": 25,
+        "printname": "Watts",
+        "key": "1/watts",
+        "center": [
+          0.81467662,
+          0.6372796
+        ],
+        "width": 0.03264925373134328,
+        "asset": "iron.png"
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 320.0,
+        "y": -109.5,
+        "size": 18.0,
+        "printname": "Power",
+        "key": "1/power",
+        "center": [
+          0.89800995,
+          0.79596977
+        ],
+        "width": 0.029850746268656716,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "play",
+        "label": "Standby / Play",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "type": "switch",
+        "choices": [
+          "Standby",
+          "Play"
+        ],
+        "x": 275.0,
+        "y": -109.5,
+        "size": 18.0,
+        "printname": "Play",
+        "key": "1/play",
+        "center": [
+          0.8420398,
+          0.79596977
+        ],
+        "width": 0.029850746268656716,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      }
+    ],
+    "mounts": [
+      [
+        313.0,
+        -46.5
+      ]
+    ],
+    "places": [],
+    "status": [
+      -344.0,
+      -22.5
+    ],
+    "pw": 720,
+    "ph": 136,
+    "cy": -70.5,
+    "speakers": [],
+    "ledCenter": [
+      0.0721393,
+      0.5768262
+    ],
+    "ledWidth": 0.015808457711442785,
+    "rockerCenter": null,
+    "frame": {
+      "width": 804,
+      "height": 397,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "amp.ironheart-preamp",
+    "key": "ironheart-preamp",
+    "name": "Ironheart Preamp",
+    "index": 9,
+    "kind": "amp",
+    "w": 646,
+    "h": 184,
+    "d": 205,
+    "W": 682,
+    "H": 240,
+    "skin": "charcoal",
+    "cloth": "vent",
+    "cap": "iron",
+    "face": "26282b",
+    "reference": "Laney IRT120H • seção de pré",
+    "comparison": "Formato de módulo para a etapa anterior ao loop. Reúne os 21 parâmetros de entrada, seleção, ganho, EQ e volumes do pré.",
+    "url": "https://www.laney.co.uk/discontinued/irt120h",
+    "family": "Pré-amplificador",
+    "controls": [
+      {
+        "id": "lead",
+        "label": "Channel",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Cln/Rhy",
+          "Lead"
+        ],
+        "x": -261.0,
+        "y": 21,
+        "size": 16.56,
+        "printname": "Channel",
+        "key": "0/lead",
+        "center": [
+          0.11730205,
+          0.39583333
+        ],
+        "width": 0.03237536656891495,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "clean",
+        "label": "Clean / Rhythm",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Rhythm",
+          "Clean"
+        ],
+        "x": -225.0,
+        "y": 21,
+        "size": 16.56,
+        "printname": "Cln/Rhy",
+        "key": "0/clean",
+        "center": [
+          0.17008798,
+          0.39583333
+        ],
+        "width": 0.03237536656891495,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "boostEnabled",
+        "label": "Boost On",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": -277.0,
+        "y": -39,
+        "size": 16.56,
+        "printname": "Boost On",
+        "key": "0/boostEnabled",
+        "center": [
+          0.09384164,
+          0.64583333
+        ],
+        "width": 0.03237536656891495,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "boost",
+        "label": "Pre-Boost",
+        "value": 0.3,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -239.0,
+        "y": -39,
+        "size": 23,
+        "printname": "Pre-Boost",
+        "key": "0/boost",
+        "center": [
+          0.14956012,
+          0.64583333
+        ],
+        "width": 0.03541055718475074,
+        "asset": "iron.png"
+      },
+      {
+        "id": "cleanVolume",
+        "label": "Clean Volume",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -199.0,
+        "y": -39,
+        "size": 23,
+        "printname": "Clean Vol",
+        "key": "0/cleanVolume",
+        "center": [
+          0.20821114,
+          0.64583333
+        ],
+        "width": 0.03541055718475074,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmGain",
+        "label": "Rhythm Gain",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -140.0,
+        "y": 24,
+        "size": 26,
+        "printname": "Gain",
+        "key": "0/rhythmGain",
+        "center": [
+          0.29472141,
+          0.38333333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmBass",
+        "label": "Rhythm Bass",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -87.0,
+        "y": 24,
+        "size": 26,
+        "printname": "Bass",
+        "key": "0/rhythmBass",
+        "center": [
+          0.37243402,
+          0.38333333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmMid",
+        "label": "Rhythm Middle",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -34.0,
+        "y": 24,
+        "size": 26,
+        "printname": "Middle",
+        "key": "0/rhythmMid",
+        "center": [
+          0.45014663,
+          0.38333333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmTreble",
+        "label": "Rhythm Treble",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 19.0,
+        "y": 24,
+        "size": 26,
+        "printname": "Treble",
+        "key": "0/rhythmTreble",
+        "center": [
+          0.52785924,
+          0.38333333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "rhythmDeep",
+        "label": "Rhythm Deep",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 72.0,
+        "y": 24,
+        "size": 18.72,
+        "printname": "Deep",
+        "key": "0/rhythmDeep",
+        "center": [
+          0.60557185,
+          0.38333333
+        ],
+        "width": 0.036598240469208204,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "rhythmMidShift",
+        "label": "Rhythm Mid Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 125.0,
+        "y": 24,
+        "size": 18.72,
+        "printname": "Mid Shift",
+        "key": "0/rhythmMidShift",
+        "center": [
+          0.68328446,
+          0.38333333
+        ],
+        "width": 0.036598240469208204,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "rhythmTrebleShift",
+        "label": "Rhythm Treble Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 178.0,
+        "y": 24,
+        "size": 18.72,
+        "printname": "T Shift",
+        "key": "0/rhythmTrebleShift",
+        "center": [
+          0.76099707,
+          0.38333333
+        ],
+        "width": 0.036598240469208204,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "rhythmVolume",
+        "label": "Rhythm Volume",
+        "value": 0.35,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 231.0,
+        "y": 24,
+        "size": 26,
+        "printname": "Volume",
+        "key": "0/rhythmVolume",
+        "center": [
+          0.83870968,
+          0.38333333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadGain",
+        "label": "Lead Gain",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -140.0,
+        "y": -39,
+        "size": 26,
+        "printname": "Gain",
+        "key": "0/leadGain",
+        "center": [
+          0.29472141,
+          0.64583333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadBass",
+        "label": "Lead Bass",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -87.0,
+        "y": -39,
+        "size": 26,
+        "printname": "Bass",
+        "key": "0/leadBass",
+        "center": [
+          0.37243402,
+          0.64583333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadMid",
+        "label": "Lead Middle",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -34.0,
+        "y": -39,
+        "size": 26,
+        "printname": "Middle",
+        "key": "0/leadMid",
+        "center": [
+          0.45014663,
+          0.64583333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadTreble",
+        "label": "Lead Treble",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 19.0,
+        "y": -39,
+        "size": 26,
+        "printname": "Treble",
+        "key": "0/leadTreble",
+        "center": [
+          0.52785924,
+          0.64583333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      },
+      {
+        "id": "leadDeep",
+        "label": "Lead Deep",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 72.0,
+        "y": -39,
+        "size": 18.72,
+        "printname": "Deep",
+        "key": "0/leadDeep",
+        "center": [
+          0.60557185,
+          0.64583333
+        ],
+        "width": 0.036598240469208204,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "leadMidShift",
+        "label": "Lead Mid Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 125.0,
+        "y": -39,
+        "size": 18.72,
+        "printname": "Mid Shift",
+        "key": "0/leadMidShift",
+        "center": [
+          0.68328446,
+          0.64583333
+        ],
+        "width": 0.036598240469208204,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "leadTrebleShift",
+        "label": "Lead Treble Shift",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 178.0,
+        "y": -39,
+        "size": 18.72,
+        "printname": "T Shift",
+        "key": "0/leadTrebleShift",
+        "center": [
+          0.76099707,
+          0.64583333
+        ],
+        "width": 0.036598240469208204,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "leadVolume",
+        "label": "Lead Volume",
+        "value": 0.32,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 231.0,
+        "y": -39,
+        "size": 26,
+        "printname": "Volume",
+        "key": "0/leadVolume",
+        "center": [
+          0.83870968,
+          0.64583333
+        ],
+        "width": 0.04002932551319648,
+        "asset": "iron.png"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": [
+      -283.0,
+      48
+    ],
+    "pw": 598,
+    "ph": 136,
+    "cy": 0,
+    "speakers": [],
+    "ledCenter": [
+      0.08504399,
+      0.28333333
+    ],
+    "ledWidth": 0.018636363636363635,
+    "rockerCenter": null,
+    "frame": {
+      "width": 682,
+      "height": 240,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "rack.ironheart-master",
+    "key": "ironheart-master",
+    "name": "Ironheart Master",
+    "index": 10,
+    "kind": "rack",
+    "w": 554,
+    "h": 144,
+    "d": 202,
+    "W": 590,
+    "H": 200,
+    "skin": "charcoal",
+    "cloth": "vent",
+    "cap": "iron",
+    "face": "25272b",
+    "reference": "Laney IRT120H • seção master",
+    "comparison": "Módulo de potência que o projeto classifica como rack. Dynamics, Tone, reverb, Watts, Power e Standby/Play ficam disponíveis depois do loop.",
+    "url": "https://www.laney.co.uk/discontinued/irt120h",
+    "family": "Potência em rack",
+    "controls": [
+      {
+        "id": "dynamics",
+        "label": "Dynamics",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -153,
+        "y": -5,
+        "size": 33,
+        "printname": "Dynamics",
+        "key": "0/dynamics",
+        "center": [
+          0.24067797,
+          0.505
+        ],
+        "width": 0.05872881355932203,
+        "asset": "iron.png"
+      },
+      {
+        "id": "tone",
+        "label": "Tone",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": -97,
+        "y": -5,
+        "size": 33,
+        "printname": "Tone",
+        "key": "0/tone",
+        "center": [
+          0.33559322,
+          0.505
+        ],
+        "width": 0.05872881355932203,
+        "asset": "iron.png"
+      },
+      {
+        "id": "reverbEnabled",
+        "label": "Reverb On",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": -41,
+        "y": -5,
+        "size": 23.759999999999998,
+        "printname": "Rev On",
+        "key": "0/reverbEnabled",
+        "center": [
+          0.43050847,
+          0.505
+        ],
+        "width": 0.05369491525423728,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "reverb",
+        "label": "Reverb",
+        "value": 0.15,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 15,
+        "y": -5,
+        "size": 33,
+        "printname": "Reverb",
+        "key": "0/reverb",
+        "center": [
+          0.52542373,
+          0.505
+        ],
+        "width": 0.05872881355932203,
+        "asset": "iron.png"
+      },
+      {
+        "id": "watts",
+        "label": "Watts",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "knob",
+        "choices": null,
+        "x": 71,
+        "y": -5,
+        "size": 33,
+        "printname": "Watts",
+        "key": "0/watts",
+        "center": [
+          0.62033898,
+          0.505
+        ],
+        "width": 0.05872881355932203,
+        "asset": "iron.png"
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Off",
+          "On"
+        ],
+        "x": 127,
+        "y": -5,
+        "size": 23.759999999999998,
+        "printname": "Power",
+        "key": "0/power",
+        "center": [
+          0.71525424,
+          0.505
+        ],
+        "width": 0.05369491525423728,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      },
+      {
+        "id": "play",
+        "label": "Standby / Play",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "switch",
+        "choices": [
+          "Standby",
+          "Play"
+        ],
+        "x": 183,
+        "y": -5,
+        "size": 23.759999999999998,
+        "printname": "Play",
+        "key": "0/play",
+        "center": [
+          0.81016949,
+          0.505
+        ],
+        "width": 0.05369491525423728,
+        "asset": [
+          "toggle-off.png",
+          "toggle-on.png"
+        ]
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": [
+      -221.0,
+      0
+    ],
+    "pw": 510,
+    "ph": 109,
+    "cy": 0,
+    "speakers": [],
+    "ledCenter": [
+      0.12542373,
+      0.48
+    ],
+    "ledWidth": 0.0291864406779661,
+    "rockerCenter": null,
+    "frame": {
+      "width": 590,
+      "height": 200,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "cab.factory.brit-4x12",
+    "key": "brit-4x12",
+    "name": "Brit 4×12",
+    "index": 11,
+    "kind": "cab",
+    "w": 760,
+    "h": 748,
+    "d": 353,
+    "W": 856,
+    "H": 804,
+    "skin": "vinyl",
+    "cloth": "grille",
+    "cap": "gold",
+    "face": "d7bd88",
+    "reference": "4×12 britânica • referência visual 1960A",
+    "comparison": "Quatro cones e cantoneiras pretas. A caixa corresponde à IR sintética Brit 4x12.wav. O desenho é uma interpretação de frente reta.",
+    "url": "https://www.gear4music.ie/Guitar-and-Bass/Marshall-1960A-4x12-Cabinet/MFR",
+    "family": "Caixa de fábrica",
+    "controls": [
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "mix",
+        "choices": null,
+        "key": "0/mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -169,
+        170
+      ],
+      [
+        169,
+        170
+      ],
+      [
+        -169,
+        -170
+      ],
+      [
+        169,
+        -170
+      ]
+    ],
+    "frame": {
+      "width": 856,
+      "height": 804,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "cab.factory.open-1x12",
+    "key": "open-1x12",
+    "name": "Open 1×12",
+    "index": 12,
+    "kind": "cab",
+    "w": 580,
+    "h": 478,
+    "d": 267,
+    "W": 616,
+    "H": 553,
+    "skin": "green",
+    "cloth": "silver",
+    "cap": "ivory",
+    "face": "dfd6c1",
+    "reference": "1×12 americana aberta • referência visual",
+    "comparison": "Um falante, tecido prateado e traseira aberta com cesto e ímã visíveis. A IR sintética do projeto se chama Open 1x12.wav.",
+    "url": "https://foundsound.com.au/products/26966",
+    "family": "Caixa de fábrica",
+    "controls": [
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "mix",
+        "choices": null,
+        "key": "0/mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        0,
+        0
+      ]
+    ],
+    "frame": {
+      "width": 616,
+      "height": 553,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX"
+  },
+  {
+    "id": "visual.v30-4x12",
+    "key": "v30-4x12",
+    "name": "V30 4×12",
+    "index": 13,
+    "kind": "cab",
+    "w": 777,
+    "h": 761,
+    "d": 361,
+    "W": 873,
+    "H": 817,
+    "skin": "dark",
+    "cloth": "cloth",
+    "cap": "nickel",
+    "face": "bfbeb6",
+    "reference": "4×12 de alto ganho • referência visual",
+    "comparison": "Variação para bibliotecas pessoais de IR, com caixa reforçada e coroa metálica. A referência V30 aparece na documentação do projeto. Sem captura ou WAV incluído.",
+    "url": "https://www.sweetwater.com/store/detail/RectCab412ST--mesa-boogie-rectifier-standard-4x12-inch-240-watt-4x12-inch-straight-extension-cabinet",
+    "family": "Caixa extra",
+    "controls": [
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "mix",
+        "choices": null,
+        "key": "0/mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -171,
+        171
+      ],
+      [
+        171,
+        171
+      ],
+      [
+        -171,
+        -171
+      ],
+      [
+        171,
+        -171
+      ]
+    ],
+    "frame": {
+      "width": 873,
+      "height": 817,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "extra"
+  },
+  {
+    "id": "visual.studio-2x12",
+    "key": "studio-2x12",
+    "name": "Studio 2×12",
+    "index": 14,
+    "kind": "cab",
+    "w": 724,
+    "h": 501,
+    "d": 300,
+    "W": 820,
+    "H": 557,
+    "skin": "ox",
+    "cloth": "wine",
+    "cap": "ivory",
+    "face": "c49c58",
+    "reference": "2×12 boutique • referência visual V212",
+    "comparison": "Duas unidades lado a lado sob tecido vinho com trama em losangos. Modelo genérico para uma IR que você importar. Sem WAV incluído.",
+    "url": "https://www.voxamps.co.uk/products/v212c",
+    "family": "Caixa extra",
+    "controls": [
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "type": "mix",
+        "choices": null,
+        "key": "0/mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -161,
+        -40
+      ],
+      [
+        161,
+        -40
+      ]
+    ],
+    "frame": {
+      "width": 820,
+      "height": 557,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "extra"
+  }
+]

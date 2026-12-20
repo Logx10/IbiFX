@@ -1,0 +1,2223 @@
+[
+  {
+    "index": 0,
+    "id": "stomp.gate",
+    "key": "gate",
+    "name": "Noise Gate",
+    "w": 74,
+    "h": 122,
+    "kind": "step",
+    "base": "e4e4e2",
+    "ink": "19242c",
+    "accent": "50bdba",
+    "cap": "porcelain",
+    "reference": "BOSS NS-2",
+    "comparison": "O painel escuro e a carcaça clara lembram o NS-2. O ibiFX expõe Threshold e Release. O LED Reduction fica apagado até o motor fornecer esse estado.",
+    "url": "https://www.boss.info/global/products/ns-2/",
+    "controls": [
+      {
+        "id": "threshold",
+        "label": "Threshold",
+        "value": 0.005,
+        "min": 0,
+        "max": 0.05,
+        "module": 0,
+        "x": -7.5,
+        "y": 27,
+        "size": 16,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.4166667,
+          0.2384615
+        ],
+        "width": 0.18666666666666668,
+        "height": 0.12923076923076923
+      },
+      {
+        "id": "release",
+        "label": "Release",
+        "value": 0.15,
+        "min": 0.01,
+        "max": 1,
+        "module": 0,
+        "x": 18.5,
+        "y": 27,
+        "size": 16,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.7055556,
+          0.2384615
+        ],
+        "width": 0.18666666666666668,
+        "height": 0.12923076923076923
+      }
+    ],
+    "deck": 49,
+    "rubber": 86,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      102
+    ],
+    "reduction": [
+      -27,
+      27
+    ],
+    "jack": 54,
+    "W": 90,
+    "H": 130,
+    "statusLed": [
+      0.5,
+      0.0846154
+    ],
+    "footCenter": [
+      0.5,
+      0.8153846
+    ],
+    "unlitLeds": [
+      [
+        0.2,
+        0.2384615
+      ]
+    ],
+    "ledDiameter": 0.0911111111111111,
+    "footWidth": 0.22977777777777778,
+    "family": "Dinâmica"
+  },
+  {
+    "index": 1,
+    "id": "stomp.orange-squeeze",
+    "key": "orange-squeeze",
+    "name": "Orange Squeeze",
+    "w": 69,
+    "h": 116,
+    "kind": "compact",
+    "base": "de4c1c",
+    "ink": "251e1b",
+    "accent": "ffce72",
+    "cap": "bakelite",
+    "reference": "MXR Dyna Comp M102",
+    "comparison": "Dois comandos de compressão. O vermelho do Dyna Comp passa a laranja queimado, com linhas que se comprimem em torno do acionador.",
+    "url": "https://www.jimdunlop.com/content/manuals/M102.pdf",
+    "controls": [
+      {
+        "id": "sensitivity",
+        "label": "Sensitivity",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -15.456,
+        "y": 25,
+        "size": 21,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.3181647,
+          0.233871
+        ],
+        "width": 0.25941176470588234,
+        "height": 0.1778225806451613
+      },
+      {
+        "id": "output",
+        "label": "Output",
+        "value": 0.85,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 15.456,
+        "y": 25,
+        "size": 21,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.6818353,
+          0.233871
+        ],
+        "width": 0.25941176470588234,
+        "height": 0.1778225806451613
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      95
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 85,
+    "H": 124,
+    "statusLed": [
+      0.5,
+      0.0887097
+    ],
+    "footCenter": [
+      0.5,
+      0.7983871
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.09647058823529411,
+    "footWidth": 0.25882352941176473,
+    "family": "Dinâmica"
+  },
+  {
+    "index": 2,
+    "id": "stomp.iron-clamp",
+    "key": "iron-clamp",
+    "name": "Iron Clamp",
+    "w": 80,
+    "h": 124,
+    "kind": "industrial",
+    "base": "292e36",
+    "ink": "efe8d6",
+    "accent": "d2aa66",
+    "cap": "nickel",
+    "reference": "Projeto próprio do ibiFX",
+    "comparison": "O Blend paralelo orienta o desenho de duas garras. O Compressor Plus e o Ego são referências de categoria, sem equivalência direta de circuito.",
+    "url": "https://www.musicradar.com/news/keeley-updates-the-most-popular-boutique-compressor-pedal-in-the-world",
+    "controls": [
+      {
+        "id": "sensitivity",
+        "label": "Sensitivity",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -23.84,
+        "y": 29,
+        "size": 17,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.2516667,
+          0.25
+        ],
+        "width": 0.1859375,
+        "height": 0.13522727272727275
+      },
+      {
+        "id": "blend",
+        "label": "Blend",
+        "value": 0.416345673,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 29,
+        "size": 17,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.25
+        ],
+        "width": 0.1859375,
+        "height": 0.13522727272727275
+      },
+      {
+        "id": "output",
+        "label": "Output",
+        "value": 0.673330856,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 23.84,
+        "y": 29,
+        "size": 17,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.7483333,
+          0.25
+        ],
+        "width": 0.1859375,
+        "height": 0.13522727272727275
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      103
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 96,
+    "H": 132,
+    "statusLed": [
+      0.5,
+      0.0833333
+    ],
+    "footCenter": [
+      0.5,
+      0.8106061
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.08541666666666665,
+    "footWidth": 0.22916666666666666,
+    "family": "Dinâmica"
+  },
+  {
+    "index": 3,
+    "id": "stomp.clean-boost",
+    "key": "clean-boost",
+    "name": "Clean Boost",
+    "w": 65,
+    "h": 111,
+    "kind": "compact",
+    "base": "f1e7cb",
+    "ink": "1d2629",
+    "accent": "b37a28",
+    "cap": "bakelite",
+    "reference": "MXR Micro Amp M133",
+    "comparison": "O gabinete marfim e o único Gain grande vêm do conceito do Micro Amp. O anel graduado e os raios dourados são próprios da série.",
+    "url": "https://www.jimdunlop.com/content/manuals/M133.pdf",
+    "controls": [
+      {
+        "id": "gain",
+        "label": "Gain",
+        "value": 0.5061992746384841,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 29,
+        "size": 29,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.2773109
+        ],
+        "width": 0.37592592592592594,
+        "height": 0.2558823529411765
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      63
+    ],
+    "foot": [
+      0,
+      92
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 81,
+    "H": 119,
+    "statusLed": [
+      0.5,
+      0.5630252
+    ],
+    "footCenter": [
+      0.5,
+      0.8067227
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.10123456790123456,
+    "footWidth": 0.2716049382716049,
+    "family": "Boost"
+  },
+  {
+    "index": 4,
+    "id": "stomp.green-screamer",
+    "key": "green-screamer",
+    "name": "Green Screamer",
+    "w": 78,
+    "h": 129,
+    "kind": "tube",
+    "base": "008656",
+    "ink": "fff2cd",
+    "accent": "cce878",
+    "cap": "fluted",
+    "reference": "Ibanez TS808",
+    "comparison": "Drive, Tone e Level correspondem aos três controles do TS808. O Low Cut de 20 a 900 Hz do ibiFX ocupa a quarta posição.",
+    "url": "https://www.ibanez.com/na/products/detail/ts808_99.html",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Drive",
+        "value": 0.25,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "x": -16,
+        "y": 23,
+        "size": 15.6,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.3297872,
+          0.1970803
+        ],
+        "width": 0.17425531914893616,
+        "height": 0.11956204379562044
+      },
+      {
+        "id": "tone",
+        "label": "Tone",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 2,
+        "x": -16,
+        "y": 50,
+        "size": 15.6,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.3297872,
+          0.3941606
+        ],
+        "width": 0.17425531914893616,
+        "height": 0.11956204379562044
+      },
+      {
+        "id": "gain",
+        "label": "Level",
+        "value": 1.2,
+        "min": 0,
+        "max": 3,
+        "module": 3,
+        "x": 16,
+        "y": 23,
+        "size": 15.6,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.6702128,
+          0.1970803
+        ],
+        "width": 0.17425531914893616,
+        "height": 0.11956204379562044
+      },
+      {
+        "id": "frequency",
+        "label": "Low Cut",
+        "value": 20,
+        "min": 20,
+        "max": 900,
+        "module": 0,
+        "x": 16,
+        "y": 50,
+        "size": 15.6,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.6702128,
+          0.3941606
+        ],
+        "width": 0.17425531914893616,
+        "height": 0.11956204379562044
+      }
+    ],
+    "deck": 68,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      108
+    ],
+    "reduction": null,
+    "jack": 70,
+    "W": 94,
+    "H": 137,
+    "statusLed": [
+      0.5,
+      0.080292
+    ],
+    "footCenter": [
+      0.5,
+      0.8175182
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.08723404255319148,
+    "footWidth": 0.23404255319148937,
+    "family": "Overdrive"
+  },
+  {
+    "index": 5,
+    "id": "stomp.yellow-drive",
+    "key": "yellow-drive",
+    "name": "Yellow Drive",
+    "w": 73,
+    "h": 123,
+    "kind": "step",
+    "base": "f4c121",
+    "ink": "1b2026",
+    "accent": "ac4422",
+    "cap": "nickel",
+    "reference": "BOSS SD-1",
+    "comparison": "Amarelo e disposição triangular, com Tone ao centro. O patim de borracha inclui o acionador metálico da família.",
+    "url": "https://www.boss.info/us/products/sd-1/",
+    "controls": [
+      {
+        "id": "drive",
+        "label": "Drive",
+        "value": 0.2631578947368421,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 18.8,
+        "y": 22,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.711236,
+          0.1984733
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      },
+      {
+        "id": "tone",
+        "label": "Tone",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 37,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.3129771
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      },
+      {
+        "id": "gain",
+        "label": "Level",
+        "value": 0.4,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "x": -18.8,
+        "y": 22,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.288764,
+          0.1984733
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      }
+    ],
+    "deck": 54,
+    "rubber": 87,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      103
+    ],
+    "reduction": null,
+    "jack": 59,
+    "W": 89,
+    "H": 131,
+    "statusLed": [
+      0.5,
+      0.0839695
+    ],
+    "footCenter": [
+      0.5,
+      0.8167939
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.09213483146067415,
+    "footWidth": 0.23235955056179775,
+    "family": "Overdrive"
+  },
+  {
+    "index": 6,
+    "id": "stomp.black-rodent",
+    "key": "black-rodent",
+    "name": "Black Rodent",
+    "w": 100,
+    "h": 110,
+    "kind": "rails",
+    "base": "1b1b20",
+    "ink": "fff4db",
+    "accent": "e95332",
+    "cap": "fluted",
+    "reference": "Pro Co RAT2",
+    "comparison": "Três controles em linha, caixa preta larga e bordas elevadas. Filter mantém o parâmetro position do motor.",
+    "url": "https://www.bonnersmusic.co.uk/products/pro-co-rat-2-distortion-guitar-effects-pedal",
+    "controls": [
+      {
+        "id": "distortion",
+        "label": "Distortion",
+        "value": 0.35,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -28,
+        "y": 25,
+        "size": 20,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.2586207,
+          0.2457627
+        ],
+        "width": 0.1810344827586207,
+        "height": 0.17796610169491525
+      },
+      {
+        "id": "position",
+        "label": "Filter",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 1,
+        "x": 0,
+        "y": 25,
+        "size": 20,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.2457627
+        ],
+        "width": 0.1810344827586207,
+        "height": 0.17796610169491525
+      },
+      {
+        "id": "gain",
+        "label": "Volume",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 2,
+        "x": 28,
+        "y": 25,
+        "size": 20,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.7413793,
+          0.2457627
+        ],
+        "width": 0.1810344827586207,
+        "height": 0.17796610169491525
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      58
+    ],
+    "foot": [
+      0,
+      89
+    ],
+    "reduction": null,
+    "jack": 43,
+    "W": 116,
+    "H": 118,
+    "statusLed": [
+      0.5,
+      0.5254237
+    ],
+    "footCenter": [
+      0.5,
+      0.7881356
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.07068965517241378,
+    "footWidth": 0.1896551724137931,
+    "family": "Distorção"
+  },
+  {
+    "index": 7,
+    "id": "stomp.round-fuzz",
+    "key": "round-fuzz",
+    "name": "Round Fuzz",
+    "w": 134,
+    "h": 134,
+    "kind": "round",
+    "base": "b52824",
+    "ink": "fce7b8",
+    "accent": "f5ae56",
+    "cap": "bakelite",
+    "reference": "Dallas-Arbiter Fuzz Face",
+    "comparison": "Gabinete circular com Fuzz e Level nas extremidades. Bias, adicional do ibiFX, entra no centro.",
+    "url": "https://stangguitars.com/products/vintage-dallas-arbiter-fuzz-face-1969",
+    "controls": [
+      {
+        "id": "fuzz",
+        "label": "Fuzz",
+        "value": 0.7142857142857143,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -32,
+        "y": 38,
+        "size": 20,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.2866667,
+          0.2957746
+        ],
+        "width": 0.14,
+        "height": 0.147887323943662
+      },
+      {
+        "id": "level",
+        "label": "Level",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 32,
+        "y": 38,
+        "size": 20,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.7133333,
+          0.2957746
+        ],
+        "width": 0.14,
+        "height": 0.147887323943662
+      },
+      {
+        "id": "bias",
+        "label": "Bias",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 46,
+        "size": 20,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.3521127
+        ],
+        "width": 0.14,
+        "height": 0.147887323943662
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      13
+    ],
+    "foot": [
+      0,
+      106
+    ],
+    "reduction": null,
+    "jack": 56,
+    "W": 150,
+    "H": 142,
+    "statusLed": [
+      0.5,
+      0.1197183
+    ],
+    "footCenter": [
+      0.5,
+      0.7746479
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.05466666666666666,
+    "footWidth": 0.14666666666666667,
+    "family": "Fuzz"
+  },
+  {
+    "index": 8,
+    "id": "stomp.orange-turbo",
+    "key": "orange-turbo",
+    "name": "Orange Turbo",
+    "w": 80,
+    "h": 126,
+    "kind": "step",
+    "base": "f96b1f",
+    "ink": "211e20",
+    "accent": "ffd184",
+    "cap": "tangerine",
+    "reference": "BOSS DS-2",
+    "comparison": "O seletor de dois modos divide o painel superior com Dist, Tone e Level. Não há controle remoto na interface.",
+    "url": "https://www.boss.info/br/products/ds-2/",
+    "controls": [
+      {
+        "id": "distortion",
+        "label": "Dist",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -9.1,
+        "y": 27,
+        "size": 12,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.4052083,
+          0.2313433
+        ],
+        "width": 0.13125,
+        "height": 0.09402985074626867
+      },
+      {
+        "id": "tone",
+        "label": "Tone",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 9.1,
+        "y": 27,
+        "size": 12,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5947917,
+          0.2313433
+        ],
+        "width": 0.13125,
+        "height": 0.09402985074626867
+      },
+      {
+        "id": "level",
+        "label": "Level",
+        "value": 0.25,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -27.3,
+        "y": 27,
+        "size": 12,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.215625,
+          0.2313433
+        ],
+        "width": 0.13125,
+        "height": 0.09402985074626867
+      },
+      {
+        "id": "mode",
+        "label": "Turbo",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 27.3,
+        "y": 27,
+        "size": 10,
+        "type": "switch",
+        "choices": [
+          "I",
+          "II"
+        ],
+        "travel": 0,
+        "center": [
+          0.784375,
+          0.2313433
+        ],
+        "width": 0.14583333333333334,
+        "height": 0.1044776119402985
+      }
+    ],
+    "deck": 48,
+    "rubber": 90,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      106
+    ],
+    "reduction": null,
+    "jack": 53,
+    "W": 96,
+    "H": 134,
+    "statusLed": [
+      0.5,
+      0.0820896
+    ],
+    "footCenter": [
+      0.5,
+      0.8208955
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.08541666666666665,
+    "footWidth": 0.21541666666666667,
+    "family": "Distorção"
+  },
+  {
+    "index": 9,
+    "id": "stomp.green-siberian",
+    "key": "green-siberian",
+    "name": "Green Siberian",
+    "w": 103,
+    "h": 130,
+    "kind": "rails",
+    "base": "606339",
+    "ink": "f6e7b6",
+    "accent": "e99c50",
+    "cap": "military",
+    "reference": "Sovtek Big Muff Pi V7C • Green Russian",
+    "comparison": "Verde oliva, laterais dobradas e três controles em triângulo. A estampa de montanhas substitui a inscrição do fabricante.",
+    "url": "https://reverb.com/item/114393-electro-harmonix-sovtek-big-muff-pi-russian-tall-font-90s-green",
+    "controls": [
+      {
+        "id": "sustain",
+        "label": "Sustain",
+        "value": 0.2857142857142857,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 29,
+        "y": 39,
+        "size": 22,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.7436975,
+          0.3115942
+        ],
+        "width": 0.19411764705882353,
+        "height": 0.1673913043478261
+      },
+      {
+        "id": "tone",
+        "label": "Tone",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 24,
+        "size": 22,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.2028986
+        ],
+        "width": 0.19411764705882353,
+        "height": 0.1673913043478261
+      },
+      {
+        "id": "volume",
+        "label": "Volume",
+        "value": 0.6,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -29,
+        "y": 39,
+        "size": 22,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.2563025,
+          0.3115942
+        ],
+        "width": 0.19411764705882353,
+        "height": 0.1673913043478261
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      56
+    ],
+    "foot": [
+      0,
+      105
+    ],
+    "reduction": null,
+    "jack": 55,
+    "W": 119,
+    "H": 138,
+    "statusLed": [
+      0.5,
+      0.4347826
+    ],
+    "footCenter": [
+      0.5,
+      0.7898551
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.06890756302521008,
+    "footWidth": 0.18487394957983194,
+    "family": "Fuzz"
+  },
+  {
+    "index": 10,
+    "id": "stomp.bakersfield-fuzz",
+    "key": "bakersfield-fuzz",
+    "name": "Bakersfield Fuzz",
+    "w": 81,
+    "h": 123,
+    "kind": "metal",
+    "base": "b8b5aa",
+    "ink": "262324",
+    "accent": "943521",
+    "cap": "bakelite",
+    "reference": "Mosrite Fuzz-Rite de silício",
+    "comparison": "A caixa de metal e o par de comandos lembram o Fuzz-Rite. A arte de pôr do sol identifica a versão Bakersfield.",
+    "url": "https://equipboard.com/items/mosrite-fuzzrite",
+    "controls": [
+      {
+        "id": "depth",
+        "label": "Depth",
+        "value": 0.2413793103448276,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -18.144000000000002,
+        "y": 25,
+        "size": 21,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.3129485,
+          0.221374
+        ],
+        "width": 0.22731958762886598,
+        "height": 0.1683206106870229
+      },
+      {
+        "id": "volume",
+        "label": "Volume",
+        "value": 0.75,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 18.144000000000002,
+        "y": 25,
+        "size": 21,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.6870515,
+          0.221374
+        ],
+        "width": 0.22731958762886598,
+        "height": 0.1683206106870229
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      102
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 97,
+    "H": 131,
+    "statusLed": [
+      0.5,
+      0.0839695
+    ],
+    "footCenter": [
+      0.5,
+      0.8091603
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.0845360824742268,
+    "footWidth": 0.2268041237113402,
+    "family": "Fuzz"
+  },
+  {
+    "index": 11,
+    "id": "stomp.chrome-wah",
+    "key": "chrome-wah",
+    "name": "Chrome Wah",
+    "w": 83,
+    "h": 180,
+    "kind": "tread",
+    "base": "575d5a",
+    "ink": "fbedd2",
+    "accent": "45e0cd",
+    "cap": "nickel",
+    "reference": "Ibanez WH10",
+    "comparison": "Prancha articulada, detalhe turquesa e seleção guitarra ou baixo. Depth e Range ficam no topo para uso com o mouse.",
+    "url": "https://equipboard.com/items/ibanez-wh10v1-wah",
+    "controls": [
+      {
+        "id": "position",
+        "label": "Pedal",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 104,
+        "size": 60,
+        "type": "treadle",
+        "choices": null,
+        "travel": 119,
+        "center": [
+          0.5,
+          0.5744681
+        ],
+        "width": 0.6666666666666666,
+        "height": 0.6382978723404256
+      },
+      {
+        "id": "depth",
+        "label": "Depth",
+        "value": 9,
+        "min": 6,
+        "max": 12,
+        "module": 0,
+        "x": -21,
+        "y": 22,
+        "size": 16,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.2878788,
+          0.1382979
+        ],
+        "width": 0.1696969696969697,
+        "height": 0.08936170212765958
+      },
+      {
+        "id": "range",
+        "label": "Range",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 21,
+        "y": 22,
+        "size": 11,
+        "type": "switch",
+        "choices": [
+          "Guitarra",
+          "Baixo"
+        ],
+        "travel": 0,
+        "center": [
+          0.7121212,
+          0.1382979
+        ],
+        "width": 0.1414141414141414,
+        "height": 0.07446808510638298
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      14
+    ],
+    "foot": [
+      0,
+      170
+    ],
+    "reduction": null,
+    "jack": 57,
+    "W": 99,
+    "H": 188,
+    "statusLed": [
+      0.5,
+      0.0957447
+    ],
+    "footCenter": [
+      0.5,
+      0.9255319
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.08282828282828282,
+    "footWidth": 0.16,
+    "family": "Filtro"
+  },
+  {
+    "index": 12,
+    "id": "stomp.orange-swirl",
+    "key": "orange-swirl",
+    "name": "Orange Swirl",
+    "w": 68,
+    "h": 115,
+    "kind": "compact",
+    "base": "f07b1a",
+    "ink": "271e24",
+    "accent": "faca67",
+    "cap": "bakelite",
+    "reference": "MXR Phase 90 Script",
+    "comparison": "A cor e o comando Speed vêm do phaser de um knob. Feedback também aparece porque é ajustável no motor do ibiFX.",
+    "url": "https://www.jimdunlop.com/content/manuals/CSP101SL.pdf",
+    "controls": [
+      {
+        "id": "rate",
+        "label": "Speed",
+        "value": 0.5,
+        "min": 0.1,
+        "max": 8,
+        "module": 0,
+        "x": -15.232000000000001,
+        "y": 25,
+        "size": 21,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.3186667,
+          0.2357724
+        ],
+        "width": 0.2625,
+        "height": 0.17926829268292682
+      },
+      {
+        "id": "feedback",
+        "label": "Feedback",
+        "value": 0,
+        "min": 0,
+        "max": 0.7,
+        "module": 0,
+        "x": 15.232000000000001,
+        "y": 25,
+        "size": 21,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.6813333,
+          0.2357724
+        ],
+        "width": 0.2625,
+        "height": 0.17926829268292682
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      89
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 84,
+    "H": 123,
+    "statusLed": [
+      0.5,
+      0.0894309
+    ],
+    "footCenter": [
+      0.5,
+      0.7560976
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.0976190476190476,
+    "footWidth": 0.2619047619047619,
+    "family": "Modulação"
+  },
+  {
+    "index": 13,
+    "id": "stomp.silver-siren",
+    "key": "silver-siren",
+    "name": "Silver Siren",
+    "w": 106,
+    "h": 119,
+    "kind": "metal",
+    "base": "c0c3bc",
+    "ink": "112e2c",
+    "accent": "00796b",
+    "cap": "fluted",
+    "reference": "Electro-Harmonix Electric Mistress",
+    "comparison": "Caixa metálica, tinta verde e três comandos em linha. O bloco de ondas substitui as inscrições originais.",
+    "url": "https://equipboard.com/items/electro-harmonix-electric-mistress-flanger-filter-matrix",
+    "controls": [
+      {
+        "id": "rate",
+        "label": "Rate",
+        "value": 0.3,
+        "min": 0.07,
+        "max": 10,
+        "module": 0,
+        "x": -31.587999999999997,
+        "y": 29,
+        "size": 19,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.241082,
+          0.2598425
+        ],
+        "width": 0.16352459016393442,
+        "height": 0.15708661417322833
+      },
+      {
+        "id": "range",
+        "label": "Range",
+        "value": 0.7,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 29,
+        "size": 19,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.2598425
+        ],
+        "width": 0.16352459016393442,
+        "height": 0.15708661417322833
+      },
+      {
+        "id": "color",
+        "label": "Color",
+        "value": 0.5,
+        "min": 0,
+        "max": 0.9,
+        "module": 0,
+        "x": 31.587999999999997,
+        "y": 29,
+        "size": 19,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.758918,
+          0.2598425
+        ],
+        "width": 0.16352459016393442,
+        "height": 0.15708661417322833
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      98
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 122,
+    "H": 127,
+    "statusLed": [
+      0.5,
+      0.0866142
+    ],
+    "footCenter": [
+      0.5,
+      0.8031496
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.06721311475409836,
+    "footWidth": 0.18032786885245902,
+    "family": "Modulação"
+  },
+  {
+    "index": 14,
+    "id": "stomp.ensemble-chorus",
+    "key": "ensemble-chorus",
+    "name": "Ensemble Chorus",
+    "w": 141,
+    "h": 107,
+    "kind": "wide",
+    "base": "515650",
+    "ink": "f7ecd6",
+    "accent": "fd9b42",
+    "cap": "nickel",
+    "reference": "BOSS CE-1 Chorus Ensemble",
+    "comparison": "Carcaça horizontal e faixa prateada. O modelo usa Rate, Depth e Mix, com uma única chave de bypass para o chorus.",
+    "url": "https://www.bonedo.de/artikel/boss-ce-1/",
+    "controls": [
+      {
+        "id": "rate",
+        "label": "Rate",
+        "value": 0.8,
+        "min": 0.1,
+        "max": 5,
+        "module": 0,
+        "x": -28,
+        "y": 31,
+        "size": 22,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.3216561,
+          0.3043478
+        ],
+        "width": 0.14713375796178346,
+        "height": 0.20086956521739135
+      },
+      {
+        "id": "depth",
+        "label": "Depth",
+        "value": 1,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 5,
+        "y": 31,
+        "size": 22,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5318471,
+          0.3043478
+        ],
+        "width": 0.14713375796178346,
+        "height": 0.20086956521739135
+      },
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 38,
+        "y": 31,
+        "size": 22,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.7420382,
+          0.3043478
+        ],
+        "width": 0.14713375796178346,
+        "height": 0.20086956521739135
+      }
+    ],
+    "deck": 57,
+    "rubber": 0,
+    "led": [
+      -52,
+      22
+    ],
+    "foot": [
+      42,
+      82
+    ],
+    "reduction": null,
+    "jack": 40,
+    "W": 157,
+    "H": 115,
+    "statusLed": [
+      0.1687898,
+      0.226087
+    ],
+    "footCenter": [
+      0.7675159,
+      0.7478261
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.05222929936305732,
+    "footWidth": 0.14012738853503184,
+    "family": "Modulação"
+  },
+  {
+    "index": 15,
+    "id": "stomp.chapel-reverb",
+    "key": "chapel-reverb",
+    "name": "Chapel Reverb",
+    "w": 84,
+    "h": 124,
+    "kind": "metal",
+    "base": "c6c1b4",
+    "ink": "272127",
+    "accent": "285b95",
+    "cap": "fluted",
+    "reference": "Electro-Harmonix Holy Grail • Hall",
+    "comparison": "No lugar da seleção de tipos e do controle único do original, o ibiFX expõe Decay, Damping e Mix no Hall.",
+    "url": "https://www.ehx.com/products/holy-grail/",
+    "controls": [
+      {
+        "id": "decay",
+        "label": "Decay",
+        "value": 0.8,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -25.032,
+        "y": 29,
+        "size": 17,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.24968,
+          0.25
+        ],
+        "width": 0.17850000000000002,
+        "height": 0.13522727272727275
+      },
+      {
+        "id": "damping",
+        "label": "Damping",
+        "value": 0.45,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 29,
+        "size": 17,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.25
+        ],
+        "width": 0.17850000000000002,
+        "height": 0.13522727272727275
+      },
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 0.3,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 25.032,
+        "y": 29,
+        "size": 17,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.75032,
+          0.25
+        ],
+        "width": 0.17850000000000002,
+        "height": 0.13522727272727275
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      103
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 100,
+    "H": 132,
+    "statusLed": [
+      0.5,
+      0.0833333
+    ],
+    "footCenter": [
+      0.5,
+      0.8106061
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.08199999999999999,
+    "footWidth": 0.22,
+    "family": "Reverb"
+  },
+  {
+    "index": 16,
+    "id": "stomp.seven-band",
+    "key": "seven-band",
+    "name": "Seven Band EQ",
+    "w": 104,
+    "h": 131,
+    "kind": "step",
+    "base": "e3dfd1",
+    "ink": "22282b",
+    "accent": "df6546",
+    "cap": "porcelain",
+    "reference": "BOSS GE-7",
+    "comparison": "Sete frequências de 100 Hz a 6,4 kHz, mais Level. Os oito cursores têm centro em zero e faixa de ±15 dB.",
+    "url": "https://www.boss.info/BR/products/ge-7/",
+    "controls": [
+      {
+        "id": "band100",
+        "label": "100",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": -35,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.2083333,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      },
+      {
+        "id": "band200",
+        "label": "200",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": -25,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.2916667,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      },
+      {
+        "id": "band400",
+        "label": "400",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": -15,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.375,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      },
+      {
+        "id": "band800",
+        "label": "800",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": -5,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.4583333,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      },
+      {
+        "id": "band1600",
+        "label": "1.6k",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": 5,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.5416667,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      },
+      {
+        "id": "band3200",
+        "label": "3.2k",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": 15,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.625,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      },
+      {
+        "id": "band6400",
+        "label": "6.4k",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": 25,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.7083333,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      },
+      {
+        "id": "level",
+        "label": "Level",
+        "value": 0,
+        "min": -15,
+        "max": 15,
+        "module": 0,
+        "x": 35,
+        "y": 33,
+        "size": 7.6,
+        "type": "slider",
+        "choices": null,
+        "travel": 32,
+        "center": [
+          0.7916667,
+          0.2661871
+        ],
+        "width": 0.06666666666666667,
+        "height": 0.05755395683453238
+      }
+    ],
+    "deck": 62,
+    "rubber": 95,
+    "led": [
+      0,
+      6.3
+    ],
+    "foot": [
+      0,
+      111
+    ],
+    "reduction": null,
+    "jack": 67,
+    "W": 120,
+    "H": 139,
+    "statusLed": [
+      0.5,
+      0.0741007
+    ],
+    "footCenter": [
+      0.5,
+      0.8273381
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.06833333333333333,
+    "footWidth": 0.17233333333333334,
+    "family": "Equalização"
+  },
+  {
+    "index": 17,
+    "id": "stomp.blue-chorus",
+    "key": "blue-chorus",
+    "name": "Blue Chorus",
+    "w": 73,
+    "h": 123,
+    "kind": "step",
+    "base": "55b2d4",
+    "ink": "102641",
+    "accent": "11529a",
+    "cap": "porcelain",
+    "reference": "BOSS CE-2 • referência provável",
+    "comparison": "O azul claro e o par Rate e Depth remetem ao CE-2. Mix ganha uma terceira posição no painel.",
+    "url": "https://www.pedalempire.com.au/products/vintage-boss-ce-2-chorus-copy",
+    "controls": [
+      {
+        "id": "rate",
+        "label": "Rate",
+        "value": 1.5,
+        "min": 0.1,
+        "max": 5,
+        "module": 0,
+        "x": -18.8,
+        "y": 22,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.288764,
+          0.1984733
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      },
+      {
+        "id": "depth",
+        "label": "Depth",
+        "value": 0.8,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 18.8,
+        "y": 22,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.711236,
+          0.1984733
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      },
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 0.5,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 37,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.3129771
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      }
+    ],
+    "deck": 54,
+    "rubber": 87,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      103
+    ],
+    "reduction": null,
+    "jack": 59,
+    "W": 89,
+    "H": 131,
+    "statusLed": [
+      0.5,
+      0.0839695
+    ],
+    "footCenter": [
+      0.5,
+      0.8167939
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.09213483146067415,
+    "footWidth": 0.23235955056179775,
+    "family": "Modulação"
+  },
+  {
+    "index": 18,
+    "id": "stomp.rotovibe",
+    "key": "rotovibe",
+    "name": "Rotovibe",
+    "w": 84,
+    "h": 181,
+    "kind": "tread",
+    "base": "ae2531",
+    "ink": "f8e7cb",
+    "accent": "ffb04c",
+    "cap": "bakelite",
+    "reference": "Dunlop Rotovibe JD4S • referência visual",
+    "comparison": "A prancha regula a velocidade. Intensity e a chave Chorus ou Vibrato ficam acessíveis na frente. O nome segue o catálogo atual.",
+    "url": "https://www.jimdunlop.com/rotovibe-chorus-vibrato/",
+    "controls": [
+      {
+        "id": "position",
+        "label": "Treadle",
+        "value": 0.35,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 104,
+        "size": 61,
+        "type": "treadle",
+        "choices": null,
+        "travel": 119,
+        "center": [
+          0.5,
+          0.5714286
+        ],
+        "width": 0.66,
+        "height": 0.6349206349206349
+      },
+      {
+        "id": "intensity",
+        "label": "Intensity",
+        "value": 0.7,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -21,
+        "y": 22,
+        "size": 16,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.29,
+          0.1375661
+        ],
+        "width": 0.168,
+        "height": 0.08888888888888889
+      },
+      {
+        "id": "mode",
+        "label": "Mode",
+        "value": 0,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 21,
+        "y": 22,
+        "size": 11,
+        "type": "switch",
+        "choices": [
+          "Chorus",
+          "Vibrato"
+        ],
+        "travel": 0,
+        "center": [
+          0.71,
+          0.1375661
+        ],
+        "width": 0.14,
+        "height": 0.07407407407407408
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      14
+    ],
+    "foot": [
+      0,
+      171
+    ],
+    "reduction": null,
+    "jack": 57,
+    "W": 100,
+    "H": 189,
+    "statusLed": [
+      0.5,
+      0.0952381
+    ],
+    "footCenter": [
+      0.5,
+      0.9259259
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.08199999999999999,
+    "footWidth": 0.15839999999999999,
+    "family": "Modulação"
+  },
+  {
+    "index": 19,
+    "id": "stomp.analog-echo",
+    "key": "analog-echo",
+    "name": "Analog Echo",
+    "w": 73,
+    "h": 123,
+    "kind": "step",
+    "base": "af234b",
+    "ink": "fff0db",
+    "accent": "fda481",
+    "cap": "porcelain",
+    "reference": "BOSS DM-2 / MXR Carbon Copy • referências prováveis",
+    "comparison": "A carcaça framboesa e o arranjo triangular vêm do DM-2. A interface adota Time, Feedback e Mix do delay do ibiFX.",
+    "url": "https://www.guitarworld.com/features/classic-gear-boss-dm-2",
+    "controls": [
+      {
+        "id": "time",
+        "label": "Time",
+        "value": 0.32,
+        "min": 0.02,
+        "max": 0.6,
+        "module": 0,
+        "x": -18.8,
+        "y": 22,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.288764,
+          0.1984733
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      },
+      {
+        "id": "feedback",
+        "label": "Feedback",
+        "value": 0.38,
+        "min": 0,
+        "max": 0.95,
+        "module": 0,
+        "x": 0,
+        "y": 37,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.3129771
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      },
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 0.28,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 18.8,
+        "y": 22,
+        "size": 15,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.711236,
+          0.1984733
+        ],
+        "width": 0.17696629213483145,
+        "height": 0.12022900763358778
+      }
+    ],
+    "deck": 54,
+    "rubber": 87,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      103
+    ],
+    "reduction": null,
+    "jack": 59,
+    "W": 89,
+    "H": 131,
+    "statusLed": [
+      0.5,
+      0.0839695
+    ],
+    "footCenter": [
+      0.5,
+      0.8167939
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.09213483146067415,
+    "footWidth": 0.23235955056179775,
+    "family": "Delay"
+  },
+  {
+    "index": 20,
+    "id": "stomp.spring-room",
+    "key": "spring-room",
+    "name": "Spring Room",
+    "w": 91,
+    "h": 122,
+    "kind": "spring",
+    "base": "224343",
+    "ink": "f4e6bd",
+    "accent": "deb36e",
+    "cap": "ivory",
+    "reference": "Tanque de duas molas • referência de categoria",
+    "comparison": "Desenho próprio inspirado em tanques de reverb e painéis de amplificador. Duas linhas helicoidais acompanham os comandos de mola.",
+    "url": "https://mojotone.com/products/4ab2c1b-mojo-reverb-tank-fender-marshall-r-ampeg-2-spring",
+    "controls": [
+      {
+        "id": "decay",
+        "label": "Decay",
+        "value": 0.45,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": -27.118,
+        "y": 29,
+        "size": 19,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.2465607,
+          0.2538462
+        ],
+        "width": 0.1864485981308411,
+        "height": 0.15346153846153845
+      },
+      {
+        "id": "damping",
+        "label": "Damping",
+        "value": 0.72,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 0,
+        "y": 29,
+        "size": 19,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.5,
+          0.2538462
+        ],
+        "width": 0.1864485981308411,
+        "height": 0.15346153846153845
+      },
+      {
+        "id": "mix",
+        "label": "Mix",
+        "value": 0.22,
+        "min": 0,
+        "max": 1,
+        "module": 0,
+        "x": 27.118,
+        "y": 29,
+        "size": 19,
+        "type": "knob",
+        "choices": null,
+        "travel": 0,
+        "center": [
+          0.7534393,
+          0.2538462
+        ],
+        "width": 0.1864485981308411,
+        "height": 0.15346153846153845
+      }
+    ],
+    "deck": 0,
+    "rubber": 0,
+    "led": [
+      0,
+      7
+    ],
+    "foot": [
+      0,
+      101
+    ],
+    "reduction": null,
+    "jack": 46,
+    "W": 107,
+    "H": 130,
+    "statusLed": [
+      0.5,
+      0.0846154
+    ],
+    "footCenter": [
+      0.5,
+      0.8076923
+    ],
+    "unlitLeds": [],
+    "ledDiameter": 0.07663551401869158,
+    "footWidth": 0.205607476635514,
+    "family": "Reverb"
+  }
+]

@@ -834,6 +834,10 @@ operacional: ele contém caminhos absolutos daquela máquina.
 
 ## Documentação
 
+- [Interface React e WebAssembly](docs/webassembly.md) — como compilar o áudio,
+  executar a primeira tela React e estudar a ligação entre os controles e o DSP;
+- [Equipamentos Blender](docs/equipamentos-blender.md) — coleção visual de pedais, amps e gabinetes,
+  renders interativos e organização das fontes 3D;
 - [ARCHITECTURE.md](ARCHITECTURE.md) — visão arquitetural inicial;
 - [ROADMAP.md](ROADMAP.md) — fases planejadas de desenvolvimento;
 - [AI_GUIDELINES.md](AI_GUIDELINES.md) — regras para assistentes de IA que
