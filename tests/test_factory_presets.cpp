@@ -67,7 +67,8 @@ int main()
              "03-high-voltage-crunch.ibifxpreset",
              "04-estranged-lead.ibifxpreset",
              "05-youthanasia-rhythm.ibifxpreset",
-             "06-reflective-lead.ibifxpreset"})
+             "06-reflective-lead.ibifxpreset",
+             "07-artificial-red-lead.ibifxpreset"})
         levels.push_back(testPreset(filename));
 
     const auto [quietest, loudest] = std::minmax_element(levels.begin(), levels.end());
