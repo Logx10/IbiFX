@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "GearLibrary.h"
+#include "GraphicEQ.h"
 #include "PresetManager.h"
 
 namespace
@@ -32,6 +33,36 @@ void set(Preset& preset, const std::string& gearId, std::size_t moduleOffset,
         firstModule += item.moduleCount;
     }
     throw std::runtime_error("controle inexistente: " + gearId + " / " + parameterId);
+}
+
+// O Seven Band EQ nasce sem parâmetros na receita (todas as bandas em
+// 0 dB), então set() não acha a banda. Este acrescenta o valor no módulo
+// do EQ, conferindo o id contra um GraphicEQ de verdade.
+void setEqBand(Preset& preset, const std::string& gearId, const std::string& bandId, float value)
+{
+    if (GraphicEQ{}.findParameter(bandId) == nullptr)
+        throw std::runtime_error("banda inexistente no EQ: " + bandId);
+
+    std::size_t firstModule = 0;
+    for (const auto& item : preset.chainItems)
+    {
+        if (item.gearId == gearId)
+        {
+            auto& parameters = preset.modules[firstModule].parameters;
+            for (auto& [id, current] : parameters)
+            {
+                if (id == bandId)
+                {
+                    current = value;
+                    return;
+                }
+            }
+            parameters.emplace_back(bandId, value);
+            return;
+        }
+        firstModule += item.moduleCount;
+    }
+    throw std::runtime_error("equipamento inexistente: " + gearId);
 }
 
 void save(const Preset& preset, const std::string& file)
@@ -135,4 +166,43 @@ int main()
     set(reflective, "rack.digital-delay", 0, "mix", 0.18f);
     set(reflective, "rack.room", 0, "mix", 0.13f);
     save(reflective, "06-reflective-lead");
+
+    // Blues lento e menor de Artificial Red: Tweed com sag respondendo à
+    // palhetada, empurrado por um 808 de drive baixo que só adensa os médios.
+    // Ordem da videoaula do Let's Play All: Uni-Vibe antes de um overdrive
+    // leve tipo Tube Screamer, e um boost depois dele para o solo. O EQ
+    // depois do cabinet aproxima o espectro médio do trecho tocado na aula
+    // (Strat no captador da ponte): menos grave, mais 3 kHz.
+    auto artificial = library.buildSignalChain({"stomp.rotovibe",
+                                                "stomp.green-screamer-808-circuit",
+                                                "stomp.clean-boost",
+                                                "amp.tweed-59", "cab.factory.open-1x12",
+                                                "stomp.seven-band", "rack.room", "rack.output-limiter"},
+                                               "Artificial Red Blues Lead");
+    set(artificial, "stomp.green-screamer-808-circuit", 1, "drive", 0.20f);
+    set(artificial, "stomp.green-screamer-808-circuit", 2, "tone", 0.80f);
+    set(artificial, "stomp.green-screamer-808-circuit", 3, "gain", 1.6f);
+    set(artificial, "stomp.rotovibe", 0, "position", 0.42f); // ~1,1 Hz
+    set(artificial, "stomp.rotovibe", 0, "intensity", 0.55f);
+    set(artificial, "stomp.rotovibe", 0, "mode", 0.0f);      // Chorus
+    set(artificial, "stomp.clean-boost", 0, "gain", 1.4f);
+    set(artificial, "amp.tweed-59", 0, "frequency", 150.0f);
+    set(artificial, "amp.tweed-59", 1, "gain", 1.3f);
+    set(artificial, "amp.tweed-59", 2, "drive", 1.15f);
+    set(artificial, "amp.tweed-59", 2, "interstage", 10000.0f);
+    set(artificial, "amp.tweed-59", 3, "bass", 0.25f);
+    set(artificial, "amp.tweed-59", 3, "mid", 0.55f);
+    set(artificial, "amp.tweed-59", 3, "treble", 0.85f);
+    set(artificial, "amp.tweed-59", 5, "drive", 1.6f);
+    set(artificial, "amp.tweed-59", 5, "sag", 0.75f);
+    set(artificial, "amp.tweed-59", 6, "gain", 0.17f);
+    setEqBand(artificial, "stomp.seven-band", "band100", -10.0f);
+    setEqBand(artificial, "stomp.seven-band", "band200", -3.0f);
+    setEqBand(artificial, "stomp.seven-band", "band400", -4.0f);
+    setEqBand(artificial, "stomp.seven-band", "band800", -4.0f);
+    setEqBand(artificial, "stomp.seven-band", "band3200", 8.0f);
+    setEqBand(artificial, "stomp.seven-band", "band6400", 4.0f);
+    set(artificial, "rack.room", 0, "decay", 0.50f);
+    set(artificial, "rack.room", 0, "mix", 0.15f);
+    save(artificial, "07-artificial-red-lead");
 }

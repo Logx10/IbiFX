@@ -44,7 +44,7 @@ function pluck(seconds = 1.5) {
 const item = (gearId, instanceId, extra = {}) => ({ gearId, instanceId, values: {}, bypassed: false, ...extra });
 // Cada rig com os caminhos de arquivo do WASM (FS virtual) e do nativo (disco).
 const rigs = (namPath) => [
-  ['drive, amp, gabinete e delay', [item('stomp.green-screamer-808', 'drive'), item('amp.brit-800', 'amp'),
+  ['drive, amp, gabinete e delay', [item('stomp.green-screamer', 'drive'), item('amp.brit-800', 'amp'),
     item('cab.factory.brit-4x12', 'cab'), item('rack.digital-delay', 'delay')]],
   ['Ironheart 120 em 8×', [item('amp.ironheart-120', 'amp', { oversampling: 8 }), item('cab.factory.open-1x12', 'cab')]],
   ['vias estéreo com Merge e efeitos depois', [item('route.split', 's', { values: { '0:pan': -0.8 } }),

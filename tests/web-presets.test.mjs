@@ -10,7 +10,7 @@ import { validateRig, defaultControls } from '../apps/web/src/audio/contract.ts'
 const presets = presetConverter(await createPresets());
 const core = await createCore();
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-const factory = await source('presets/factory/07-quatro-cenas.ibifxpreset');
+const factory = await source('presets/factory/08-quatro-cenas.ibifxpreset');
 core.FS.writeFile('/brit.wav', await readFile(new URL('../irs/Factory/Brit 4x12.wav', import.meta.url)));
 
 function engineFor(document) {
@@ -34,9 +34,9 @@ const valueOf = (engine, item, key) => {
 test('preset de fábrica abre com itens, cenas e saída, sem pedir arquivo', () => {
   const opened = presets.open(factory);
   assert.equal(opened.name, 'Quatro Cenas');
-  assert.equal(opened.format, 1);
+  assert.equal(opened.format, 4);
   assert.equal(opened.outputDb, -3);
-  assert.deepEqual(opened.items.map((item) => item.gearId), ['stomp.green-screamer-808', 'amp.american-clean',
+  assert.deepEqual(opened.items.map((item) => item.gearId), ['stomp.green-screamer', 'amp.american-clean',
     'cab.factory.brit-4x12', 'rack.digital-delay', 'rack.hall', 'rack.output-limiter']);
   assert.deepEqual(opened.scenes.map((scene) => scene.name), ['Clean', 'Crunch', 'High Gain', 'Solo']);
   assert.deepEqual(opened.files, []);

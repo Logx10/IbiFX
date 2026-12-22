@@ -1,5 +1,10 @@
 #include "ScreamerTone.h"
 
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <numbers>
+
 namespace
 {
 // Fig. 15 de Yeh, Abel e Smith, DAFx-07. As duas metades do pot
@@ -39,9 +44,16 @@ void ScreamerTone::reset()
     m_x1 = m_x2 = m_y1 = m_y2 = 0.0;
 }
 
-void ScreamerTone::updateCoefficients(float position)
+namespace
 {
-    const double t = position;
+// H(s) = (1 + n1*s) / (d0 + d1*s + d2*s²).
+struct Analog
+{
+    double n1, d0, d1, d2;
+};
+
+Analog analog(double t)
+{
     const double parallelPot = kTonePot * t * (1.0 - t);
     const double tauWiper = (kWiperResistor + parallelPot) * kWiperCapacitor;
     const double tauInput = kInputResistor * kInputCapacitor;
@@ -49,23 +61,47 @@ void ScreamerTone::updateCoefficients(float position)
     // Com o op amp ideal, a corrente do cursor se divide em 1-t no
     // lado de entrada e t no lado de realimentação. O primeiro carrega
     // o filtro de entrada e o segundo aumenta o ganho do op amp.
-    // H(s) = (1 + numerator1*s) / (denominator0 + denominator1*s + denominator2*s²).
-    const double numerator1 = tauWiper + kFeedbackResistor * t * kWiperCapacitor;
-    const double denominator0 = 1.0 + kInputResistor / kBiasResistor;
-    const double denominator1 = tauInput + denominator0 * tauWiper
-                              + kInputResistor * (1.0 - t) * kWiperCapacitor;
-    const double denominator2 = tauInput * tauWiper;
+    const double d0 = 1.0 + kInputResistor / kBiasResistor;
+    return {tauWiper + kFeedbackResistor * t * kWiperCapacitor, d0,
+            tauInput + d0 * tauWiper + kInputResistor * (1.0 - t) * kWiperCapacitor, tauInput * tauWiper};
+}
+}
+
+double ScreamerTone::responseDb(double position, double hz)
+{
+    const Analog h = analog(std::clamp(position, 0.0, 1.0));
+    const std::complex<double> s(0.0, 2.0 * std::numbers::pi * hz);
+    return 20.0 * std::log10(std::abs((1.0 + h.n1 * s) / (h.d0 + h.d1 * s + h.d2 * s * s)));
+}
+
+float ScreamerTone::positionForTrebleCut(double db)
+{
+    const auto cut = [](double t) { return responseDb(t, 4000.0) - responseDb(t, 220.0); };
+    double low = 0.0, high = 1.0;
+    if (db <= cut(low)) return 0.0f;
+    if (db >= cut(high)) return 1.0f;
+    for (int i = 0; i < 40; ++i)
+    {
+        const double middle = 0.5 * (low + high);
+        (cut(middle) < db ? low : high) = middle;
+    }
+    return static_cast<float>(0.5 * (low + high));
+}
+
+void ScreamerTone::updateCoefficients(float position)
+{
+    const Analog h = analog(position);
 
     // Transformada bilinear s = 2*Fs*(1-z^-1)/(1+z^-1).
-    const double linear = denominator1 * m_bilinearScale;
-    const double quadratic = denominator2 * m_bilinearScale * m_bilinearScale;
-    const double zero = numerator1 * m_bilinearScale;
-    const double scale = 1.0 / (denominator0 + linear + quadratic);
+    const double linear = h.d1 * m_bilinearScale;
+    const double quadratic = h.d2 * m_bilinearScale * m_bilinearScale;
+    const double zero = h.n1 * m_bilinearScale;
+    const double scale = 1.0 / (h.d0 + linear + quadratic);
     m_b0 = (1.0 + zero) * scale;
     m_b1 = 2.0 * scale;
     m_b2 = (1.0 - zero) * scale;
-    m_a1 = 2.0 * (denominator0 - quadratic) * scale;
-    m_a2 = (denominator0 - linear + quadratic) * scale;
+    m_a1 = 2.0 * (h.d0 - quadratic) * scale;
+    m_a2 = (h.d0 - linear + quadratic) * scale;
 }
 
 void ScreamerTone::process(std::vector<float>& buffer)

@@ -7,13 +7,22 @@
 
 namespace
 {
-constexpr double kTwoPi = 6.283185307179586;
-
 // Atraso mínimo e quanto o LFO pode somar a ele, em segundos — ver o
 // comentário no .h. Abaixo de ~5 ms a soma vira filtro pente (flanger);
 // acima de ~15 ms começa a soar como eco curto (slapback).
-constexpr double kBaseDelay = 0.005;
-constexpr double kMaxSweep = 0.007;
+// BBD MN3007 dos Boss CE: 1024 estágios, atraso = 1024 / (2 · clock). O
+// clock fica em ~110 kHz e o LFO o desloca até ±25,1% com Depth no máximo,
+// de 3,7 a 6,2 ms.
+constexpr double kBbdStages = 1024.0;
+constexpr double kCenterClock = 110000.0;
+constexpr double kClockSwing = 0.251;
+constexpr double kLongestDelay = kBbdStages / (2.0 * kCenterClock * (1.0 - kClockSwing));
+
+// Triângulo de -1 a 1, começando em 0 e subindo.
+double triangle(double phase)
+{
+    return phase < 0.25 ? 4.0 * phase : phase < 0.75 ? 2.0 - 4.0 * phase : 4.0 * phase - 4.0;
+}
 
 // Vizinhas que a interpolação de Hermite (Interpolation.h) lê além da
 // amostra de base: uma antes e duas depois. É a folga que o buffer precisa
@@ -38,7 +47,7 @@ void Chorus::prepare(double sampleRate, int /*blockSize*/)
     m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
 
     const std::size_t samples =
-        static_cast<std::size_t>(std::ceil((kBaseDelay + kMaxSweep) * m_sampleRate)) + kInterpolationMargin;
+        static_cast<std::size_t>(std::ceil(kLongestDelay * m_sampleRate)) + kInterpolationMargin;
 
     m_circular.assign(samples, 0.0f);
     m_writePosition = 0;
@@ -81,8 +90,8 @@ void Chorus::process(std::vector<float>& buffer)
         // nunca alcança a posição recém-escrita.
         m_circular[m_writePosition] = sample;
 
-        const double lfo = 0.5 + 0.5 * std::sin(kTwoPi * m_phase);
-        const double delaySamples = (kBaseDelay + static_cast<double>(depthAmount) * kMaxSweep * lfo) * m_sampleRate;
+        const double clock = kCenterClock * (1.0 + kClockSwing * static_cast<double>(depthAmount) * triangle(m_phase));
+        const double delaySamples = kBbdStages / (2.0 * clock) * m_sampleRate;
 
         // Posição de leitura com fração, recuada a partir da escrita.
         double readPosition = static_cast<double>(m_writePosition) - delaySamples;

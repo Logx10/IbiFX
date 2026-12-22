@@ -62,8 +62,22 @@ public:
 
     void process(std::vector<float>& buffer) override;
 
+    // Corte estimado dos filtros anti-aliasing e de reconstrução do BBD.
+    static constexpr double kBbdFilterHz = 12000.0;
+
 private:
+    // Passa-baixa de Butterworth de segunda ordem, forma direta transposta.
+    struct LowPass
+    {
+        double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+        double z1 = 0.0, z2 = 0.0;
+        float process(float x);
+    };
+
     double m_sampleRate = 44100.0;
+    LowPass m_antiAlias;
+    LowPass m_reconstruction;
+    double m_filterDelay = 0.0;
     double m_phase = 0.0;
 
     std::vector<float> m_circular;

@@ -62,11 +62,11 @@ void testZeroMixIsDry()
     check(same, "saida = entrada, amostra a amostra");
 }
 
-// Sem modulação, o chorus é um atraso fixo de 5 ms: a 48 kHz, um impulso
-// sai 240 amostras depois.
+// Sem modulação, o chorus é um atraso fixo de 1024 / (2 · 110 kHz), 4,65 ms:
+// a 48 kHz, o impulso sai perto da amostra 223,4.
 void testZeroDepthIsAFixedFiveMillisecondDelay()
 {
-    std::cout << "depth 0: atraso fixo de 5 ms\n";
+    std::cout << "depth 0: atraso fixo de 4,65 ms\n";
 
     Chorus chorus;
     prepareChorus(chorus, 1.0f, 0.0f, 1.0f);
@@ -75,16 +75,17 @@ void testZeroDepthIsAFixedFiveMillisecondDelay()
     buffer[0] = 1.0f;
     chorus.process(buffer);
 
-    check(peakIndex(buffer, 0, buffer.size()) == 240, "o impulso sai na amostra 240");
-    checkClose(buffer[240], 1.0f, "inteiro, sem perder nada (atraso inteiro, sem fracao)");
+    const std::size_t peak = peakIndex(buffer, 0, buffer.size());
+    check(peak == 223, "o impulso sai na amostra 223");
+    check(buffer[222] + buffer[223] + buffer[224] + buffer[225] > 0.95f, "a energia fica nas amostras vizinhas");
 }
 
 // O que faz um chorus ser chorus: o atraso muda com o tempo. Impulsos a
 // cada 50 ms, ao longo de um ciclo inteiro do LFO a 2 Hz, saem com atrasos
-// que cobrem boa parte da faixa de 5 a 12 ms.
+// que cobrem boa parte da faixa de 3,7 a 6,2 ms.
 void testDepthModulatesTheDelay()
 {
-    std::cout << "depth 1: o atraso varia entre 5 e 12 ms\n";
+    std::cout << "depth 1: o atraso varia entre 3,7 e 6,2 ms\n";
 
     Chorus chorus;
     prepareChorus(chorus, 2.0f, 1.0f, 1.0f);
@@ -107,9 +108,9 @@ void testDepthModulatesTheDelay()
 
     std::cout << "    atraso medido: de " << shortest << " a " << longest << " ms\n";
 
-    check(shortest >= 4.9, "nunca menos que 5 ms");
-    check(longest <= 12.1, "nunca mais que 12 ms");
-    check(longest - shortest > 5.0, "varre mais de 5 ms da faixa");
+    check(shortest >= 3.65, "nunca menos que 3,7 ms");
+    check(longest <= 6.25, "nunca mais que 6,2 ms");
+    check(longest - shortest > 2.0, "varre mais de 2 ms da faixa");
 }
 
 // Um seno de amplitude 1 com mix 0,5 não estoura: original e cópia somam,

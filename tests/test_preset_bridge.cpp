@@ -63,12 +63,12 @@ std::string error(auto convert)
 void testFactoryPresetRoundTrip()
 {
     std::cout << "preset de fabrica com cenas vai e volta pela web\n";
-    const auto text = read("presets/factory/07-quatro-cenas.ibifxpreset");
+    const auto text = read("presets/factory/08-quatro-cenas.ibifxpreset");
     const auto rig = presetbridge::toRig(text);
-    check(rig.at("name") == "Quatro Cenas" && rig.at("format") == 1, "nome e formato de origem");
+    check(rig.at("name") == "Quatro Cenas" && rig.at("format") == 4, "nome e formato de origem");
     std::vector<std::string> ids;
     for (const auto& item : rig.at("items")) ids.push_back(item.at("gearId"));
-    check(ids == std::vector<std::string>{"stomp.green-screamer-808", "amp.american-clean", "cab.factory.brit-4x12",
+    check(ids == std::vector<std::string>{"stomp.green-screamer", "amp.american-clean", "cab.factory.brit-4x12",
                                           "rack.digital-delay", "rack.hall", "rack.output-limiter"},
           "itens do catalogo na ordem do arquivo");
     check(rig.at("items")[0].at("bypassed") == true && rig.at("items")[3].at("bypassed") == true,
@@ -170,7 +170,7 @@ void testDesktopPresets()
 void testEngineScenes()
 {
     std::cout << "cenas do preset chegam ao motor e voltam\n";
-    const auto rig = presetbridge::toRig(read("presets/factory/07-quatro-cenas.ibifxpreset"));
+    const auto rig = presetbridge::toRig(read("presets/factory/08-quatro-cenas.ibifxpreset"));
     ModuleChain chain;
     RigBindings bindings(chain, nativeFiles(rig));
     check(bindings.sceneMask() == 0xF, "as quatro cenas carregadas");

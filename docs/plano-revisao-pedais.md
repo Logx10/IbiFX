@@ -216,13 +216,332 @@ Um tom de 220 Hz com pico 0,0065, tocado a partir do silêncio com os ajustes pa
 
 Os testes conferem a curva RC, ataque, notas fracas, bend, silêncio e independência do tamanho de bloco em 44,1, 48 e 96 kHz. Em benchmark offline otimizado no Mac ARM64, a mediana de sete passagens passou de 0,53 para 0,31 µs por bloco de 128 a 48 kHz. O detector atua em tempo real sobre o áudio, sem buffer de antecipação.
 
+## Rodada 3 — Orange Squeeze
+
+O `stomp.orange-squeeze` agora segue o MXR Dyna Comp com CA3080. Um seguidor de emissor isola a entrada. A entrada inversora do OTA recebe o sinal, e a não inversora recebe o mesmo sinal pelo trimmer de 2 kΩ, carregada por 1 MΩ e por 15 kΩ‖10 nF em série com 1 µF. O OTA amplifica a diferença, cerca de 18 dB abaixo do sinal nos médios e crescente nos agudos. A carga de 150 kΩ‖1 nF desfaz essa ênfase. Um divisor de fase alimenta dois retificadores com acoplamento de 10 nF, 1 MΩ e diodo de proteção. Eles descarregam o capacitor de 10 µF carregado por 150 kΩ. A tensão desse capacitor passa pelo seguidor Q5, por **Sensitivity** (500 kΩ) e por 27 kΩ e define a corrente Iabc do OTA. **Output** é o potenciômetro de 50 kΩ após 50 nF e 10 kΩ. [Análise do circuito](https://www.electrosmash.com/mxr-dyna-comp-analysis) · [Lista de componentes de uma réplica](https://generalguitargadgets.com/pdf/ggg_dnr_dc_bom.pdf) · [Dados do CA3080](https://www.electrosmash.com/images/tech/mxr-dyna-comp/ca3080_datasheet.pdf)
+
+O OTA usa a curva tanh ideal do par diferencial, com o trimmer centrado e sem a impedância de entrada do CA3080. O buffer de entrada é ideal. Os transistores têm parâmetros nominais e a saturação dos retificadores perto de 0 V é aproximada. A excursão do divisor de fase usa os limites de corte e saturação calculados no repouso. Sensitivity é linear, como o potenciômetro da lista de componentes, e Output usa uma aproximação de taper de áudio. A escala nominal é de 1 V por unidade, e o modelo roda com sobreamostragem de 4×. O ruído do CA3080 não foi modelado. A escuta e a comparação com uma unidade física ficam pendentes.
+
+Presets identificados como Orange Squeeze passam de `Gain → Compressor → Gain` para `OrangeSqueeze`. Sensitivity leva o padrão antigo 2 ao centro e os extremos 1 e 6 aos extremos. Output preserva o nível relativo ao padrão antigo 3, limitado ao máximo do potenciômetro. O bypass e os módulos vizinhos são preservados. O Iron Clamp tem a mesma estrutura de três módulos e continua intacto. No CLI, o pedal inserido pelo catálogo e um preset antigo com os ajustes de fábrica geraram WAVs idênticos.
+
+O pedal isolado foi medido a 48 kHz em blocos de 128. A curva estática usa senos de 110, 440 e 1.760 Hz com picos de −48 a 0 dBFS, medidos no último terço de 1,5 s. Ataque e recuperação usam 220 Hz por 1 s a −30 dBFS de pico, 1 s a −10 dBFS e 2 s a −30 dBFS, com janelas de um período a cada 1 ms. Na tabela, Sensitivity está no centro e Output no padrão de cada receita.
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Diferença de saída entre −30 e −12 dBFS a 440 Hz | 2,53 dB | 3,90 dB |
+| Sobressinal no início do trecho forte | 9,88 dB | 12,88 dB |
+| Ataque até 1 dB do nível final | 18 ms | 48 ms |
+| Recuperação até 3 dB do nível final | 707 ms | 912 ms |
+| Recuperação até 1 dB do nível final | 863 ms | 1.494 ms |
+
+Com Sensitivity no máximo, o ataque cai para 5 ms e os dois trechos saem a 0,32 dB um do outro. Abaixo do limiar, 110 Hz ficou 1,18 dB abaixo de 440 Hz e 1.760 Hz ficou 0,15 dB abaixo, porque a ênfase na entrada e a carga do OTA quase se cancelam.
+
+A frase de DI alterna notas A2 e D3 do banco CC0 FreePats, cada uma em 1,6 s, e termina com uma A2 de 5 s. As amostras vêm normalizadas, então as palhetadas fortes foram levadas a pico de 0,4 e as leves a 14 dB abaixo. A diferença entre forte e leve foi medida nos primeiros 300 ms de cada nota, e a queda do sustain entre 0,2–0,5 s e 3,5–4 s da nota longa.
+
+| Medição na frase | Entrada | Anterior | Revisada |
+| --- | ---: | ---: | ---: |
+| Diferença forte − leve, Sensitivity mínimo / centro / máximo | 11,64 dB | 4,24 / 4,47 / 4,62 dB | 7,85 / 6,66 / 0,77 dB |
+| Queda do sustain, Sensitivity no centro | 9,77 dB | 0,11 dB | 0,36 dB |
+
+Na receita anterior, Sensitivity mudava pouco o nivelamento. Na revisada, o curso vai de compressão leve a quase nenhuma diferença entre as palhetadas. Com Sensitivity no centro, Output em 0,5, 0,75, 0,85 e 1 deixou o RMS da frase em −11,86, −1,62, +2,31 e +8,14 dB em relação à entrada. Depois do Factory Brit 4x12, o RMS ficou em −22,40 dBFS em bypass, −18,89 na receita anterior e −20,27 na revisada com o American Clean. Com o Tweed ’59 os valores foram −15,87, −14,27 e −14,38 dBFS.
+
+Os WAVs em `audio/previews/orange-squeeze-dynacomp/medicoes/` tocam bypass, receita anterior e revisada nessa ordem, com o RMS igualado após a caixa. Os arquivos `*-sensitivity-tres-posicoes.wav` tocam mínimo, centro e máximo, e os separados mantêm o nível original. Os testes cobrem 44,1, 48 e 96 kHz, blocos de 64 e 128, migração e um teste de estresse com ruído, rajadas e automação. Num Ryzen 5 4600G com compilação Release, a mediana de sete passagens passou de 4,88 para 83,92 µs por bloco de 128 a 48 kHz. A receita anterior não tinha sobreamostragem. A revisada acrescenta cerca de 32 amostras de atraso, ou 0,66 ms a 48 kHz.
+
+Para repetir, converta as quatro notas para WAV mono a 48 kHz e use uma pasta nova. [Ferramenta de auditoria](../tools/squeeze_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_squeeze_audit
+D=audio/previews/orange-squeeze-dynacomp/di; mkdir -p $D
+for n in A2_s2_01 A2_s2_soft_01 D3_s3_01 D3_s3_soft_01; do
+  ffmpeg -i "EGuitarFSBS-direct SFZ+FLAC-20220911/samples/bridge/$n.flac" -ac 1 -ar 48000 -c:a pcm_f32le $D/$n.wav
+done
+./build-release/ibifx_squeeze_audit audio/previews/orange-squeeze-dynacomp/medicoes-nova \
+  $D/A2_s2_01.wav $D/A2_s2_soft_01.wav $D/D3_s3_01.wav $D/D3_s3_soft_01.wav
+```
+
+## Rodada 3 — Iron Clamp
+
+O `stomp.iron-clamp` é um pedal do IbiFX, com referência apenas inferida. A revisão partiu da função descrita no catálogo: ataque de 1 ms para pegar a palhetada, release curto para soltar entre os chugs, ratio 12 para aproximar palm mutes e notas abertas, e Blend para devolver a definição da palhetada.
+
+A primeira auditoria da receita `Gain → Compressor → Gain` mostrou três problemas. Blend misturava o comprimido com um seco que também passava por Sensitivity e Output, com ×6 de ganho nos padrões. Por isso o nível do riff subia 21,45 dB do Blend 1 ao 0. O detector seguia o pico de cada ciclo e modulava o ganho dentro do Mi grave, com terceiro harmônico entre −45,33 e −49,96 dBc em −24 e −12 dBFS. O release linear de 80 ms levava 211 ms para voltar a 1 dB do nível final depois de uma nota forte.
+
+O mesmo ID agora usa o módulo `IronClamp`. O detector toma o maior pico das duas últimas janelas de 20 ms, o que sempre inclui um ciclo inteiro até 50 Hz. A redução de ganho é suavizada em dB, com ataque de 1 ms e release de 30 ms, com ratio 12 e joelho rígido. Sensitivity move o limiar de −28 a −44 dBFS de pico na entrada. A compensação mantém uma palhetada de −12 dBFS no mesmo nível em todo o curso. Blend mistura esse sinal com o seco em ganho unitário, e Output vai de −24 a +12 dB depois da mistura. O módulo não usa sobreamostragem nem acrescenta atraso. O `Compressor` genérico, usado pelo CLI e por presets avulsos, continua igual.
+
+A conversão dos presets preserva o nível total e a proporção entre seco e comprimido numa palhetada de −12 dBFS. Na receita anterior, o seco respondia por 58% da saída nesse ponto, mesmo com Blend em 0,9. Por isso o Blend padrão passa a 0,416, e os ajustes de fábrica antigos levam aos novos padrões. Bypass e módulos vizinhos são preservados. No CLI, o pedal inserido pelo catálogo e um preset antigo com os ajustes de fábrica geraram WAVs idênticos.
+
+A frase usa palm mutes de E2 do banco CC0 FreePats, com passa-baixa de 800 Hz e decaimento de 70 ms, em grupos de oito semicolcheias. Cada grupo termina num acorde A5 aberto, com A2 e E3 atrasado em 11 ms. Os palm mutes têm pico de 0,25 e os acordes de 0,5. A diferença de nível usa o RMS dos 50 ms iniciais de cada batida. A crista compara o pico dos 5 ms iniciais com o RMS de 5 a 40 ms. O pedal isolado foi medido a 48 kHz em blocos de 128, com os ajustes padrão de cada receita e a frase a 160 BPM.
+
+| Medição | Entrada | Anterior | Revisada |
+| --- | ---: | ---: | ---: |
+| Palm mute − acorde aberto | −5,56 dB | −3,73 dB | −3,97 dB |
+| Crista do ataque dos palm mutes | −1,15 dB | 0,83 dB | −0,18 dB |
+| Ataque do 8º palm mute − 1º | 0 dB | −3,41 dB | −3,91 dB |
+| RMS do riff com Blend 1 / padrão / 0 | −20,47 dBFS | −26,36 / −20,10 / −4,91 dBFS | −22,51 / −21,22 / −20,23 dBFS |
+| H3 num Mi grave sustentado a −12 dBFS | — | −49,96 dBc | −124,81 dBc |
+| Recuperação até 1 dB, após 0,5 s a −12 dBFS | — | 211 ms | 96 ms |
+
+O nivelamento e a queda do ataque ao longo do grupo ficaram próximos da receita anterior. A cauda de cada palm mute ainda está acima do limiar quando o seguinte começa, por isso só o primeiro do grupo chega sem redução. A 200 BPM o 8º palm mute ficou 4,86 dB abaixo do 1º, contra 4,22 dB antes. Depois do Factory Brit 4x12, o RMS do riff ficou em −16,29 dBFS em bypass, −16,13 na receita anterior e −16,25 na revisada com o Modern Hi-Gain. Com o Brit 800, os valores foram −15,69, −15,50 e −15,63 dBFS.
+
+A recuperação usa 220 Hz por 0,5 s a −30 dBFS de pico, 0,5 s a −12 dBFS e 1 s a −30 dBFS. O H3 foi medido com janela de Hann na segunda metade de 1 s. Sem a janela, o vazamento da fundamental aparecia perto de −44 dBc. Os testes cobrem 44,1, 48 e 96 kHz, blocos de 64 e 128, os dois caminhos de migração, graves de 55 e 82 Hz e automação dos controles. Num Ryzen 5 4600G com compilação Release, a mediana de sete passagens foi de 3,35 µs por bloco de 128 na receita anterior e 3,70 µs na revisada.
+
+Os WAVs em `audio/previews/iron-clamp/medicoes/` tocam bypass, receita anterior e revisada com o RMS igualado após a caixa, e os arquivos separados mantêm o nível original. A escuta com riffs reais fica pendente. [Ferramenta de auditoria](../tools/clamp_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_clamp_audit
+D=audio/previews/iron-clamp/di; mkdir -p $D
+for n in E2_s1_01 A2_s2_01 E3_s3_01; do
+  ffmpeg -i "EGuitarFSBS-direct SFZ+FLAC-20220911/samples/bridge/$n.flac" -ac 1 -ar 48000 -c:a pcm_f32le $D/$n.wav
+done
+./build-release/ibifx_clamp_audit audio/previews/iron-clamp/medicoes-nova $D/E2_s1_01.wav $D/A2_s2_01.wav $D/E3_s3_01.wav
+```
+
+## Rodada 3 — Seven Band EQ
+
+O `stomp.seven-band` usa o `GraphicEQ`: sete filtros peaking em cascata com fórmulas do RBJ Audio EQ Cookbook, centros de 100 Hz a 6,4 kHz espaçados de uma oitava, ±15 dB por banda e Level depois. [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/)
+
+Cada ponto usa um seno de 0,5 s com amplitude 0,1, medido na segunda metade com janela de Hann, numa grade de 1/24 de oitava entre 31 Hz e 16 kHz. A versão anterior, com Q 1,4 e o ganho do slider aplicado direto em cada filtro, era plana com tudo em 0 dB e dava ±15,00 dB no centro de uma banda movida sozinha. As bandas vizinhas, porém, se somavam: com todas em +15 dB a resposta ia de +16,19 a +23,65 dB entre 100 Hz e 6,4 kHz, e com todas em +6 dB, de +6,24 a +8,84 dB.
+
+O módulo agora resolve o ganho interno de cada banda com uma matriz de interação, como no equalizador em cascata de Välimäki e Liski. O alvo são os sliders nos sete centros e a média dos vizinhos nos seis pontos geométricos entre eles. A primeira estimativa usa a resposta de cada banda com ganho protótipo de 17 dB, e a segunda refaz a matriz com os ganhos estimados. Os ganhos internos ficam limitados a ±40 dB. Com a correção, Q 1,0 deu o menor erro entre as larguras testadas (0,8, 1,0, 1,1, 1,2 e 1,4). O cálculo roda só quando um slider ou a taxa muda, e o processamento continua com os mesmos sete biquads sem atraso. [Accurate cascade graphic equalizer](https://doi.org/10.1109/LSP.2016.2645280)
+
+O erro é a maior distância entre a resposta e os sliders nos centros, e entre a resposta e a interpolação linear dos sliders por oitava de 100 Hz a 6,4 kHz. A 48 kHz:
+
+| Sliders | Centros antes | Centros depois | Entre centros antes | Entre centros depois |
+| --- | ---: | ---: | ---: | ---: |
+| Todas em +15 dB | 8,66 dB | 0,59 dB | 8,65 dB | 0,61 dB |
+| Todas em +6 dB | 2,84 dB | 0,18 dB | 2,84 dB | 0,19 dB |
+| Duas vizinhas em +15 dB | 4,17 dB | 0,41 dB | 4,10 dB | 0,77 dB |
+| Sorriso: +12, +6, 0, −6, 0, +6, +12 | 2,35 dB | 0,17 dB | 2,37 dB | 0,54 dB |
+| Médios: −4, 0, +6, +8, +6, 0, −4 | 2,23 dB | 0,11 dB | 2,27 dB | 0,32 dB |
+| Zigue-zague ±6 dB | 2,12 dB | 0,14 dB | 1,99 dB | 1,06 dB |
+| Zigue-zague ±15 dB | 6,17 dB | 0,26 dB | 5,85 dB | 1,77 dB |
+
+Os valores em 44,1 e 96 kHz ficaram próximos e estão em `erros.csv`. Com uma banda sozinha em ±15 dB, o centro passou a ±15,36 dB e a largura em meia altura ficou em 0,88 oitava, porque as vizinhas compensam a saia do sino. Com tudo em 0 dB o módulo continua exatamente plano. A mudança altera o som dos presets que usam o Seven Band EQ com bandas vizinhas fora de 0 dB, que passam a soar como os sliders indicam.
+
+Os testes de [`test_graphic_eq.cpp`](../tests/test_graphic_eq.cpp) conferem a resposta plana, ±12 dB nos centros, o isolamento entre bandas distantes, o Level e as bandas vizinhas juntas em 44,1, 48 e 96 kHz. [Ferramenta de auditoria](../tools/eq_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_eq_audit
+./build-release/ibifx_eq_audit audio/previews/seven-band/medicoes-nova
+```
+
+## Rodada 4 — Chrome Wah
+
+O `stomp.chrome-wah` usa o Ibanez WH-10 como referência. O manual descreve o DEPTH como o ganho do efeito, de +6 a +12 dB, desenha os picos sobre uma linha plana e sugere usar o pedal parado como equalizador de reforço. A chave de faixa leva a varredura de 350 Hz–2,2 kHz para 175 Hz–1,1 kHz. No esquema levantado por Dirk Hendrik, um transistor soma o sinal seco à saída do filtro de dois amplificadores operacionais, com o potenciômetro de Depth no caminho do filtro. [Manual do WH10V2](https://www.hoshinogakki.co.jp/pdf/ibanez/manual/en/electronics/WH10V2.pdf) · [Esquema do WH10](http://www.dirk-hendrik.com/wh10.pdf)
+
+A receita anterior tratava o pedal como um wah de indutor: saída igual a duas vezes o passa-banda mais um quarto do passa-baixa, com Q ajustável por Resonance. Fora do pico o sinal caía: o grave ficava 9 a 12 dB abaixo da entrada e o agudo ainda mais. O pico seguia a faixa nominal, com +6,6 dB em Q 3 e +10,1 dB em Q 10. Numa DI com notas A2 e D3 do FreePats, o RMS passava de +0,78 dB no calcanhar para −9,97 dB na ponta, uma queda de 10,75 dB ao longo do curso.
+
+O mesmo ID agora soma ao sinal seco o passa-banda de pico unitário, multiplicado por 10^(Depth/20) − 1. O SVF continua na forma TPT, com Q fixo em 3 e centro exponencial. **Depth** vai de +6 a +12 dB, com 9 dB no padrão, e **Range** escolhe guitarra ou baixo. Posição, Depth e Range têm rampa de 20 ms. A topologia exata dos dois estágios no esquema levantado à mão não foi reproduzida; o modelo segue a estrutura e as especificações publicadas.
+
+Presets com o Q antigo migram para Depth: Q 3 vai a 9 dB, Q 1,5 a 6 dB e Q 10 a 12 dB, com interpolação linear em cada trecho, Range em guitarra e a mesma posição do pedal. No CLI, um preset antigo com os ajustes padrão e o pedal inserido pelo catálogo geraram WAVs idênticos.
+
+As medições usam senos de 0,3 s a 48 kHz, analisados na segunda metade, numa grade de 1/48 de oitava entre 100 Hz e 8 kHz.
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Pico no calcanhar / meio / ponta | 351 / 872 / 2.198 Hz | 351 / 872 / 2.198 Hz |
+| Ganho no pico, padrão | +6,60 dB | +9,00 dB |
+| Largura 3 dB abaixo do pico, padrão | 0,46 oitava | 0,52 oitava |
+| Ganho a 100 Hz com o pedal no calcanhar / na ponta | −9,36 / −11,96 dB | +0,31 / +0,01 dB |
+| RMS da DI no calcanhar / meio / ponta | +0,78 / −5,32 / −9,97 dB | +4,36 / +1,30 / +0,24 dB |
+
+O ganho no pico ficou entre 5,99 e 12,01 dB nos extremos de Depth, em todo o curso. Os testes conferem o reforço igual ao Depth em 44,1, 48 e 96 kHz, nas duas faixas e em três posições, além da migração. Com um seno de 220 Hz e o pedal balançando a 5 Hz, em degraus de CC MIDI ou saltando entre calcanhar e ponta a cada 100 ms, a energia acima de 6 kHz ficou em −64,68 dB, a mesma do pedal parado. O arquivo `balanco-2hz-american-clean.wav`, em `audio/previews/chrome-wah/medicoes/`, toca a DI com o pedal balançando a 2 Hz no American Clean com Factory Brit 4x12. A comparação com uma unidade física fica pendente. [Ferramenta de auditoria](../tools/wah_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_wah_audit
+./build-release/ibifx_wah_audit audio/previews/chrome-wah/medicoes-nova <di-mono.wav>
+```
+
+## Rodada 4 — Orange Swirl
+
+O `stomp.orange-swirl` segue o MXR Phase 90. Cada um dos quatro estágios é um amplificador inversor com 47 nF e 24 kΩ em paralelo com um JFET na entrada não inversora. Com o JFET cortado, o corte fica em 141 Hz e os dois vales em 58,5 e 340,8 Hz. O oscilador de relaxação produz uma onda triangular na tensão de gate. O sinal seco e o defasado se misturam meio a meio. No block logo, R28 = 24 kΩ leva a saída do quarto estágio ao nó inversor do segundo, com 10 kΩ de realimentação. [Análise do circuito](https://www.electrosmash.com/mxr-phase90)
+
+A receita anterior já usava quatro all-pass entre 141 e 1.600 Hz e a mistura meio a meio, mas varria o corte com um seno em oitavas. A realimentação devolvia a saída do quarto estágio à entrada do primeiro, com sinal positivo e uma amostra de atraso.
+
+O módulo `Phaser` agora usa um LFO triangular. Na região linear, a condutância do JFET varia em linha reta com a tensão de gate, e o corte do estágio acompanha 1/24 kΩ mais essa condutância. Por isso o corte anda linear em Hz entre 141 e 1.600 Hz, os mesmos extremos de antes. Feedback soma à saída do segundo estágio −Feedback vezes a saída do quarto, como o R28. O laço pelos estágios 3 e 4 é resolvido em forma fechada na própria amostra. Feedback 0 continua sendo o script, e 0,417 corresponde ao block logo. A faixa de Speed, de 0,1 a 8 Hz, e o limite superior de 1.600 Hz não vêm do circuito. A curvatura RC do oscilador também não foi modelada. Os parâmetros não mudaram de nome nem de faixa. Presets com Feedback acima de 0 passam a soar com a topologia do R28.
+
+Os vales foram medidos como caixa-preta. A entrada é ruído branco, e a resposta é a razão entre os espectros de saída e entrada em janelas de Hann de 2.048 amostras a cada 10 ms. A média usa 24 realizações de ruído, porque o LFO parte da mesma fase depois do reset. A resolução é de 23,4 Hz por bin, então o vale grave no extremo aparece entre 47 e 70 Hz. A 48 kHz, com Speed padrão de 0,5 Hz:
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Vale grave: mínimo / 1º quartil / mediana / 3º quartil / máximo | 47 / 94 / 188 / 445 / 656 Hz | 70 / 211 / 352 / 516 / 656 Hz |
+| Vale agudo: mínimo / mediana / máximo | 328 / 1.102 / 3.797 Hz | 352 / 2.062 / 3.773 Hz |
+| Período com Speed 0,1 / 0,5 / 8 Hz | 9,985 / 2,000 / 0,124 s | 9,995 / 2,000 / 0,127 s |
+| Maior ganho entre os vales com Feedback 0 / 0,35 / 0,7 | +0,35 / +2,46 / +7,07 dB | +0,42 / +2,65 / +7,69 dB |
+| Vale mais fundo com Feedback 0 / 0,35 / 0,7 | −45,02 / −19,31 / −16,71 dB | −41,42 / −42,13 / −39,90 dB |
+| RMS da DI com Feedback 0 / 0,7, relativo à entrada | −3,36 / −3,30 dB | −3,48 / −2,32 dB |
+
+O vale passa mais rápido pelo grave e fica mais tempo nos médios. Na receita anterior, a realimentação estreitava a faixa útil e deixava os vales rasos. Com a topologia do R28, os vales continuam fundos e o meio entre eles sobe, como descreve a análise do circuito. Com Feedback em 0,417, o maior ganho foi de +3,29 dB. O teste confere esse ganho no corte contra a conta 0,5·(1 + 1/(1 − 0,417)), com tolerância de 0,3 dB. Os ganhos acima de 0 dB sem Feedback vêm do ruído da estimativa. [Ferramenta de auditoria](../tools/phaser_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_phaser_audit
+./build-release/ibifx_phaser_audit audio/previews/orange-swirl/medicoes-nova <di-mono.wav>
+```
+
+## Rodada 4 — Silver Siren
+
+O `stomp.silver-siren` usa o `Flanger`: linha de atraso com interpolação de Hermite, LFO triangular de 0,07 a 10 Hz, atraso de 0,8 ms até 0,8 + Range × 5,2 ms, Color como realimentação positiva até 0,9 e mistura fixa meio a meio. A referência é o Deluxe Electric Mistress. Medições publicadas de uma unidade dão de 0,8 a 6 ms no modo flanger e LFO triangular de 0,07 a 10 Hz. A descrição do circuito coloca um passa-alta antes do BBD, tira a realimentação depois do passa-alta da saída do BBD, pelo trimmer e pelo potenciômetro COLOR, e filtra a mistura final para recuperar a resposta plana. Os cortes desses filtros e o máximo do trimmer não estão publicados, por isso a rodada mediu o módulo sem mudar o DSP. [Medições de uma unidade](https://forum.fractalaudio.com/threads/moaee-electric-mistress-flanger.76166/page-5) · [Como o Mistress funciona](http://www.metzgerralf.de/elekt/stomp/mistress/how.shtml)
+
+A medição repete o método do Orange Swirl: ruído branco, 24 realizações e janelas de Hann de 2.048 amostras a cada 10 ms. O primeiro vale do pente fica em 1/(2·atraso) e o segundo em 3/(2·atraso). A resolução de 23,4 Hz por bin limita o primeiro vale no grave, por isso o atraso máximo também foi estimado pelo segundo vale. Com Rate 0,3 Hz:
+
+| Range | Atraso mínimo | Atraso máximo pelo segundo vale | Atraso máximo nominal | Período |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0,79 ms | 0,80 ms | 0,80 ms | — |
+| 0,7 | 0,82 ms | 4,57 ms | 4,44 ms | 3,36 s |
+| 1 | 0,82 ms | 5,82 ms | 6,00 ms | 3,34 s |
+
+O segundo vale ficou em média 2,97 a 3,01 vezes o primeiro, como num pente de atraso simples. Color muda a ressonância. Com Range 0,7, o maior ganho entre os vales foi de +1,38, +4,37 e +14,45 dB com Color em 0, 0,5 e 0,9. A conta da mistura, 0,5·(1 + 1/(1 − Color)), dá +14,8 dB em 0,9. Os vales mais fundos ficaram em −29,58, −16,41 e −13,72 dB, porque a realimentação positiva enche os vales enquanto levanta os picos. Na DI, o RMS ficou em −3,94, −4,43 e −2,18 dB em relação à entrada, e o pico subiu de −10,18 para −5,13 dBFS entre Color 0 e 0,9.
+
+Com Rate 10 Hz, Range 1 e Color 0,9, rajadas de ruído com amplitude 1 produziram saída finita, com pico de 2,23. A ressonância de Color 0,9 chegava ao topo do espectro porque o modelo não tinha os filtros do BBD. [Ferramenta de auditoria](../tools/flanger_audit.cpp)
+
+### Filtros do BBD na Silver Siren
+
+O `Flanger` passou a ter um passa-baixa de Butterworth de segunda ordem antes da linha, como anti-aliasing, e outro depois, como reconstrução. A realimentação sai depois da reconstrução e volta pelo anti-aliasing, como no Mistress, então Color não ressoa acima do corte. A linha desconta o atraso de grupo dos dois filtros, √2/(2·fs·k) cada um após a bilinear, e o atraso total continua de 0,8 a 6 ms, como na unidade medida.
+
+O corte de 12 kHz é uma estimativa. O artigo do DAFx-16 sobre o Deluxe Electric Mistress confirma os filtros de anti-aliasing e de reconstrução em volta do SAD1024 de 512 células, mas os valores aparecem só no esquema da figura. Com 512 células, 0,8 a 6 ms pedem clock de 320 a 42,7 kHz, e o Nyquist mais baixo fica em 21,3 kHz. Um relato de fórum fala em rebatimento acima de 12,5 kHz. O corte fica numa constante, `Flanger::kBbdFilterHz`, para trocar quando houver o esquema com valores. O passa-alta antes do BBD, que a descrição de Metzger compensa na mistura final, não entrou por falta do corte. [Simulação do Electric Mistress, DAFx-16](https://dafx16.vut.cz/dafxpapers/14-DAFx-16_paper_59-PN.pdf) · [Uso do SAD1024 no Mistress](https://www.diystompboxes.com/smfforum/index.php?topic=110407.0) · [BBD com filtros de entrada e saída, DAFx-18](https://www.dafx.de/paper-archive/2018/papers/DAFx2018_paper_12.pdf)
+
+Com Range 0, atraso fixo de 0,8 ms, a resposta ao impulso dá o maior pico do pente em cada faixa. Sem os filtros, os picos tinham o mesmo ganho em todo o espectro.
+
+| Color | Pico entre 1 e 4 kHz | Pico entre 14 e 20 kHz |
+| ---: | ---: | ---: |
+| 0 | 0,00 dB | −4,51 dB |
+| 0,5 | +3,52 dB | −4,37 dB |
+| 0,9 | +14,80 dB | −4,23 dB |
+
+Os atrasos medidos pelo segundo vale ficaram em 0,80, 4,57 e 5,82 ms com Range 0, 0,7 e 1, iguais aos de antes. Na DI, o RMS com Color 0, 0,5 e 0,9 ficou em −3,94, −4,43 e −2,18 dB em relação à entrada, e o teste de estabilidade terminou com pico de 1,77. Os testes conferem o pico de +14,8 dB em 1.250 Hz com Color 0,9 e o pico de 17,5 kHz pelo menos 15 dB abaixo. As medições estão em `audio/previews/silver-siren/filtros-bbd/`.
+
+```sh
+cmake --build build-release --target ibifx_flanger_audit
+./build-release/ibifx_flanger_audit audio/previews/silver-siren/medicoes-nova <di-mono.wav>
+```
+
+## Rodada 4 — Ensemble Chorus e Blue Chorus
+
+O `stomp.ensemble-chorus`, inspirado no Boss CE-1, e o `stomp.blue-chorus`, inspirado no Boss CE-2, usam o mesmo módulo `Chorus`. Eles diferem só nos valores padrão: o Ensemble usa Rate 0,5 Hz, Depth 0,65 e Mix 0,5, e o Blue usa Rate 0,8 Hz, Depth 0,5 e Mix 0,5. Com os controles do Blue, o Ensemble gerou o mesmo áudio amostra por amostra. A diferença de caráter não se sustenta fora dos padrões. Separar os dois exigiria dados do CE-1, como o pré-amplificador, o BBD de 512 estágios e o modo vibrato, que ficam fora desta rodada.
+
+No CE-2, um BBD MN3007 de 1.024 estágios atrasa o sinal por 1.024/(2 × clock). Um LFO triangular de 0,3 a 3,5 Hz desloca o clock em torno de 110 kHz, e o Depth muda só a amplitude da varredura. As medições de clock e a fórmula dão de 3,7 a 6,2 ms com Depth no máximo. O modo chorus do CE-1 também usa LFO triangular. [Análise do CE-2](https://electrosmash.mas-effects.com/boss-ce-2-analysis.html) · [Medições do clock do CE-2](https://www.diystompboxes.com/smfforum/index.php?topic=89044.0) · [Emulação Coral Ensemble e fontes](https://github.com/dataforte-audio/coral-ensemble)
+
+A versão anterior do módulo usava um seno e atraso de 5 ms mais Depth × 7 ms, até 12 ms. O módulo agora usa clock = 110 kHz × (1 + 0,251 × Depth × triângulo) e atraso = 1.024/(2 × clock). Depth 0 deixa 4,65 ms fixos, e Depth 1 varre de 3,7 a 6,2 ms. Os parâmetros mantêm nomes e faixas, inclusive Rate de 0,1 a 5 Hz, e os presets abrem sem migração. A banda limitada do BBD e o ruído de clock não foram modelados.
+
+O atraso foi medido com impulsos a cada 10 ms, Mix 1 e interpolação parabólica do pico. A desafinação máxima vem da maior inclinação do atraso entre impulsos, e os valores antigos vêm da fórmula da versão anterior.
+
+| Medição com os padrões | Ensemble anterior | Ensemble revisado | Blue anterior | Blue revisado |
+| --- | ---: | ---: | ---: | ---: |
+| Atraso mínimo / máximo | 5,00 / 9,55 ms | 4,00 / 5,55 ms | 5,00 / 8,50 ms | 4,14 / 5,31 ms |
+| Desafinação máxima | 12,33 cents | 4,10 cents | 15,16 cents | 5,22 cents |
+
+Pela fórmula, a desafinação revisada é de 3,75 e 4,23 cents, e a diferença vem da derivada medida em passos de 10 ms. Com Rate e Depth no máximo, a varredura chega a cerca de 49 cents. Na DI com notas A2 e D3, o RMS ficou 3,51 dB abaixo da entrada no Ensemble e 3,49 dB no Blue, como esperado na soma de seco e molhado meio a meio. O arquivo `ensemble-depois-blue.wav`, em `audio/previews/chorus/medicoes/`, toca os dois padrões em sequência. [Ferramenta de auditoria](../tools/chorus_audit.cpp)
+
+Com o clock do BBD, os padrões anteriores desafinavam só 4 a 5 cents. Para voltar à faixa de antes e separar os dois pedais, o Ensemble passou a Rate 0,8 Hz e Depth 1, lento e largo, e o Blue a Rate 1,5 Hz e Depth 0,8, mais ondulado. Os dois valores de Rate ficam na faixa de 0,3 a 3,5 Hz do CE-2. Presets salvos guardam os próprios valores e não mudam. Medição com os novos padrões:
+
+| Pedal | Rate / Depth | Atraso mínimo / máximo | Desafinação máxima | RMS na DI |
+| --- | ---: | ---: | ---: | ---: |
+| Ensemble | 0,8 Hz / 1 | 3,73 / 6,21 ms | 11,86 cents | −3,43 dB |
+| Blue | 1,5 Hz / 0,8 | 3,89 / 5,79 ms | 14,72 cents | −3,51 dB |
+
+```sh
+cmake --build build-release --target ibifx_chorus_audit
+./build-release/ibifx_chorus_audit audio/previews/chorus/medicoes-nova <di-mono.wav>
+```
+
+## Rodada 4 — Rotovibe
+
+O `stomp.rotovibe` segue o Uni-Vibe com prancha de velocidade. A referência é o modelo de Darabundit, Wedelich e Bischoff, medido num Shin-ei original. Os quatro estágios têm capacitores de 15 nF, 220 nF, 470 pF e 4,7 nF, cada um com seu LDR em série com um resistor, todos iluminados pela mesma lâmpada. Cada estágio soma o lado invertido, com ganho β perto de 1,1, e o não invertido, com ganho α perto de 1, pelo capacitor de bloqueio. Com α diferente de β e o bloqueio finito, a resposta vira uma prateleira de agudos. Os autores ligam essa prateleira à pulsação do modo chorus. A prancha vai de 0 a 7,6 Hz, e Intensity escala a tensão do LFO na lâmpada. [Digital Grey Box Model of the Uni-Vibe, DAFx 2019](https://ccrma.stanford.edu/~champ/files/DAFx2019_paper_31.pdf) · [A tecnologia do Univibe](http://www.geofex.com/article_folders/univibe/univtech.htm)
+
+A receita anterior usava quatro all-pass ideais com cortes a 0,55, 0,9, 1,45 e 2,3 vezes um centro de 700 Hz, varrido em oitavas por um seno, com a prancha de 0,3 a 7 Hz. O módulo `Rotovibe` agora usa por estágio o capacitor, α, β e a faixa de resistência dos LDRs da tabela 1 do artigo, com 4,7 kΩ em série e capacitor de bloqueio de 1 µF. O bloqueio foi estimado a partir da resposta do primeiro estágio publicada no artigo. Cada estágio é discretizado pela transformada bilinear com pré-distorção no seu corte. A luz da lâmpada segue o LFO senoidal multiplicado por Intensity, com 10 ms para acender e 50 ms para apagar. A resistência do LDR cai em escala logarítmica do máximo ao mínimo medidos. Os coeficientes são atualizados a cada 16 amostras com interpolação linear. A prancha vai agora de 0,3 a 7,6 Hz. As tabelas de resistência medidas, a interação entre Speed e Intensity e a clipagem dos estágios ficaram fora do modelo, e as constantes da lâmpada são aproximações. Os parâmetros mantêm nomes e faixas.
+
+Os vales do modo Chorus foram medidos como no Orange Swirl. A velocidade e a desafinação vêm do modo Vibrato, com um seno de 1 kHz e a fase demodulada em janelas de um período.
+
+| Medição | Receita anterior | Revisada |
+| --- | ---: | ---: |
+| Velocidade com a prancha em 0 / 0,35 / 1 | 0,30 / 0,90 / 7,00 Hz | 0,30 / 0,93 / 7,60 Hz |
+| Desafinação no Vibrato, prancha em 0 / 0,35 / 1 | 1,59 / 4,79 / 37,40 cents | 1,38 / 4,25 / 27,81 cents |
+| Desafinação com Intensity 0,3 / 0,7 / 1 | 2,05 / 4,79 / 6,85 cents | 0,95 / 4,25 / 6,51 cents |
+| Vale grave no Chorus, prancha em 0,35 | 117 a 727 Hz | 47 a 867 Hz |
+| RMS da DI no Chorus / Vibrato | −3,40 / 0,00 dB | −1,71 / +1,81 dB |
+
+Na velocidade máxima a lâmpada não apaga por inteiro entre os ciclos, e a desafinação cai de 37 para 28 cents. Com Intensity 0,3, nenhum vale passou de −6 dB, e a modulação ficou suave. Os estágios espalhados fazem os vales entrarem e saírem do espectro, como descreve o artigo, e o vale mais fundo muitas vezes fica perto do limite inferior de 47 Hz da análise. A prateleira dos quatro estágios levanta os agudos e o nível da DI. O pedal original compensa isso com o controle Volume, que o IbiFX não tem. O arquivo `chorus-depois-vibrato.wav`, em `audio/previews/rotovibe/medicoes/`, toca os dois modos com a mesma DI. [Ferramenta de auditoria](../tools/rotovibe_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_rotovibe_audit
+./build-release/ibifx_rotovibe_audit audio/previews/rotovibe/medicoes-nova <di-mono.wav>
+```
+
+## Rodada 5 — Analog Echo
+
+O `stomp.analog-echo` usava o `Delay` digital, o mesmo dos delays de rack: atraso em amostras inteiras, nenhum filtro na realimentação e tempo trocado de uma vez. A referência inferida é o Boss DM-2. A especificação dá de 20 a 300 ms, e o pedal usa um BBD MN3005 de 4.096 estágios com compander NE570. Pelas notas de serviço citadas num modelo de software, o clock vai de 102 kHz em 20 ms a 6,8 kHz em 300 ms. Como o chip amostra devagar nos atrasos longos, filtros fixos cortam forte perto de 3 kHz antes e depois dele. [Especificações do DM-2](https://www.effectsdatabase.com/model/boss/compact/dm2) · [Esquema](https://www.hobby-hour.com/electronics/s/dm2-delay.php) · [Notas de clock e filtro](https://github.com/ARYEZ/Paragon-PR7-G/releases/tag/v0.88.0)
+
+O mesmo ID agora usa o módulo `AnalogEcho`, com os parâmetros Time, Feedback e Mix do Delay. Dois passa-baixas de Butterworth de segunda ordem em 3 kHz ficam antes e depois da linha. Cada eco ouvido sai do filtro de reconstrução, e cada volta pela realimentação passa pelos dois filtros. A realimentação satura suavemente perto de 1,2 unidade, no lugar do compander e da clipagem do BBD. Ao girar Time, o atraso desliza até o novo valor com constante de 150 ms e leitura fracionária de Hermite, e a cauda muda de afinação como num BBD. Time vai de 20 a 600 ms, cobrindo o DM-2 e o padrão de 320 ms do catálogo. O valor de 3 kHz vem de fonte secundária, e o ruído e o aliasing do BBD não foram modelados. Os delays de rack continuam com o `Delay` digital.
+
+Presets identificados como Analog Echo trocam `Delay` por `AnalogEcho` ao abrir, com os mesmos valores, o bypass preservado e o tempo limitado a 600 ms. O preset de fábrica Hotel California Lead migra do mesmo jeito.
+
+Com Time 0,32 s, Feedback 0,38 e Mix 1, a resposta ao impulso foi analisada em janelas de 4.096 amostras centradas em cada eco. A banda é a frequência em que o espectro cai 3 dB abaixo da média entre 100 e 300 Hz.
+
+| Repetição | Anterior: nível | Anterior: banda de −3 dB | Revisada: nível | Revisada: banda de −3 dB |
+| ---: | ---: | ---: | ---: | ---: |
+| 1ª | 0 dB | plana até 24 kHz | 0 dB | 2.426 Hz |
+| 2ª | −8,40 dB | plana | −9,35 dB | 2.004 Hz |
+| 3ª | −16,81 dB | plana | −18,25 dB | 1.793 Hz |
+| 4ª | −25,21 dB | plana | −26,99 dB | 1.664 Hz |
+
+Os ecos chegaram a 320,15, 640,33, 960,48 e 1.280,65 ms. O atraso dos filtros soma cerca de 0,15 ms por volta. Na receita anterior cada repetição perdia só o Feedback, 8,4 dB, e mantinha o espectro inteiro.
+
+Para medir a troca de Time, um tom de 220 Hz soou por 0,5 s e, em 0,8 s, Time passou de 0,32 para 0,2537 s. Esse valor deixa as duas leituras defasadas de meio ciclo. Na receita anterior, a saída saltou 0,0247 entre as amostras vizinhas da troca, oito vezes a variação de 0,0030 entre as duas amostras anteriores. Na revisada, a variação na troca foi de 0,0029. Os WAVs `*-time-na-cauda.wav`, em `audio/previews/analog-echo/medicoes/`, guardam as duas versões. Os testes conferem a queda e o escurecimento de cada repetição, a ausência de degrau ao girar Time e a migração. [Ferramenta de auditoria](../tools/echo_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_echo_audit
+./build-release/ibifx_echo_audit audio/previews/analog-echo/medicoes-nova
+```
+
+## Rodada 5 — Chapel Reverb e Spring Room
+
+O `stomp.chapel-reverb`, inspirado no modo hall do Holy Grail, e o `stomp.spring-room`, inspirado num reverb de mola de amplificador, usam o mesmo módulo `Reverb`. É um Schroeder com quatro combs amortecidos em paralelo e dois all-pass em série, com tempos do Freeverb. O Chapel usa Decay 0,8, Damping 0,45 e Mix 0,3. O Spring Room usa Decay 0,45, Damping 0,72 e Mix 0,22. Os reverbs de rack usam o mesmo módulo. A rodada mediu os dois pedais sem mudar o DSP.
+
+A resposta ao impulso foi gravada com Mix 1 a 48 kHz. O RT60 vem da reta entre −5 e −25 dB da integração reversa de Schroeder, em passa-faixas com Q 1,4. A densidade conta os picos acima de 1% do maior valor nos primeiros 100 ms. O instante de meia energia por banda mostra se uma faixa chega antes da outra, como no "chirp" de dispersão de uma mola real.
+
+| Medição | Chapel Reverb | Spring Room |
+| --- | ---: | ---: |
+| RT60 em 250 Hz / 1 kHz / 4 kHz | 0,91 / 0,79 / 0,56 s | 0,22 / 0,23 / 0,17 s |
+| Picos distintos nos primeiros 100 ms | 153 | 144 |
+| Meia energia em 500 Hz / 4 kHz | 80,5 / 62,3 ms | 53,4 / 51,7 ms |
+
+A cauda do Chapel escurece, com 4 kHz caindo 39% mais rápido que 250 Hz. A duração fica abaixo de um segundo, curta para um hall descrito como de cauda longa. O Spring Room cumpre a proposta de ambiência curta. As duas bandas chegam juntas, porém, e o módulo não reproduz a dispersão nem o "drip" de uma mola. Cerca de 150 reflexões distintas nos primeiros 100 ms é pouco para um reverb denso, efeito dos quatro combs. As respostas ao impulso estão em `audio/previews/reverbs/medicoes/`.
+
+Alongar o hall no módulo compartilhado mudaria também os reverbs de rack, e o caráter de mola pedia DSP dedicado. A revisão abaixo deu um módulo próprio a cada pedal. [Ferramenta de auditoria](../tools/reverb_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_reverb_audit
+./build-release/ibifx_reverb_audit audio/previews/reverbs/medicoes-nova \
+  audio/previews/orange-squeeze-dynacomp/medicoes/frase-di.wav
+```
+
+### DSP próprio para o Chapel e o Spring Room
+
+Os dois pedais deixaram o `Reverb`, que continua só nos racks. Os parâmetros mantêm nomes, faixas e padrões, e Decay passou a valer RT60 = 0,4 × 10^Decay segundos, de 0,4 a 4 s.
+
+O Chapel usa o `HallReverb`. É uma rede de atrasos com realimentação de oito linhas, de 32 a 74 ms, com matriz de Householder. Antes da rede entram um pré-atraso de 12 ms e quatro all-pass difusores com os tempos de Dattorro. Cada linha tem um filtro de um polo calculado para dar o RT60 do Decay em DC e, pelo Damping, um RT60 menor em 4 kHz, até 15% do primeiro. Duas linhas variam o tempo em 0,25 ms a 0,37 Hz para desfazer o timbre metálico. [Dattorro, "Effect Design, Part 1"](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) · [Jot, redes com filtros de absorção](https://ccrma.stanford.edu/~jos/pasp/FDN_Reverberation.html)
+
+O Spring Room usa o `SpringReverb`, pelo modelo paramétrico de Välimäki, Parker e Abel. Cada uma das duas molas, com trânsito de 36,7 e 43,1 ms, é uma realimentação com uma cascata de 100 all-pass de primeira ordem esticados, com z^-1 trocado por z^-K. Com K = fs/(2 × 4,4 kHz) e coeficiente 0,4, o atraso de grupo cresce de DC até a transição, então cada passagem pela mola chega como um chirp ascendente: graves antes, agudos depois. Um passa-baixa de segunda ordem logo abaixo da transição tira a parte refletida acima dela. O Damping é um passa-baixa de um polo na realimentação, de 8 kHz a 1,2 kHz, e um passa-alta de 120 Hz na entrada imita o transdutor. A transição de 4,4 kHz e o coeficiente são valores típicos, não medidos num tanque. [Parametric Spring Reverberation Effect](https://aes.org/publications/elibrary/elibrary-page/?id=15511) · [Calibração automática do modelo, DAFx-11](https://www.dafx.de/paper-archive/2011/Papers/39_e.pdf) · [Estruturas eficientes de dispersão](https://www.semanticscholar.org/paper/Efficient-Dispersion-Generation-Structures-for-Parker/76eee55195020e2833dd29b5965c0d4b3a82f355)
+
+O ganho do molhado de cada módulo iguala o RMS do molhado puro na frase DI ao do `Reverb` anterior nos padrões, para o Mix manter o mesmo peso. Presets com os dois pedais, por item da cadeia ou rig antigo, trocam de módulo ao abrir, com os mesmos valores e o bypass preservado. Os presets com reverbs de rack não mudam.
+
+| Medição, padrões do catálogo | Chapel anterior | Chapel revisado | Spring anterior | Spring revisado |
+| --- | ---: | ---: | ---: | ---: |
+| RT60 em 250 Hz / 1 kHz / 4 kHz | 0,91 / 0,79 / 0,56 s | 2,52 / 2,41 / 1,72 s | 0,22 / 0,23 / 0,17 s | 0,95 / 0,75 / 0,41 s |
+| Picos distintos nos primeiros 100 ms | 153 | 500 | 144 | 322 |
+| Meia energia em 500 Hz / 4 kHz | 80,5 / 62,3 ms | 176,0 / 138,8 ms | 53,4 / 51,7 ms | 49,5 / 56,1 ms |
+| RMS do molhado na frase DI | −21,51 dBFS | −21,51 dBFS | −27,29 dBFS | −27,29 dBFS |
+
+O hall passou a durar cerca de 2,5 s, com os 4 kHz caindo 32% mais rápido que os 250 Hz, e a densidade inicial triplicou. Na mola, os 4 kHz agora chegam 6,7 ms depois dos 500 Hz, onde antes chegavam 1,7 ms antes. A cauda fica perto de 1 s, a de um tanque curto. Os testes conferem o RT60 do hall pelo Decay, a cauda mais escura, o atraso dos agudos na mola e a saída finita com Decay máximo, em 44,1, 48 e 96 kHz.
+
+Na frase de 17,8 s, o render pelo CLI levou 0,16 s com o hall e 0,43 s com a mola, contra 0,085 s com o `Reverb`. As 200 seções all-pass da mola custam cerca de 2% de um núcleo. Em `audio/previews/reverbs/revisao/` ficam as respostas ao impulso e a frase de cada versão. Lá estão também `etereo-anterior.wav` e `etereo-revisado.wav`, o preset do usuário com Spring Room antes e depois da migração.
+
 ## Piloto Green Screamer
 
-1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. O Green Screamer atual usa passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita atual](../src/GearLibrary.cpp#L131) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
+1. **Fixar o TS808 como referência inicial.** O circuito de referência usa clipagem suave aproximadamente simétrica, ganho dependente da frequência no estágio de realimentação e um circuito de Tone após a clipagem. No início da rodada, o Green Screamer usava passa-alta de 400 Hz, `AsymmetricClipper` com `bias` de 0,15 e passa-baixa de 3 kHz antes do volume, nos valores padrão. [Receita no catálogo](../src/GearLibrary.cpp) · [Controles do TS808](https://www.ibanez.com/eu/products/detail/ts808_99.html) · [Análise e modelagem do circuito](https://dafx.de/paper-archive/2007/Papers/p189.pdf)
 2. **Capturar a linha de base.** Usar senos de 82, 220 e 1.000 Hz em três níveis de entrada documentados. Com Drive e Tone no mínimo, no meio e no máximo, registrar ganho da fundamental, segundo e terceiro harmônicos e nível de saída. Fazer também uma varredura em nível baixo para ver o perfil de médios antes da saturação. Guardar o preset e os WAVs da DI com Drive baixo e Level alto, além de uma regulagem de overdrive.
 3. **Comparar candidatos.** Isolar primeiro a mudança de simetria. Em seguida, avaliar ganho que favoreça os médios e preserve parte do sinal de entrada mesmo quando o estágio satura. Avaliar o Tone em uma comparação própria. Tratar o Low Cut ajustável como opção do IbiFX na decisão sobre o painel.
 4. **Decidir pela medição e pela escuta.** A variante deve reduzir a contribuição do segundo harmônico atribuída à assimetria, mostrar menos ganho nos graves que nos médios em nível baixo e responder de forma progressiva ao Drive e ao Tone. Conferir que funciona como boost, com ataque audível e graves controlados antes do amp. Comparar a curva e os harmônicos com a referência disponível. Havendo só esquema ou simulação, registrar a validação nesse nível. Descrever equivalência com hardware somente a partir de comparação com uma unidade medida.
-5. **Validar a compatibilidade.** Se a nova topologia for adotada no catálogo, substituir a receita sob o mesmo ID e verificar o painel e o áudio ao abrir presets anteriores. O preset grava a lista de módulos e seu agrupamento, enquanto o painel consulta o modelo pelo ID. Uma troca de módulos exige migração explícita dos presets salvos. Conferir também as rotas de inserção novas no desktop e via CLI. As variantes do Green Screamer registradas abaixo antecedem essa decisão e deverão ser consolidadas no ID principal ao fechar a rodada 1. [Presets](../src/Preset.h) · [Painel desktop](../src/gui/DesktopUI.cpp)
+5. **Validar a compatibilidade.** Se a nova topologia for adotada no catálogo, substituir a receita sob o mesmo ID e verificar o painel e o áudio ao abrir presets anteriores. O preset grava a lista de módulos e seu agrupamento, enquanto o painel consulta o modelo pelo ID. Uma troca de módulos exige migração explícita dos presets salvos. Conferir também as rotas de inserção novas no desktop e via CLI. As variantes do Green Screamer registradas abaixo antecedem essa decisão e foram consolidadas no ID principal ao fechar a rodada 1, como descrito em [Consolidação no ID principal](#consolidação-no-id-principal). [Presets](../src/Preset.h) · [Painel desktop](../src/gui/DesktopUI.cpp)
 
 ### Primeira comparação de clipagem
 
@@ -283,6 +602,35 @@ O CLI pode processar um WAV e registrar entrada, módulos e saída no mesmo rend
 ```
 
 O `estagios.csv` registra pico, RMS, média do sinal, amostras acima de 0 dBFS e valores não finitos. O `saida.wav` registra a saída final. Em uma cadeia com caminhos paralelos, a linha do marcador mostra o buffer após a operação de roteamento. Os níveis internos são medidos nos buffers em ponto flutuante. Um pico acima de 1 dentro da cadeia indica onde o sinal excedeu a escala nominal e pode continuar representável até a saída. O comando roda offline a 128 amostras por bloco. No caso testado, o WAV foi idêntico ao render normal do CLI.
+
+### Consolidação no ID principal
+
+A rodada 1 fecha com uma só receita no `stomp.green-screamer`, a do Green Screamer 808 com Tone ativo: passa-alta de DC em 20 Hz, `ScreamerDrive`, `ScreamerTone` e `Gain`. Os controles são Drive, Tone e Level, como no TS808, com padrões 0,25, 0,5 e 1,2. O Low Cut continua como opção do IbiFX, de 20 a 900 Hz no passa-alta de entrada. O padrão de 20 Hz só bloqueia DC, porque o passa-alta de 720 Hz na realimentação já faz o papel que o filtro fixo de 400 Hz aproximava. Subir o Low Cut enxuga o grave antes da clipagem, para empurrar um amp já saturado. As variantes `stomp.green-screamer-symmetric` e `stomp.green-screamer-808` saíram do catálogo. O ID `stomp.green-screamer-808-circuit` continua resolvendo para a mesma receita, fora do navegador, para receitas que ainda o citam.
+
+Presets com qualquer uma das quatro variantes, por item da cadeia ou por rig antigo, abrem como `stomp.green-screamer`:
+
+- **Drive:** o padrão antigo 4 vai ao padrão 0,25 e os extremos 0,5 e 12 vão a 0 e 1.
+- **Tone:** o passa-baixa de um polo vira a posição da rede ativa em que o pedal inteiro, em sinal fraco, mantém o mesmo corte de 4 kHz contra 220 Hz. A conta usa as respostas analógicas do passa-alta, do estágio de ganho e da rede de Tone.
+- **Level:** multiplicado por 0,19 na variante assimétrica e por 0,391 na simétrica. Esses fatores igualam o RMS da frase DI do FreePats nos padrões. O 808 de Tone simples só troca o Tone, e o 808 de circuito só troca o ID.
+
+A tabela compara cada variante com a versão migrada, nos padrões da época. O RMS é medido na saída do pedal. O corte e o perfil de médios usam senos com pico de 0,002, e o H2 usa 1 kHz com pico de 0,25.
+
+| Variante | RMS na frase: antes / migrado | 4 kHz contra 220 Hz: antes / migrado | 1 kHz contra 82 Hz: antes / migrado | H2: antes / migrado |
+| --- | ---: | ---: | ---: | ---: |
+| Assimétrica | −20,90 / −20,89 dBFS | +0,8 / +1,7 dB | +12,6 / +17,5 dB | −15,9 / abaixo de −150 dBc |
+| Simétrica | −14,63 / −14,63 dBFS | +0,8 / +1,7 dB | +12,6 / +17,5 dB | abaixo de −150 dBc nas duas |
+| 808, Tone simples | −6,56 / −6,35 dBFS | +5,2 / +5,9 dB | +16,5 / +18,5 dB | abaixo de −150 dBc nas duas |
+| 808, Tone ativo | idêntico | idêntico | idêntico | idêntico |
+
+O nível e o brilho ficam próximos, e a migração preserva a regulagem. O que muda é o caráter do 808: cerca de 5 dB a mais de médios sobre os graves, e o segundo harmônico da clipagem assimétrica desaparece. Com American Clean e Factory Brit 4x12, o RMS após o gabinete subiu 2,0 dB na assimétrica e 2,4 dB na simétrica, efeito dos médios a mais entrando no amp.
+
+Os testes cobrem a migração dos quatro IDs, o rig antigo, o bypass, a simetria da clipagem em 44,1, 48 e 96 kHz e a resposta analógica do Tone. Pelo CLI, o preset 07 com o ID antigo e o mesmo preset com o ID consolidado geraram WAVs idênticos. Os WAVs `*-anterior-depois-migrado.wav` em `audio/previews/green-screamer/medicoes/` tocam cada variante antes e depois da migração, com o nível preservado. A comparação com uma unidade física de TS808 continua em aberto. [Ferramenta de auditoria](../tools/screamer_merge_audit.cpp)
+
+```sh
+cmake --build build-release --target ibifx_screamer_merge_audit
+./build-release/ibifx_screamer_merge_audit audio/previews/green-screamer/medicoes-nova \
+  audio/previews/orange-squeeze-dynacomp/medicoes/frase-di.wav
+```
 
 ## Correção de cortes e picos nos fuzzes
 

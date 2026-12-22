@@ -1,6 +1,7 @@
 preset Quatro Cenas
+format 4
 output -3
-item stomp.green-screamer-808 4
+item stomp.green-screamer 4
 item amp.american-clean 4
 item cab.factory.brit-4x12 1
 item rack.digital-delay 1
@@ -10,8 +11,8 @@ module HighPass 1
 param frequency 20
 module ScreamerDrive 1
 param drive 0.25
-module LowPass 1
-param frequency 3400
+module ScreamerTone 1
+param tone 0.99352
 module Gain 1
 param gain 1.2
 module BlackfacePreamp 0
@@ -45,7 +46,7 @@ param threshold 0.9
 scene 0 5814677 15 0 -3 "Clean"
 slot HighPass 1 0 frequency 20
 slot ScreamerDrive 1 0 drive 0.25
-slot LowPass 1 0 frequency 3400
+slot ScreamerTone 1 0 tone 0.99352
 slot Gain 1 0 gain 1.2
 slot BlackfacePreamp 0 0 volume 0.4 bass 0.57 mid 0.45 treble 0.65
 slot Gain 0 0 gain 3
@@ -60,7 +61,7 @@ endScene
 scene 1 14066516 4 1 -4 "Crunch"
 slot HighPass 0 0 frequency 20
 slot ScreamerDrive 0 0 drive 0.18
-slot LowPass 0 0 frequency 3400
+slot ScreamerTone 0 0 tone 0.99352
 slot Gain 0 0 gain 1.2
 slot BlackfacePreamp 0 0 volume 0.48 bass 0.57 mid 0.45 treble 0.65
 slot Gain 0 0 gain 3
@@ -75,7 +76,7 @@ endScene
 scene 2 13591889 4 2 -4 "High Gain"
 slot HighPass 0 0 frequency 20
 slot ScreamerDrive 0 0 drive 0.9
-slot LowPass 0 0 frequency 3400
+slot ScreamerTone 0 0 tone 0.99352
 slot Gain 0 0 gain 1.2
 slot BlackfacePreamp 0 0 volume 0.68 bass 0.57 mid 0.45 treble 0.65
 slot Gain 0 0 gain 3
@@ -90,7 +91,7 @@ endScene
 scene 3 9732822 4 3 -2 "Solo"
 slot HighPass 0 0 frequency 20
 slot ScreamerDrive 0 0 drive 0.67
-slot LowPass 0 0 frequency 3400
+slot ScreamerTone 0 0 tone 0.99352
 slot Gain 0 0 gain 1.2
 slot BlackfacePreamp 0 0 volume 0.61 bass 0.57 mid 0.45 treble 0.65
 slot Gain 0 0 gain 3

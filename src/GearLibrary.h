@@ -105,6 +105,10 @@ struct GearModel
     // ganha um knob por parâmetro automaticamente, na faixa do próprio
     // Parameter — ver o construtor de GearLibrary.
     std::vector<GearControl> controls;
+
+    // Fora do navegador (modelsIn): só nomes antigos que receitas e presets
+    // ainda citam. find() continua achando.
+    bool hidden = false;
 };
 
 // Rig (a escolha de equipamentos por id) é declarado em Preset.h.
@@ -151,7 +155,7 @@ public:
 
     const std::vector<GearModel>& models() const;
 
-    // Todos os modelos de uma categoria, na ordem do catálogo.
+    // Os modelos visíveis de uma categoria, na ordem do catálogo.
     std::vector<const GearModel*> modelsIn(GearCategory category) const;
 
     // nullptr se o id não existir.

@@ -22,7 +22,7 @@ function memoryStore() {
 }
 
 test('o leitor de preset acha amp, equipamentos, cenas e timbre sem montar o rig', () => {
-  const text = 'preset Lead\nitem stomp.green-screamer-808 4\nitem amp.brit-800 4\nitem cab.factory.brit-4x12 1\n'
+  const text = 'preset Lead\nitem stomp.green-screamer 4\nitem amp.brit-800 4\nitem cab.factory.brit-4x12 1\n'
     + 'scene 0 1 4 0 -3 "Base"\nendScene\nscene 1 2 4 1 -2 "Solo alto"\nendScene\n';
   assert.deepEqual(describePreset('Reflective Lead', text, lookup),
     { amp: 'Brit 800', items: 3, scenes: ['Base', 'Solo alto'], characters: ['High gain', 'Solo'] });
@@ -73,7 +73,7 @@ test('os presets de fábrica abrem no navegador com amp e timbre', async () => {
     assert.ok(info.amp, `${file} sem amp`);
     assert.ok(info.items > 1, file);
   }
-  const quatro = await readFile(fileURLToPath(new URL('07-quatro-cenas.ibifxpreset', folder)), 'utf8');
+  const quatro = await readFile(fileURLToPath(new URL('08-quatro-cenas.ibifxpreset', folder)), 'utf8');
   assert.deepEqual(describePreset('Quatro Cenas', quatro, () => undefined).scenes, ['Clean', 'Crunch', 'High Gain', 'Solo']);
 });
 

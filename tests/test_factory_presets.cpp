@@ -73,14 +73,15 @@ int main()
              "03-high-voltage-crunch.ibifxpreset",
              "04-estranged-lead.ibifxpreset",
              "05-youthanasia-rhythm.ibifxpreset",
-             "06-reflective-lead.ibifxpreset"})
+             "06-reflective-lead.ibifxpreset",
+             "07-artificial-red-lead.ibifxpreset"})
         levels.push_back(testPreset(filename));
 
     const auto [quietest, loudest] = std::minmax_element(levels.begin(), levels.end());
     check(*loudest / *quietest < 1.5, "presets mantêm volumes próximos para a mesma entrada");
     std::vector<double> scenes;
     for (int i = 0; i < 4; ++i)
-        scenes.push_back(testPreset("07-quatro-cenas.ibifxpreset", i));
+        scenes.push_back(testPreset("08-quatro-cenas.ibifxpreset", i));
     const auto [low, high] = std::minmax_element(scenes.begin(), scenes.begin() + 3);
     check(*high < *low * 1.15 && scenes.back() > *high && scenes.back() < *low * 1.4,
           "bases com niveis proximos e solo pouco acima");

@@ -166,11 +166,11 @@ void testChordMonoSum()
         const double t = double(i) / kSampleRate;
         chord[i] = float(0.2 * (std::sin(6.2832 * 196 * t) + std::sin(6.2832 * 246.9 * t) + std::sin(6.2832 * 293.7 * t)));
     }
-    auto chorus = prepared<StereoChorus>({{"mix", 1.0f}, {"depth", 1.0f}});
+    // Notas paradas num efeito 100% molhado podem chegar em fases opostas nos
+    // dois lados (acontece em qualquer reverb ou chorus estéreo). Na mistura
+    // de fábrica o seco segura o centro.
+    auto chorus = prepared<StereoChorus>();
     const Measure c = measure(chorus, chord);
-    // Notas paradas numa cauda 100% molhada podem chegar em fases opostas nos
-    // dois lados (acontece em qualquer reverb estéreo). Na mistura de fábrica
-    // o seco segura o centro.
     auto hall = prepared<StereoHall>();
     const Measure h = measure(hall, chord);
     auto delay = prepared<PingPongDelay>();

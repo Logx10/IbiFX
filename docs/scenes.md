@@ -3,7 +3,7 @@
 ## Tocar e editar
 
 No desktop, abra **Biblioteca → Presets** e carregue
-[Quatro Cenas](../presets/factory/07-quatro-cenas.ibifxpreset).
+[Quatro Cenas](../presets/factory/08-quatro-cenas.ibifxpreset).
 O preset usa a IR Brit 4x12 incluída no projeto. O som inicial é o Clean.
 Os quatro botões de **Biblioteca → Cenas** e as teclas da fileira numérica
 acionam os mesmos controles. Os atalhos funcionam na pedaleira, fora dos

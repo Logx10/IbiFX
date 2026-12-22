@@ -256,11 +256,11 @@ std::string toPreset(const Json& rig)
     {
         const auto& model = requireModel(item.at("gearId").get<std::string>());
         const std::size_t loop = item.contains("loop") ? item.at("loop").size() : 0;
-        result.chainItems.push_back({model.id, model.modules.size(), loop});
+        result.chainItems.push_back({.gearId = model.id, .moduleCount = model.modules.size(), .loopItems = loop});
         for (std::size_t j = 0; j < loop; ++j)
         {
             const auto& effect = requireModel(item.at("loop")[j].at("gearId").get<std::string>());
-            result.chainItems.push_back({effect.id, effect.modules.size(), 0});
+            result.chainItems.push_back({.gearId = effect.id, .moduleCount = effect.modules.size()});
         }
     }
 

@@ -683,3 +683,16 @@ testes Node com `IBIFX_NATIVE_ENGINE` (82 sem ele, mais 1 pulado), com o
 rig estéreo no teste de paridade (−112 dB); typecheck, build e
 `verify:dist`. Conferido no navegador ligado ao motor nativo. Ainda não foi
 escutado com guitarra.
+
+## 22/12/2026 · Merge do main no branch
+
+O main trouxe grupos de pedais (A/B/C), o Green Screamer unificado, novos
+modelos de chorus, eco, molas, Orange Squeeze e Iron Clamp. A linha `item`
+dos presets agora aceita os dois extras: `item <id> <n> [loop N] [grupos]`.
+O Orange Squeeze usa o fator do oversampler novo e declara a latência dele.
+O preset Quatro Cenas virou `08-quatro-cenas` (o main criou outro `07`) e
+passou para a receita nova do Green Screamer, no formato 4.
+
+Validação: 69/69 no CTest Release, ASan+UBSan e TSan; 7/7 WASM; 87/87
+testes Node com `IBIFX_NATIVE_ENGINE` (82 sem ele, mais 1 pulado);
+typecheck, build e `verify:dist`.

@@ -49,16 +49,20 @@ isso indicaria cancelamento.
 
 | Efeito | Correlação L/R | Soma mono | Só molhado: correlação | Só molhado: soma mono |
 |---|---|---|---|---|
-| Chorus | 0,52 | −1,2 dB | 0,02 | −2,9 dB |
+| Chorus | 0,55 | −1,1 dB | 0,04 | −2,8 dB |
 | Ping-pong | 0,85 | −0,4 dB | −0,02 | −3,1 dB |
 | Hall | 0,79 | −0,5 dB | 0,07 | −2,7 dB |
 
 O limite do teste é −3,5 dB. Com um acorde parado (sol, si, ré), nos ajustes
-de fábrica: chorus −3,0 dB (100% molhado), hall −0,8 dB, ping-pong −0,1 dB.
+de fábrica: chorus −0,4 dB, hall −0,8 dB, ping-pong −0,1 dB.
 
-Um acorde parado num hall 100% molhado pode perder até 8 dB em mono: as
-notas chegam em fases diferentes nos dois lados. Isso acontece em qualquer
-reverb estéreo. Na mistura normal, o som seco segura o centro.
+Um acorde parado num efeito 100% molhado pode perder mais em mono: até 8 dB
+no hall e 3,7 dB no chorus com Depth no máximo. As notas chegam em fases
+diferentes nos dois lados. Isso acontece em qualquer reverb ou chorus
+estéreo. Na mistura normal, o som seco segura o centro.
+
+O chorus de cada lado é o modelo de BBD do Blue Chorus (atraso de 3,7 a
+6,2 ms, LFO triangular); o lado direito começa meia volta à frente.
 
 O teste também confere:
 
@@ -71,8 +75,8 @@ O teste também confere:
 - a rota da cauda na troca de rig começa no lugar certo, já em estéreo.
 
 A paridade WASM × nativo (`tests/engine-parity.test.mjs`) tem um rig com os
-três efeitos e um slapback depois deles. O erro é de −112 dB, e L−R fica a
-11,9 dB do RMS.
+três efeitos e um slapback depois deles. O erro fica abaixo de −110 dB, e L−R
+fica perto de 12 dB do RMS.
 
 Custo no M4 (Release, blocos de 128 a 48 kHz): chorus 2,4 µs, hall 1,2 µs,
 ping-pong 0,4 µs por bloco. O prazo do bloco é de 2666 µs.

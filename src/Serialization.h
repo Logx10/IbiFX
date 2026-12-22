@@ -31,7 +31,9 @@
 // `module <tipo> <0 ou 1 de bypass>` abre um módulo novo; as linhas `param`
 // e `ir` seguintes pertencem a ele, até o próximo `module`. `item` descreve
 // o agrupamento visual da lista e pode aparecer antes ou depois dos módulos.
-// `loop N` diz que os N itens seguintes estão no loop de efeitos do amp.
+// `loop N` diz que os N itens seguintes estão no loop de efeitos do amp. Um
+// último campo opcional traz os grupos do item ("item ... 5 loop 2 AC", ver
+// PedalGroups.h). `groupkey A 1` guarda a tecla que aciona o grupo A.
 // `oversampling N`, dentro de um módulo, escolhe o fator 1, 2, 4 ou 8; sem a
 // linha, o módulo usa o padrão de 4×. `ir2 <caminho>`, num Cabinet, é a IR
 // do segundo microfone.
