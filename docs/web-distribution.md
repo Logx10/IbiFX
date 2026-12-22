@@ -116,7 +116,10 @@ em tags `v*` e manualmente:
 3. compila o WASM e roda os testes C++/WASM;
 4. `npm ci` e `npm test` com o motor nativo (contrato e paridade);
 5. `npm run build` e `npm run verify:dist`;
-6. publica `apps/web/dist` como artefato `IbiFX-Web`.
+6. publica `apps/web/dist` como artefato `IbiFX-Web`;
+7. só em push na `main`: o job `pages` põe o mesmo pacote no ar em
+   <https://logx10.github.io/IbiFX/>. O GitHub Pages serve com HTTPS, que o
+   navegador exige para liberar a entrada de áudio.
 
 O job usa `macos-15`, onde tudo foi validado. O motor nativo ainda não foi
 compilado em Linux.
@@ -131,8 +134,6 @@ dos testes. Depois disso a cópia limpa passou: 67/67 no CTest, 7/7 no WASM,
 
 ## O que ainda não é coberto
 
-- O workflow ainda não rodou no GitHub.
-- Não há publicação automática do site; o artefato é baixado à mão.
 - A paridade é medida offline. O tempo real (latência e prazos do worklet
   contra o dispositivo nativo) continua sem comparação automática.
 - O handshake confere a versão do projeto. Ele não pega duas builds

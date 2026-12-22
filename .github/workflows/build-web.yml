@@ -77,3 +77,31 @@ jobs:
           name: IbiFX-Web
           path: apps/web/dist
           if-no-files-found: error
+
+      # Só a main vai ao ar. Pull requests param no artefato acima.
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/web/dist
+
+  # Publica o pacote já verificado em https://logx10.github.io/IbiFX/.
+  # O site é estático e não precisa de cabeçalhos especiais: o WASM não usa
+  # threads, e o base './' do Vite deixa tudo funcionar numa subpasta.
+  pages:
+    needs: web
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
