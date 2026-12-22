@@ -117,7 +117,8 @@ em tags `v*` e manualmente:
 4. `npm ci` e `npm test` com o motor nativo (contrato e paridade);
 5. `npm run build` e `npm run verify:dist`;
 6. publica `apps/web/dist` como artefato `IbiFX-Web`;
-7. só em push na `main`: o job `pages` põe o mesmo pacote no ar em
+7. só em push na `main`: o job `site`, em Linux, refaz o WASM, os testes
+   web e o `verify:dist`, e o job `pages` põe esse pacote no ar em
    <https://logx10.github.io/IbiFX/>. O GitHub Pages serve com HTTPS, que o
    navegador exige para liberar a entrada de áudio.
 
