@@ -65,7 +65,7 @@ const char* BakersfieldFuzz::name() const
 void BakersfieldFuzz::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
-    const double internalRate = rate * Oversampler::kFactor;
+    const double internalRate = rate * m_oversampler.factor();
     m_interstageConductance = internalRate * 50e-9;
     const double inputCapResistance = 1.0 / m_interstageConductance;
     m_inputConductance = 1.0 / (kSourceResistance + inputCapResistance);

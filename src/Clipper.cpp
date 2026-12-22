@@ -51,17 +51,6 @@ void Clipper::process(std::vector<float>& buffer)
 
         // O corte seco é o pior caso de aliasing (a quina gera harmônicos
         // sem fim); sobreamostrar não o elimina, mas o reduz muito.
-        sample = m_oversampling ? m_oversampler.process(sample, curve) : curve(sample);
+        sample = m_oversampler.process(sample, curve);
     }
-}
-
-void Clipper::setOversampling(bool enabled)
-{
-    m_oversampling = enabled;
-    m_oversampler.reset();
-}
-
-bool Clipper::oversampling() const
-{
-    return m_oversampling;
 }

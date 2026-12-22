@@ -1,14 +1,21 @@
 #include "Preset.h"
 
+#include <algorithm>
+#include <filesystem>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 
 #include "ModuleChain.h"
+#include "Oversampler.h"
 
 #include "AsymmetricClipper.h"
 #include "BlackfacePreamp.h"
 #include "Cabinet.h"
 #include "Chorus.h"
+#include "PitchShifter.h"
+#include "StereoEffects.h"
 #include "CleanBoost.h"
 #include "Clipper.h"
 #include "Compressor.h"
@@ -83,6 +90,10 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "Delay") return std::make_unique<Delay>();
     if (type == "Reverb") return std::make_unique<Reverb>();
     if (type == "Chorus") return std::make_unique<Chorus>();
+    if (type == "PitchShifter") return std::make_unique<PitchShifter>();
+    if (type == "StereoChorus") return std::make_unique<StereoChorus>();
+    if (type == "PingPongDelay") return std::make_unique<PingPongDelay>();
+    if (type == "StereoHall") return std::make_unique<StereoHall>();
     if (type == "Rotovibe") return std::make_unique<Rotovibe>();
     if (type == "Wah") return std::make_unique<Wah>();
     if (type == "Phaser") return std::make_unique<Phaser>();
@@ -105,8 +116,115 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
 }
 }
 
+namespace
+{
+void checkSceneSizes(const Preset& preset)
+{
+    for (const auto& entry : preset.scenes)
+        if (entry && entry->slots.size() != preset.modules.size())
+            throw std::invalid_argument("cena desalinhada com a cadeia");
+}
+}
+
+void preset::completeScenes(Preset& preset)
+{
+    for (auto& entry : preset.scenes)
+    {
+        if (!entry) continue;
+        for (std::size_t i = 0; i < entry->slots.size() && i < preset.modules.size(); ++i)
+        {
+            auto& slot = entry->slots[i];
+            if (slot.type != preset.modules[i].type) continue;
+            std::unique_ptr<AudioModule> module;
+            try { module = createModule(slot.type); }
+            catch (const std::runtime_error&) { continue; }
+            for (const auto& [id, value] : preset.modules[i].parameters)
+                if (auto* parameter = module->findParameter(id)) parameter->setValue(value);
+            std::vector<std::pair<std::string, float>> parameters;
+            for (std::size_t p = 0; p < module->parameterCount(); ++p)
+            {
+                const auto& parameter = module->parameterAt(p);
+                const auto saved = std::find_if(slot.parameters.begin(), slot.parameters.end(),
+                                                [&](const auto& pair) { return pair.first == parameter.id(); });
+                parameters.emplace_back(parameter.id(), saved != slot.parameters.end() ? saved->second : parameter.value());
+            }
+            slot.parameters = std::move(parameters);
+        }
+    }
+}
+
+void Preset::insertModules(std::size_t first, const std::vector<ModuleState>& added)
+{
+    if (first > modules.size()) throw std::out_of_range("insercao fora da cadeia");
+    checkSceneSizes(*this);
+    if (std::any_of(scenes.begin(), scenes.end(), [](const auto& entry) { return entry.has_value(); }))
+    {
+        // Receitas podem omitir controles. Complete com os valores de
+        // fábrica sem abrir arquivos de NAM ou IR para cada cena.
+        std::vector<Scene::Slot> slots;
+        for (const auto& state : added)
+        {
+            auto module = createModule(state.type);
+            for (const auto& [id, value] : state.parameters)
+                if (auto* parameter = module->findParameter(id)) parameter->setValue(value);
+            Scene::Slot slot{state.type, state.bypassed, state.solo, {}};
+            for (std::size_t p = 0; p < module->parameterCount(); ++p)
+            {
+                const auto& parameter = module->parameterAt(p);
+                slot.parameters.emplace_back(parameter.id(), parameter.value());
+            }
+            slots.push_back(std::move(slot));
+        }
+        for (auto& entry : scenes)
+            if (entry) entry->slots.insert(entry->slots.begin() + first, slots.begin(), slots.end());
+    }
+    modules.insert(modules.begin() + first, added.begin(), added.end());
+}
+
+void Preset::eraseModules(std::size_t first, std::size_t count)
+{
+    if (first > modules.size() || count > modules.size() - first)
+        throw std::out_of_range("remocao fora da cadeia");
+    checkSceneSizes(*this);
+    auto erase = [=](auto& items) {
+        items.erase(items.begin() + first, items.begin() + first + count);
+    };
+    erase(modules);
+    for (auto& snapshot : scenes)
+        if (snapshot) erase(snapshot->slots);
+}
+
+void Preset::moveModules(std::size_t first, std::size_t count, std::size_t destination)
+{
+    if (first > modules.size() || count > modules.size() - first || destination > modules.size() - count)
+        throw std::out_of_range("movimento fora da cadeia");
+    checkSceneSizes(*this);
+    auto move = [=](auto& items) {
+        auto from = items.begin() + first;
+        auto to = items.begin() + destination;
+        if (first < destination) std::rotate(from, from + count, to + count);
+        else if (first > destination) std::rotate(to, from, from + count);
+    };
+    move(modules);
+    for (auto& snapshot : scenes)
+        if (snapshot) move(snapshot->slots);
+}
+
 namespace preset
 {
+bool oversamples(const std::string& type)
+{
+    // Cada tipo é construído uma vez, no domínio de controle, e a resposta
+    // fica guardada.
+    static std::mutex mutex;
+    static std::map<std::string, bool> known;
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (const auto found = known.find(type); found != known.end()) return found->second;
+    const bool result = createModule(type)->oversampling() != 0;
+    known.emplace(type, result);
+    return result;
+}
+
 std::unique_ptr<AudioModule> cloneModule(const AudioModule& source)
 {
     auto copy = createModule(source.name());
@@ -117,11 +235,25 @@ std::unique_ptr<AudioModule> cloneModule(const AudioModule& source)
             destination->setValue(parameter.value());
     }
     if (const auto* cabinet = dynamic_cast<const Cabinet*>(&source))
-        if (!cabinet->irPath().empty())
+    {
+        if (cabinet->impulseResponseMissing())
+            static_cast<Cabinet&>(*copy).markImpulseResponseMissing(cabinet->irPath());
+        else if (!cabinet->irPath().empty())
             static_cast<Cabinet&>(*copy).loadImpulseResponseFile(cabinet->irPath());
+        if (cabinet->secondImpulseResponseMissing())
+            static_cast<Cabinet&>(*copy).markSecondImpulseResponseMissing(cabinet->secondIrPath());
+        else if (!cabinet->secondIrPath().empty())
+            static_cast<Cabinet&>(*copy).loadSecondImpulseResponseFile(cabinet->secondIrPath());
+    }
     if (const auto* nam = dynamic_cast<const NamModel*>(&source))
-        if (!nam->modelPath().empty())
+    {
+        if (nam->modelMissing())
+            static_cast<NamModel&>(*copy).markModelMissing(nam->modelPath());
+        else if (!nam->modelPath().empty())
             static_cast<NamModel&>(*copy).loadModel(nam->modelPath());
+    }
+    if (source.oversampling() != 0)
+        copy->setOversampling(source.oversampling());
     return copy;
 }
 
@@ -129,6 +261,7 @@ Preset capture(const std::string& name, const ModuleChain& chain)
 {
     Preset result;
     result.name = name;
+    result.outputDb = chain.outputDb();
 
     for (std::size_t i = 0; i < chain.size(); ++i)
     {
@@ -136,6 +269,7 @@ Preset capture(const std::string& name, const ModuleChain& chain)
 
         Preset::ModuleState state;
         state.type = module.name();
+        state.solo = chain.isSolo(i);
         state.bypassed = chain.isBypassed(i);
 
         for (std::size_t p = 0; p < module.parameterCount(); ++p)
@@ -147,9 +281,14 @@ Preset capture(const std::string& name, const ModuleChain& chain)
         // Cabinet é o único módulo cujo estado relevante não é um
         // Parameter — ver o comentário em Preset.h.
         if (const auto* cabinet = dynamic_cast<const Cabinet*>(&module))
+        {
             state.irPath = cabinet->irPath();
+            state.secondIrPath = cabinet->secondIrPath();
+        }
         if (const auto* nam = dynamic_cast<const NamModel*>(&module))
             state.modelPath = nam->modelPath();
+        if (module.oversampling() != 0 && module.oversampling() != Oversampler::kDefaultFactor)
+            state.oversampling = module.oversampling();
 
         result.modules.push_back(std::move(state));
     }
@@ -157,9 +296,19 @@ Preset capture(const std::string& name, const ModuleChain& chain)
     return result;
 }
 
-void apply(const Preset& preset, ModuleChain& chain)
+void apply(const Preset& preset, ModuleChain& chain, std::vector<std::string>* missing)
 {
+    // Só um arquivo que não existe é tolerado. Um arquivo presente e
+    // inválido continua sendo erro de carga.
+    const auto absent = [&](const std::string& path) {
+        std::error_code error;
+        if (missing == nullptr || path.empty() || std::filesystem::exists(path, error)) return false;
+        if (std::find(missing->begin(), missing->end(), path) == missing->end()) missing->push_back(path);
+        return true;
+    };
+
     chain.clear();
+    chain.setInitialOutput(preset.outputDb);
 
     for (const Preset::ModuleState& state : preset.modules)
     {
@@ -181,16 +330,40 @@ void apply(const Preset& preset, ModuleChain& chain)
         if (auto* cabinet = dynamic_cast<Cabinet*>(module.get());
             cabinet != nullptr && !state.irPath.empty())
         {
-            cabinet->loadImpulseResponseFile(state.irPath);
+            if (absent(state.irPath)) cabinet->markImpulseResponseMissing(state.irPath);
+            else cabinet->loadImpulseResponseFile(state.irPath);
+        }
+        if (auto* cabinet = dynamic_cast<Cabinet*>(module.get());
+            cabinet != nullptr && !state.secondIrPath.empty())
+        {
+            if (absent(state.secondIrPath)) cabinet->markSecondImpulseResponseMissing(state.secondIrPath);
+            else cabinet->loadSecondImpulseResponseFile(state.secondIrPath);
         }
         if (auto* nam = dynamic_cast<NamModel*>(module.get());
             nam != nullptr && !state.modelPath.empty())
         {
-            nam->loadModel(state.modelPath);
+            if (absent(state.modelPath)) nam->markModelMissing(state.modelPath);
+            else nam->loadModel(state.modelPath);
         }
 
+        // Antes de add(): uma cadeia já preparada prepara o módulo ao
+        // recebê-lo, e a taxa interna depende do fator.
+        if (state.oversampling != 0 && !module->setOversampling(state.oversampling))
+            throw std::runtime_error("o modulo " + state.type + " nao aceita oversampling de "
+                                     + std::to_string(state.oversampling) + "x");
+
+        if (state.solo)
+        {
+            auto* marker = dynamic_cast<ParallelMarker*>(module.get());
+            if (!marker || marker->kind() == ParallelMarker::Kind::Merge)
+                throw std::runtime_error("solo fora do mixer");
+            marker->setSolo(true);
+        }
         chain.add(std::move(module));
         chain.setBypassed(chain.size() - 1, state.bypassed);
     }
+    for (const auto& snapshot : preset.scenes)
+        if (snapshot && !scene::compatible(*snapshot, chain))
+            throw std::runtime_error("cena incompativel com a cadeia");
 }
 }

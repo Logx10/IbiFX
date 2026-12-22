@@ -5,6 +5,8 @@
 //
 // A infra de verificação vive em test_helpers.h.
 
+#include <array>
+#include <cmath>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -30,7 +32,7 @@ std::unique_ptr<Clipper> makeClipper(float threshold)
 {
     auto clipper = std::make_unique<Clipper>();
     clipper->setThreshold(threshold);
-    clipper->setOversampling(false);  // curva pura, sem o atraso do filtro
+    clipper->setOversampling(1);  // curva pura, sem o atraso do filtro
     return clipper;
 }
 
@@ -315,6 +317,34 @@ void testObserverSeesInputStagesAndOutput()
     check(signal == std::vector<float>{0.25f}, "saida fica igual com a inspecao ligada");
 }
 
+// Um equipamento pode ocupar duas faixas, como um amp com loop de
+// efeitos. O lote muda as duas no mesmo bloco e recusa destinos inválidos.
+void testCommandBatchAppliesBothRanges()
+{
+    std::cout << "lote de bypass com duas faixas:\n";
+    ModuleChain chain;
+    chain.add(makeGain(2.0f));
+    chain.add(makeGain(3.0f));
+    chain.add(makeGain(5.0f));
+    chain.prepare(48000.0, 4);
+    chain.setBypassSettings({BypassMode::Hard, false, 10});
+
+    std::array<Command, 2> batch{{{Command::Type::SetBypass, 0, 0, 1.0f, 1},
+                                  {Command::Type::SetBypass, 2, 0, 1.0f, 1}}};
+    check(chain.pushCommandBatch(batch), "lote valido entra na fila");
+    std::vector<float> buffer(4, 1.0f);
+    chain.process(buffer);
+    check(chain.isBypassed(0) && !chain.isBypassed(1) && chain.isBypassed(2), "as duas faixas mudam juntas");
+    check(std::abs(buffer[3] - 3.0f) < 1e-4f, "so o modulo do meio processa");
+
+    std::array<Command, 1> outside{{{Command::Type::SetBypass, 2, 0, 1.0f, 2}}};
+    std::array<Command, 1> scene{{{Command::Type::FinishScene, 0, 0, 0.0f, 1}}};
+    std::array<Command, 1> invalid{{{Command::Type::SetParameter, 1, 9, 1.0f, 1}}};
+    check(!chain.pushCommandBatch(outside) && !chain.pushCommandBatch(scene) && !chain.pushCommandBatch(invalid),
+          "faixa fora da cadeia, tipo e parametro invalidos sao recusados");
+    check(chain.pendingCommandCount() == 0, "nenhum lote recusado fica pendente");
+}
+
 int main()
 {
     std::cout << "\n=== testes do ModuleChain ===\n\n";
@@ -333,6 +363,7 @@ int main()
     testInvalidIndexThrows();
     testAddNullThrows();
     testObserverSeesInputStagesAndOutput();
+    testCommandBatchAppliesBothRanges();
 
     return reportResults();
 }

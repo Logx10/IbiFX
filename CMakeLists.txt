@@ -9,6 +9,8 @@ project(IbiFX
     VERSION 0.0.1
     LANGUAGES CXX
 )
+# A interface web e o motor nativo comparam esta versão no início da sessão.
+add_compile_definitions(IBIFX_VERSION="${PROJECT_VERSION}")
 
 # Padrão da linguagem.
 # STANDARD_REQUIRED ON  -> falha o configure se o compilador não suportar C++20
@@ -23,6 +25,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # É o arquivo que clangd, VS Code e CLion usam para entender flags de
 # compilação e oferecer navegação/diagnóstico corretos.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Um campo ausente num .nam vira exceção, e não abort ou acesso indefinido,
+# dentro do nlohmann::json usado pelo core NAM. Vale para todos os alvos,
+# para que exista uma única definição das funções inline da biblioteca.
+# Veja src/JsonAssert.h.
+set(IBIFX_JSON_ASSERT "${CMAKE_CURRENT_SOURCE_DIR}/src/JsonAssert.h")
+if(MSVC)
+    add_compile_options("/FI${IBIFX_JSON_ASSERT}")
+else()
+    add_compile_options("SHELL:-include \"${IBIFX_JSON_ASSERT}\"")
+endif()
 
 # Geradores single-config (Makefiles, Ninja) não têm build type padrão.
 # Sem isto, o build sairia sem otimização e sem símbolos de debug.
@@ -212,7 +225,11 @@ add_library(ibifx_core STATIC
     src/ConvolutionEngine.cpp
     src/Fft.cpp
     src/Cabinet.cpp
+    src/MicBlend.cpp
     src/NamModel.cpp
+    src/NamFile.cpp
+    src/NamDiagnostics.cpp
+    src/StreamResampler.cpp
     src/ModuleChain.cpp
     src/ParallelMarker.cpp
     src/DiLooper.cpp
@@ -220,6 +237,8 @@ add_library(ibifx_core STATIC
     src/Parameter.cpp
     src/Delay.cpp
     src/Chorus.cpp
+    src/PitchShifter.cpp
+    src/StereoEffects.cpp
     src/Rotovibe.cpp
     src/Wah.cpp
     src/Phaser.cpp
@@ -232,6 +251,7 @@ add_library(ibifx_core STATIC
     src/HighPassFilter.cpp
     src/PickupSimulator.cpp
     src/LowPassFilter.cpp
+    src/Scene.cpp
     src/Preset.cpp
     src/Serialization.cpp
     src/PresetManager.cpp
@@ -268,12 +288,16 @@ if(EMSCRIPTEN)
 
     ibifx_add_wasm_test(gain_processor)
     ibifx_add_wasm_test(wav_file)
+    ibifx_add_wasm_test(scenes)
+    ibifx_add_wasm_test(bypass)
     ibifx_add_wasm_test(module_chain)
     ibifx_add_wasm_test(fft)
     ibifx_add_wasm_test(cabinet)
 
     # Fatia vertical do navegador: ABI C, DSP e módulo ES para AudioWorklet.
-    add_executable(ibifx_web apps/web/wasm_engine.cpp)
+    add_executable(ibifx_web apps/web/wasm_engine.cpp apps/engine/RigBindings.cpp apps/engine/RigAssembly.cpp
+        apps/engine/PresetBridge.cpp)
+    target_include_directories(ibifx_web PRIVATE apps/engine)
     target_compile_options(ibifx_web PRIVATE -fwasm-exceptions)
     target_link_libraries(ibifx_web PRIVATE ibifx_core)
     target_include_directories(ibifx_web SYSTEM PRIVATE "${nam_core_SOURCE_DIR}/Dependencies/nlohmann")
@@ -287,11 +311,35 @@ if(EMSCRIPTEN)
         -sALLOW_MEMORY_GROWTH=0
         -sINITIAL_MEMORY=134217728
         -sFORCE_FILESYSTEM=1
-        -sEXPORTED_FUNCTIONS=_ibifx_create,_ibifx_catalog_json,_ibifx_snapshot_json,_ibifx_last_error,_ibifx_destroy,_ibifx_buffer,_ibifx_process,_ibifx_set_parameter,_ibifx_set_bypassed,_ibifx_set_gain_db,_ibifx_set_low_cut_hz,_ibifx_set_output_db
+        -sEXPORTED_FUNCTIONS=_ibifx_create,_ibifx_catalog_json,_ibifx_build_info,_ibifx_snapshot_json,_ibifx_last_error,_ibifx_destroy,_ibifx_buffer,_ibifx_right_buffer,_ibifx_latency_samples,_ibifx_process,_ibifx_set_parameter,_ibifx_set_bypassed,_ibifx_set_solo,_ibifx_is_solo,_ibifx_set_bypass_policy,_ibifx_set_gain_db,_ibifx_set_low_cut_hz,_ibifx_set_output_db,_ibifx_save_scene,_ibifx_set_scene,_ibifx_scene_mask,_ibifx_scenes_json,_ibifx_master_value,_ibifx_parameter_value,_ibifx_is_bypassed,_ibifx_pending,_ibifx_take_peak
         -sEXPORTED_RUNTIME_METHODS=HEAPF32,FS,UTF8ToString
     )
     set_target_properties(ibifx_web PROPERTIES
         OUTPUT_NAME ibifx-core
+        SUFFIX .mjs
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/web"
+    )
+    # Presets na thread da interface: carregado só ao abrir ou salvar, com
+    # memória que cresce sob demanda em vez dos 128 MB fixos do worklet.
+    add_executable(ibifx_presets apps/web/wasm_presets.cpp apps/engine/RigAssembly.cpp
+        apps/engine/PresetBridge.cpp)
+    target_include_directories(ibifx_presets PRIVATE apps/engine)
+    target_compile_options(ibifx_presets PRIVATE -fwasm-exceptions)
+    target_link_libraries(ibifx_presets PRIVATE ibifx_core)
+    target_include_directories(ibifx_presets SYSTEM PRIVATE "${nam_core_SOURCE_DIR}/Dependencies/nlohmann")
+    target_link_options(ibifx_presets PRIVATE
+        -fwasm-exceptions
+        --no-entry
+        -sMODULARIZE=1
+        -sEXPORT_ES6=1
+        -sENVIRONMENT=web,node
+        -sSINGLE_FILE=1
+        -sALLOW_MEMORY_GROWTH=1
+        -sEXPORTED_FUNCTIONS=_ibifx_preset_to_rig,_ibifx_rig_to_preset,_ibifx_preset_error,_ibifx_nam_report,_malloc,_free
+        -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8
+    )
+    set_target_properties(ibifx_presets PROPERTIES
+        OUTPUT_NAME ibifx-presets
         SUFFIX .mjs
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/web"
     )
@@ -326,13 +374,101 @@ target_link_libraries(ibifx_guitar_clap PRIVATE ibifx_core)
 # porque o ibifx_core não enxerga esse diretório.
 add_library(ibifx_platform STATIC
     src/platform/AudioDevice.cpp
+    src/platform/CallbackMonitor.cpp
     src/platform/LiveEngine.cpp
+    src/platform/RigTransition.cpp
     src/platform/Terminal.cpp
 )
 
 target_include_directories(ibifx_platform PUBLIC src/platform)
 target_compile_options(ibifx_platform PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_platform PUBLIC ibifx_core PRIVATE ibifx_miniaudio)
+
+# Protocolo do motor nativo para hosts React (NativeHost). O callback
+# continua no LiveEngine. Dois transportes usam a mesma biblioteca:
+# stdin/stdout (ibifx_native_engine) e o WebView do ibifx_studio.
+add_library(ibifx_native_host STATIC apps/engine/NativeHost.cpp apps/engine/RigBindings.cpp
+    apps/engine/RigAssembly.cpp apps/engine/PresetBridge.cpp)
+target_include_directories(ibifx_native_host PUBLIC apps/engine)
+target_include_directories(ibifx_native_host SYSTEM PUBLIC "${nam_core_SOURCE_DIR}/Dependencies/nlohmann")
+target_compile_options(ibifx_native_host PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_native_host PUBLIC ibifx_platform)
+
+add_executable(ibifx_native_engine apps/engine/native_main.cpp)
+target_link_libraries(ibifx_native_engine PRIVATE ibifx_native_host)
+target_compile_options(ibifx_native_engine PRIVATE ${IBIFX_WARNINGS})
+
+# IbiFX Studio: a interface React (apps/web/dist) numa janela nativa, com o
+# WebView do sistema, e o áudio no NativeHost. Ver docs/studio.md.
+# Ligado por padrão só no macOS, o único sistema validado até agora.
+if(APPLE)
+    set(IBIFX_STUDIO_DEFAULT ON)
+else()
+    set(IBIFX_STUDIO_DEFAULT OFF)
+endif()
+option(IBIFX_BUILD_STUDIO "Compilar o IbiFX Studio (React num WebView nativo)" ${IBIFX_STUDIO_DEFAULT})
+if(IBIFX_BUILD_STUDIO)
+    # choc (ISC): só headers. WebKit no macOS, WebView2 no Windows (sem SDK
+    # extra), WebKitGTK no Linux.
+    FetchContent_Declare(
+        choc
+        GIT_REPOSITORY https://github.com/Tracktion/choc.git
+        GIT_TAG 80dac825ed75fc0d44dfe5cf79439f7b5344cbb4
+        SOURCE_SUBDIR __ibifx_external_source_only
+    )
+    FetchContent_MakeAvailable(choc)
+
+    add_executable(ibifx_studio WIN32 MACOSX_BUNDLE apps/studio/main.cpp)
+    set_target_properties(ibifx_studio PROPERTIES
+        OUTPUT_NAME "IbiFX Studio"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio/Info.plist.in"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "org.ibifx.studio"
+        MACOSX_BUNDLE_BUNDLE_NAME "IbiFX Studio"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+    target_include_directories(ibifx_studio SYSTEM PRIVATE "${choc_SOURCE_DIR}")
+    target_compile_options(ibifx_studio PRIVATE ${IBIFX_WARNINGS})
+    target_link_libraries(ibifx_studio PRIVATE ibifx_native_host)
+    if(APPLE)
+        target_sources(ibifx_studio PRIVATE src/gui/SceneMidi.cpp)
+        target_include_directories(ibifx_studio PRIVATE src/gui)
+        target_link_libraries(ibifx_studio PRIVATE "-framework Cocoa" "-framework WebKit" "-framework CoreMIDI"
+            "-framework CoreFoundation")
+        set(IBIFX_STUDIO_RESOURCES "$<TARGET_BUNDLE_CONTENT_DIR:ibifx_studio>/Resources")
+    elseif(UNIX)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(gtk3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+        pkg_check_modules(webkit2 REQUIRED IMPORTED_TARGET webkit2gtk-4.1)
+        target_link_libraries(ibifx_studio PRIVATE PkgConfig::gtk3 PkgConfig::webkit2)
+        set(IBIFX_STUDIO_RESOURCES "$<TARGET_FILE_DIR:ibifx_studio>")
+    else()
+        set(IBIFX_STUDIO_RESOURCES "$<TARGET_FILE_DIR:ibifx_studio>")
+    endif()
+    # A interface (web/) e as IRs de fábrica viajam com o programa. Um alvo
+    # próprio, sempre executado: a interface muda sem o executável mudar.
+    add_custom_target(ibifx_studio_resources
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+                "-DDESTINATION=${IBIFX_STUDIO_RESOURCES}" -P "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio/CopyResources.cmake"
+        VERBATIM)
+    add_dependencies(ibifx_studio ibifx_studio_resources)
+endif()
+
+# A ponte de presets fica fora do executável nativo para ser testada sozinha.
+add_executable(test_preset_bridge tests/test_preset_bridge.cpp apps/engine/RigBindings.cpp
+    apps/engine/RigAssembly.cpp apps/engine/PresetBridge.cpp)
+target_include_directories(test_preset_bridge PRIVATE apps/engine tests)
+target_include_directories(test_preset_bridge SYSTEM PRIVATE "${nam_core_SOURCE_DIR}/Dependencies/nlohmann")
+target_link_libraries(test_preset_bridge PRIVATE ibifx_core)
+target_compile_options(test_preset_bridge PRIVATE ${IBIFX_WARNINGS})
+target_compile_definitions(test_preset_bridge PRIVATE IBIFX_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
+add_executable(ibifx_benchmark_chain EXCLUDE_FROM_ALL tools/benchmark_chain.cpp)
+target_link_libraries(ibifx_benchmark_chain PRIVATE ibifx_platform)
+target_compile_definitions(ibifx_benchmark_chain PRIVATE
+    IBIFX_BENCH_PRESETS="${CMAKE_SOURCE_DIR}/presets/factory"
+    IBIFX_BENCH_MODEL="${nam_core_SOURCE_DIR}/example_models/wavenet_a1_standard.nam"
+    IBIFX_BENCH_IR="${CMAKE_SOURCE_DIR}/irs/Factory/Brit 4x12.wav")
+target_compile_options(ibifx_benchmark_chain PRIVATE ${IBIFX_WARNINGS})
 
 # A interface de terminal. É uma CAMADA sobre o engine, como pede o princípio
 # 2 do ARCHITECTURE: ela lê estado para desenhar e envia comandos para
@@ -382,6 +518,15 @@ target_compile_options(ibifx_factory_presets PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_factory_presets PRIVATE ibifx_core)
 
 # Mede todas as receitas com a mesma entrada; não é um benchmark de fidelidade.
+add_executable(ibifx_oversampling_audit tools/oversampling_audit.cpp)
+target_compile_options(ibifx_oversampling_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_oversampling_audit PRIVATE ibifx_core)
+
+# Mede a soma de pares de IRs de microfone de um gabinete.
+add_executable(ibifx_mic_blend_audit tools/mic_blend_audit.cpp)
+target_compile_options(ibifx_mic_blend_audit PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_mic_blend_audit PRIVATE ibifx_core)
+
 add_executable(ibifx_amp_audit tools/amp_audit.cpp)
 target_compile_options(ibifx_amp_audit PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_amp_audit PRIVATE ibifx_core)
@@ -531,6 +676,10 @@ if(IBIFX_BUILD_DESKTOP)
     target_include_directories(ibifx_gui PUBLIC src/gui)
     target_compile_options(ibifx_gui PRIVATE ${IBIFX_WARNINGS})
     target_link_libraries(ibifx_gui PUBLIC ibifx_platform imgui PRIVATE ibifx_stb)
+    if(APPLE)
+        target_sources(ibifx_gui PRIVATE src/gui/SceneMidi.cpp)
+        target_link_libraries(ibifx_gui PRIVATE "-framework CoreMIDI" "-framework CoreFoundation")
+    endif()
 
     add_executable(ibifx_desktop
         apps/desktop/main.cpp

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "PedalGroups.h"
+#include "Scene.h"
 
 class ModuleChain;
 class AudioModule;
@@ -62,6 +63,13 @@ struct Preset
         // Só usado por NamModel. Vazio deixa o módulo em passthrough até
         // a pessoa escolher um arquivo no desktop.
         std::string modelPath{};
+        bool solo = false;
+        // Fator de oversampling escolhido (1, 2, 4 ou 8). Zero mantém o
+        // padrão do módulo, Oversampler::kDefaultFactor.
+        int oversampling = 0;
+        // Só Cabinet: IR do segundo microfone. Vazio, um microfone só. No
+        // fim da struct para não mudar a inicialização por posição.
+        std::string secondIrPath{};
     };
 
     std::string name;
@@ -81,6 +89,11 @@ struct Preset
     {
         std::string gearId;
         std::size_t moduleCount = 1;
+        // Amp com loop de efeitos: os loopItems itens seguintes tocam entre
+        // o pré e a potência dele. Os módulos do amp ficam divididos no ponto
+        // do loop da receita, com os dos efeitos no meio. Ver
+        // GearLibrary::loopPoint().
+        std::size_t loopItems = 0;
 
         // Em quais grupos (A/B/C) o item está, como máscara de bits — ver
         // PedalGroups.h. 0 = nenhum. Também só metadado: apply() ignora.
@@ -101,6 +114,17 @@ struct Preset
     // em painéis de equipamento ao carregar. Vazio em presets montados por
     // flags ou salvos antes de existir.
     Rig rig;
+    float outputDb = 0;
+
+    // Versão do formato lida do arquivo. 1 são os arquivos sem a linha
+    // "format", que passam pelas migrações deduzidas da estrutura.
+    int sourceFormat = 2;
+    SceneBank scenes{};
+
+    // Edições estruturais no controle mantêm cada cena alinhada aos slots.
+    void insertModules(std::size_t first, const std::vector<ModuleState>& added);
+    void eraseModules(std::size_t first, std::size_t count);
+    void moveModules(std::size_t first, std::size_t count, std::size_t destination);
 };
 
 namespace preset
@@ -108,6 +132,14 @@ namespace preset
 // Copia o estado configurado de um módulo para um processador independente.
 // Usado pelo lado direito do bus estéreo depois de um Merge.
 std::unique_ptr<AudioModule> cloneModule(const AudioModule& module);
+// Se o tipo roda uma curva sobreamostrada e aceita ModuleState::oversampling.
+// Lança para um tipo desconhecido.
+bool oversamples(const std::string& type);
+// Completa as cenas com os parâmetros que cada módulo tem hoje, pela ordem
+// do módulo. Um parâmetro que a cena não guardou (o módulo ganhou um
+// controle depois) recebe o valor do próprio preset, ou o padrão. Um que o
+// módulo perdeu sai da cena. Tipos desconhecidos ficam como estão.
+void completeScenes(Preset& preset);
 // Lê o estado atual da cadeia — ordem, bypass e parâmetros de cada módulo —
 // num Preset novo.
 Preset capture(const std::string& name, const ModuleChain& chain);
@@ -122,5 +154,9 @@ Preset capture(const std::string& name, const ModuleChain& chain);
 //
 // Lança std::runtime_error se algum tipo de módulo salvo não for
 // reconhecido.
-void apply(const Preset& preset, ModuleChain& chain);
+//
+// Com missing, uma IR ou um modelo NAM que não existe não impede a carga: o
+// módulo passa o sinal direto, guarda o caminho para salvar de novo e o
+// caminho entra em missing. Sem missing, o arquivo ausente é erro.
+void apply(const Preset& preset, ModuleChain& chain, std::vector<std::string>* missing = nullptr);
 }

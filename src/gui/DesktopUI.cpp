@@ -20,9 +20,11 @@
 #include <string_view>
 #include <utility>
 
+#include "Cabinet.h"
 #include "GearSkins.h"
 #include "IronheartPanel.h"
 #include "NamModel.h"
+#include "Oversampler.h"
 #include "Preset.h"
 #include "DiLooper.h"
 #include "PresetManager.h"
@@ -771,12 +773,19 @@ void DesktopUI::captureTargets()
     }
 }
 
-void DesktopUI::captureModuleTargets(std::size_t moduleIndex, std::size_t firstFlatIndex)
+void DesktopUI::reportCommand(bool accepted)
 {
-    const AudioModule& module = m_engine.chain().moduleAt(moduleIndex);
+    if (!accepted)
+        m_rigMessage = "Comando recusado. Confira o controle ou tente novamente quando a fila liberar.";
+}
 
-    for (std::size_t p = 0; p < module.parameterCount(); ++p)
-        m_targets[firstFlatIndex + p] = module.parameterAt(p).defaultValue();
+void DesktopUI::requestParameter(std::size_t module, std::size_t parameter,
+                                 std::size_t flat, float value)
+{
+    const bool accepted = m_engine.setParameter(module, parameter, value);
+    if (accepted)
+        m_targets[flat] = value;
+    reportCommand(accepted);
 }
 
 bool DesktopUI::initWindow()
@@ -1004,13 +1013,11 @@ void DesktopUI::drawPedal(std::size_t moduleIndex, std::size_t firstFlatIndex)
     ImGui::SetCursorScreenPos(ImVec2(origin.x + (kPedalWidth - nameSize.x) * 0.5f, origin.y + 8.0f));
     ImGui::TextUnformatted(module.name());
 
-    // Reset discreto no canto — não é um controle de uso constante, só
-    // pra voltar ao padrão.
+    // reset() descarta o estado do efeito e preserva os parâmetros.
     ImGui::SetCursorScreenPos(ImVec2(bodyMax.x - 30.0f, origin.y + 5.0f));
     if (ImGui::SmallButton("R"))
     {
-        m_engine.resetModule(moduleIndex);
-        captureModuleTargets(moduleIndex, firstFlatIndex);
+        reportCommand(m_engine.resetModule(moduleIndex));
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("reset");
@@ -1045,8 +1052,7 @@ void DesktopUI::drawPedal(std::size_t moduleIndex, std::size_t firstFlatIndex)
         // comentário de m_targets no header.
         if (knob("##knob", &value, parameter.minValue(), parameter.maxValue(), kPedalKnobRadius))
         {
-            m_targets[index] = value;
-            m_engine.setParameter(moduleIndex, p, value);
+            requestParameter(moduleIndex, p, index, value);
         }
 
         const std::string formatted = formatValue(parameter, m_targets[index]);
@@ -1062,7 +1068,7 @@ void DesktopUI::drawPedal(std::size_t moduleIndex, std::size_t firstFlatIndex)
     // mesmo jeito que se aperta com o pé. É o bypass em si — não um botão
     // a mais pra achar escondido num canto.
     if (footswitch(ImVec2(origin.x + kPedalWidth * 0.5f, bodyMax.y - kPedalPadding - kFootswitchRadius), bypassed))
-        m_engine.setBypassed(moduleIndex, !bypassed);
+        reportCommand(m_engine.toggleBypass(moduleIndex));
 
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
@@ -1102,23 +1108,7 @@ void DesktopUI::refreshPresetList()
 
 void DesktopUI::loadPreset(const std::string& path)
 {
-    try
-    {
-        const Preset loaded = preset::load(path);
-
-        std::string error;
-        if (!replaceChain(loaded, error))
-        {
-            m_presetMessage = error;
-            return;
-        }
-
-        adoptPreset(loaded, path);
-    }
-    catch (const std::exception& error)
-    {
-        m_presetMessage = std::string("erro: ") + error.what();
-    }
+    replaceChain({}, {}, path);
 }
 
 void DesktopUI::adoptPreset(const Preset& loaded, const std::string& path)
@@ -1138,40 +1128,86 @@ void DesktopUI::adoptPreset(const Preset& loaded, const std::string& path)
     m_presetMessage = "preset carregado: " + loaded.name;
 }
 
-bool DesktopUI::replaceChain(const Preset& newPreset, std::string& error)
+void DesktopUI::replaceChain(Preset source, std::function<void()> afterEdit, std::string path)
 {
-    // Ensaio numa cadeia de rascunho primeiro: tipo desconhecido, arquivo
-    // ausente ou taxa incompatível são detectados com a cadeia antiga ainda
-    // tocando, antes de parar o dispositivo.
+    const bool loading = !path.empty();
+    if (m_engine.rigBusy() && (!loading || m_afterEdit))
+    {
+        m_rigMessage = "Aguarde a troca atual antes de editar a cadeia.";
+        return;
+    }
+
+    auto& message = loading ? m_presetMessage : m_rigMessage;
     try
     {
-        ModuleChain rehearsal;
-        preset::apply(newPreset, rehearsal);
-        rehearsal.prepare(m_sampleRate, m_blockSize);
+        if (m_engine.isRunning())
+        {
+            m_engine.requestRig({std::move(source), std::move(path), m_fadeMs});
+            m_afterEdit = std::move(afterEdit);
+            message = loading ? "Preparando preset..." : "Preparando cadeia...";
+            return;
+        }
+
+        // Recuperação quando não há dispositivo rodando. A primeira
+        // partida ainda precisa negociar a taxa antes de tocar.
+        if (loading) source = preset::load(path);
+        ModuleChain candidate;
+        std::vector<std::string> missing;
+        preset::apply(source, candidate, &missing);
+        m_engine.chain().swapModules(candidate);
+        if (!startAudio())
+        {
+            m_engine.chain().swapModules(candidate);
+            message = "erro ao iniciar o motor: " + m_audioStartError;
+            return;
+        }
+        m_afterEdit = std::move(afterEdit);
+        finishChange({std::move(source), std::move(path), {}, std::move(missing)});
     }
-    catch (const std::exception& e)
+    catch (const std::exception& error)
     {
-        error = std::string("erro: ") + e.what();
-        return false;
+        message = std::string("erro: ") + error.what();
     }
+}
 
-    // Ver o comentário no header sobre por que parar o motor é necessário
-    // aqui: preset::apply() reconstrói a cadeia inteira.
-    m_engine.stop();
-    preset::apply(newPreset, m_engine.chain());
-
-    if (!startAudio())
+void DesktopUI::finishChange(RigTransition::Result result)
+{
+    auto afterEdit = std::exchange(m_afterEdit, {});
+    if (!result.error.empty())
     {
-        error = "erro ao religar o motor: " + m_audioStartError;
-        return false;
+        (afterEdit ? m_rigMessage : m_presetMessage) = "erro: " + result.error;
+        return;
     }
 
+    ++m_rigGeneration;
     captureTargets();
-    return true;
+    if (afterEdit)
+    {
+        adoptChainLayout(result.preset);
+        m_currentPresetName.clear();
+        m_currentPresetPath.clear();
+        afterEdit();
+    }
+    else
+    {
+        adoptPreset(result.preset, result.path);
+        if (m_engine.rigBusy()) m_presetMessage = "Preparando proximo preset...";
+    }
+    // O preset toca sem esses arquivos e continua guardando os caminhos.
+    if (!result.missing.empty())
+    {
+        std::string names;
+        for (const auto& file : result.missing)
+            names += (names.empty() ? "" : ", ") + std::filesystem::path(file).filename().string();
+        (afterEdit ? m_rigMessage : m_presetMessage) += " | arquivos ausentes, em passagem direta: " + names;
+    }
 }
 
 void DesktopUI::adoptChainLayout(const Preset& source)
 {
+    m_scenes = source.scenes;
+    m_lastScene.reset();
+    m_sceneEdit = 0;
     m_chainItems.clear();
     m_expandedSegments.clear();
 
@@ -1179,6 +1215,10 @@ void DesktopUI::adoptChainLayout(const Preset& source)
         std::size_t firstModule = 0;
         for (const Preset::ChainItemState& state : states)
         {
+            // O desktop ainda não desenha o loop de efeitos. Um amp com loop
+            // não ocupa módulos contíguos, então a cadeia aparece módulo a
+            // módulo, com o som intacto.
+            if (state.loopItems > 0) return false;
             if (state.moduleCount == 0 || firstModule + state.moduleCount > source.modules.size())
                 return false;
             m_chainItems.push_back({state.gearId, firstModule, state.moduleCount, state.groups});
@@ -1226,6 +1266,7 @@ void DesktopUI::adoptChainLayout(const Preset& source)
 Preset DesktopUI::captureCurrentPreset(const std::string& name) const
 {
     Preset captured = preset::capture(name, m_engine.chain());
+    captured.scenes = m_scenes;
 
     std::size_t covered = 0;
     for (const ChainItem& item : m_chainItems)
@@ -1236,7 +1277,7 @@ Preset DesktopUI::captureCurrentPreset(const std::string& name) const
             captured.chainItems.clear();
             break;
         }
-        captured.chainItems.push_back({item.gearId, item.moduleCount, item.groups});
+        captured.chainItems.push_back({.gearId = item.gearId, .moduleCount = item.moduleCount, .groups = item.groups});
         covered += item.moduleCount;
     }
 
@@ -1368,7 +1409,12 @@ void DesktopUI::insertGearAt(const std::string& gearId, std::size_t itemIndex)
         {
             if (itemIndex >= inside->laneBegin(lane) && itemIndex <= inside->laneEnd(lane)
                 && inside->laneBegin(lane) == inside->laneEnd(lane))
-                edited.modules[firstModuleOf(inside->heads[lane])].bypassed = false;
+            {
+                const auto head = firstModuleOf(inside->heads[lane]);
+                edited.modules[head].bypassed = false;
+                for (auto& scene : edited.scenes)
+                    if (scene) scene->slots[head].bypassed = false;
+            }
         }
     }
 
@@ -1376,33 +1422,23 @@ void DesktopUI::insertGearAt(const std::string& gearId, std::size_t itemIndex)
     for (std::size_t k = 0; k < toInsert.size(); ++k)
     {
         const GearModel* piece = toInsert[k];
-        edited.modules.insert(edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleIndex),
-                              piece->modules.begin(), piece->modules.end());
+        auto added = piece->modules;
+        if (piece->id == "route.branch") added.front().bypassed = true;
+        edited.insertModules(moduleIndex, added);
         edited.chainItems.insert(edited.chainItems.begin() + static_cast<std::ptrdiff_t>(itemIndex + k),
                                  {piece->id, piece->modules.size()});
-
-        // Caminho novo nasce mudo, vazio — ver acima.
-        if (piece->id == "route.branch")
-            edited.modules[moduleIndex].bypassed = true;
 
         moduleIndex += piece->modules.size();
     }
     edited.rig = {};
 
-    std::string error;
-    if (!replaceChain(edited, error))
-    {
-        m_rigMessage = error;
-        return;
-    }
-
-    adoptChainLayout(edited);
-    m_selectedItem = itemIndex;
-    m_currentPresetName.clear();
-    m_currentPresetPath.clear();
-    m_rigMessage = model->name + " inserido na cadeia";
+    std::string message = model->name + " inserido na cadeia";
     if (gearId == "route.split" || gearId == "route.branch")
-        m_rigMessage += ": o caminho novo comeca mudo e liga quando receber um amp";
+        message += ": o caminho novo comeca mudo e liga quando receber um amp";
+    replaceChain(std::move(edited), [this, itemIndex, message] {
+        m_selectedItem = itemIndex;
+        m_rigMessage = message;
+    });
 }
 
 void DesktopUI::removeChainItem(std::size_t itemIndex)
@@ -1442,25 +1478,16 @@ void DesktopUI::removeChainItem(std::size_t itemIndex)
     for (std::size_t i = first; i < last; ++i)
         count += edited.chainItems[i].moduleCount;
 
-    edited.modules.erase(edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleIndex),
-                         edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleIndex + count));
+    edited.eraseModules(moduleIndex, count);
     edited.chainItems.erase(edited.chainItems.begin() + static_cast<std::ptrdiff_t>(first),
                             edited.chainItems.begin() + static_cast<std::ptrdiff_t>(last));
     edited.rig = {};
 
-    std::string error;
-    if (!replaceChain(edited, error))
-    {
-        m_rigMessage = error;
-        return;
-    }
-
-    adoptChainLayout(edited);
-    if (!m_chainItems.empty())
-        m_selectedItem = std::min(first, m_chainItems.size() - 1);
-    m_currentPresetName.clear();
-    m_currentPresetPath.clear();
-    m_rigMessage = last - first > 1 ? "itens removidos da cadeia" : "item removido da cadeia";
+    replaceChain(std::move(edited), [this, first, last] {
+        if (!m_chainItems.empty())
+            m_selectedItem = std::min(first, m_chainItems.size() - 1);
+        m_rigMessage = last - first > 1 ? "itens removidos da cadeia" : "item removido da cadeia";
+    });
 }
 
 void DesktopUI::moveChainItem(std::size_t from, std::size_t insertionIndex)
@@ -1485,12 +1512,6 @@ void DesktopUI::moveChainItem(std::size_t from, std::size_t insertionIndex)
         moduleFrom += edited.chainItems[i].moduleCount;
 
     const Preset::ChainItemState movedItem = edited.chainItems[from];
-    std::vector<Preset::ModuleState> movedModules(
-        edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleFrom),
-        edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleFrom + movedItem.moduleCount));
-
-    edited.modules.erase(edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleFrom),
-                         edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleFrom + movedItem.moduleCount));
     edited.chainItems.erase(edited.chainItems.begin() + static_cast<std::ptrdiff_t>(from));
 
     std::size_t destinationItem = insertionIndex;
@@ -1501,23 +1522,136 @@ void DesktopUI::moveChainItem(std::size_t from, std::size_t insertionIndex)
     for (std::size_t i = 0; i < destinationItem; ++i)
         moduleDestination += edited.chainItems[i].moduleCount;
 
-    edited.modules.insert(edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleDestination),
-                          movedModules.begin(), movedModules.end());
+    edited.moveModules(moduleFrom, movedItem.moduleCount, moduleDestination);
     edited.chainItems.insert(edited.chainItems.begin() + static_cast<std::ptrdiff_t>(destinationItem), movedItem);
     edited.rig = {};
 
-    std::string error;
-    if (!replaceChain(edited, error))
+    replaceChain(std::move(edited), [this, destinationItem] {
+        m_selectedItem = destinationItem;
+        m_rigMessage = "ordem da cadeia atualizada";
+    });
+}
+
+void DesktopUI::recallScene(std::size_t index)
+{
+    if (!m_scenes[index] || m_engine.rigBusy() || !m_engine.isRunning()) return;
+    if (!m_engine.chain().pushScene(*m_scenes[index]))
     {
-        m_rigMessage = error;
+        m_rigMessage = "Cena recusada. Confira a cadeia ou tente de novo quando a fila liberar.";
         return;
     }
+    m_sceneEdit = index;
+    m_lastScene = index;
+    m_rigMessage = "Cena " + std::string(1, static_cast<char>('A' + index)) + " · " + m_scenes[index]->name;
+}
 
-    adoptChainLayout(edited);
-    m_selectedItem = destinationItem;
-    m_currentPresetName.clear();
-    m_currentPresetPath.clear();
-    m_rigMessage = "ordem da cadeia atualizada";
+void DesktopUI::drawScenes()
+{
+    auto& chain = m_engine.chain();
+    ImGui::TextDisabled("Tocar com as teclas 1 a 4");
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float width = (ImGui::GetContentRegionAvail().x + gap) / static_cast<float>(m_scenes.size()) - gap;
+    for (std::size_t i = 0; i < m_scenes.size(); ++i)
+    {
+        if (i) ImGui::SameLine();
+        ImGui::PushID(static_cast<int>(i));
+        auto& snapshot = m_scenes[i];
+        const auto rgb = snapshot ? snapshot->color : 0x484848u;
+        const ImVec4 color(((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f, 1);
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(color.x, color.y, color.z, m_lastScene == i ? 0.85f : 0.35f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(color.x, color.y, color.z, 0.65f));
+        const char label[] = {static_cast<char>('A' + i), '\0'};
+        if (ImGui::Button(label, ImVec2(width, 42)))
+        {
+            m_sceneEdit = i;
+            if (snapshot) recallScene(i);
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", snapshot ? snapshot->name.c_str() : "Vazia · selecione para gravar");
+        ImGui::PopStyleColor(2);
+        ImGui::PopID();
+    }
+
+    float db = chain.outputDb();
+    ImGui::SetNextItemWidth(-75);
+    if (ImGui::SliderFloat("Saída", &db, -60, 12, "%.1f dB", ImGuiSliderFlags_AlwaysClamp))
+        reportCommand(chain.pushCommand({Command::Type::SetOutput, 0, 0, db}));
+
+    // O destino de gravação pode ser escolhido sem tocar a cena anterior.
+    ImGui::TextUnformatted("Gravar em");
+    for (std::size_t i = 0; i < m_scenes.size(); ++i)
+    {
+        ImGui::SameLine();
+        ImGui::PushID(static_cast<int>(i));
+        const char label[] = {static_cast<char>('A' + i), '\0'};
+        if (ImGui::RadioButton(label, m_sceneEdit == i)) m_sceneEdit = i;
+        ImGui::PopID();
+    }
+    ImGui::PushID(static_cast<int>(m_sceneEdit));
+    auto& selected = m_scenes[m_sceneEdit];
+    ImGui::BeginDisabled(!m_engine.isRunning() || chain.pendingCommandCount() || chain.pendingMidiCommandCount());
+    if (ImGui::Button(selected ? "Atualizar com o som atual" : "Gravar som atual", ImVec2(-1, 0)))
+    {
+        auto captured = scene::capture(chain);
+        if (selected)
+        {
+            captured.name = selected->name;
+            captured.color = selected->color;
+            captured.transitionMs = selected->transitionMs;
+            captured.midiProgram = selected->midiProgram;
+        }
+        else
+        {
+            constexpr std::uint32_t colors[] = {0x56bb9a, 0xd6a354, 0xcf6551, 0x9482d6};
+            captured.name = "Cena " + std::string(1, static_cast<char>('A' + m_sceneEdit));
+            captured.color = colors[m_sceneEdit % std::size(colors)];
+        }
+        selected = std::move(captured);
+        m_lastScene = m_sceneEdit;
+    }
+    ImGui::EndDisabled();
+    if (selected)
+    {
+        char name[96];
+        std::snprintf(name, sizeof(name), "%s", selected->name.c_str());
+        ImGui::SetNextItemWidth(-75);
+        if (ImGui::InputText("Nome", name, sizeof(name))) selected->name = name;
+        auto& rgb = selected->color;
+        float colors[] = {((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f};
+        if (ImGui::ColorEdit3("Cor", colors, ImGuiColorEditFlags_NoInputs))
+        {
+            auto byte = [](float v) { return static_cast<std::uint32_t>(std::lround(v * 255)); };
+            rgb = (byte(colors[0]) << 16) | (byte(colors[1]) << 8) | byte(colors[2]);
+        }
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-75);
+        ImGui::SliderInt("Rampa", &selected->transitionMs, 0, 2000, "%d ms", ImGuiSliderFlags_AlwaysClamp);
+        int pc = selected->midiProgram;
+        ImGui::SetNextItemWidth(-90);
+        if (ImGui::SliderInt("MIDI PC", &pc, -1, 127, pc < 0 ? "Desligado" : "%d", ImGuiSliderFlags_AlwaysClamp))
+        {
+            if (!scene::program(m_scenes, {MidiMessage::Type::ProgramChange, 0, pc}))
+                selected->midiProgram = pc;
+            else if (pc != selected->midiProgram)
+                m_rigMessage = "Programa MIDI em uso por outra cena.";
+        }
+        if (ImGui::SmallButton("Remover cena"))
+        {
+            selected.reset();
+            if (m_lastScene == m_sceneEdit) m_lastScene.reset();
+        }
+    }
+    ImGui::PopID();
+#ifdef __APPLE__
+    bool enabled = m_sceneMidi.active();
+    if (ImGui::Checkbox("Receber MIDI", &enabled))
+    {
+        if (!enabled) m_sceneMidi.stop();
+        else if (!m_sceneMidi.start()) m_rigMessage = "Nenhuma entrada MIDI disponível.";
+    }
+#endif
+    ImGui::TextWrapped("Salve o preset para guardar as cenas.");
+    ImGui::Spacing();
 }
 
 void DesktopUI::drawGearBrowser()
@@ -1531,6 +1665,9 @@ void DesktopUI::drawGearBrowser()
         ImGui::Unindent();
     }
 
+    ImGui::BeginDisabled(m_engine.rigBusy());
+    if (ImGui::CollapsingHeader("Cenas"))
+        drawScenes();
     if (ImGui::CollapsingHeader("Cadeia atual"))
     {
         ImGui::Indent();
@@ -1573,6 +1710,7 @@ void DesktopUI::drawGearBrowser()
     ImGui::PopTextWrapPos();
     ImGui::Separator();
     drawGearCategory(m_browserCategory, gearCategoryName(m_browserCategory), true);
+    ImGui::EndDisabled();
 
     if (!m_rigMessage.empty())
     {
@@ -1819,7 +1957,15 @@ void DesktopUI::drawGearPanel(std::size_t segmentIndex, const GearModel& model)
 
     const bool isAmp = model.category == GearCategory::Amp;
     const bool bypassed = chain.isBypassed(segment.firstModule);
-    const std::size_t count = model.controls.size();
+    std::size_t count = model.controls.size();
+    // Sem mic B, o cabinet mostra só o Mix, que vem primeiro: os controles
+    // do segundo microfone não fariam nada.
+    if (model.category == GearCategory::Cabinet && segment.firstModule < chain.size())
+    {
+        const auto* cabinet = dynamic_cast<const Cabinet*>(&chain.moduleAt(segment.firstModule));
+        if (cabinet == nullptr || !cabinet->hasSecondMicrophone())
+            count = std::min<std::size_t>(count, 1);
+    }
 
     // Amplis com muitos controles (Ironheart) quebram em várias fileiras.
     // Pedal: grade de 2 colunas, como drawPedal().
@@ -2001,8 +2147,7 @@ void DesktopUI::drawGearPanel(std::size_t segmentIndex, const GearModel& model)
         }
         if (changed)
         {
-            m_targets[flatIndex] = value;
-            m_engine.setParameter(moduleIndex, parameterIndex, value);
+            requestParameter(moduleIndex, parameterIndex, flatIndex, value);
         }
 
         // Escala de 0 a 10, como a serigrafia de um ampli de verdade — o
@@ -2094,8 +2239,7 @@ void DesktopUI::drawIronheartPanel(std::size_t segmentIndex, const GearModel& mo
         if (!hasPreamp) offset = 0;
         if (flatIndexFor(segment.firstModule + offset, id, parameter, flat))
         {
-            m_targets[flat] = value;
-            m_engine.setParameter(segment.firstModule + offset, parameter, value);
+            requestParameter(segment.firstModule + offset, parameter, flat, value);
         }
     };
     const auto tooltip = [](const char* text) {
@@ -2250,21 +2394,24 @@ void DesktopUI::drawIronheartPanel(std::size_t segmentIndex, const GearModel& mo
 
 void DesktopUI::resetGearToRecipe(std::size_t segmentIndex, const GearModel& model)
 {
-    // O reset NÃO é resetModule(): isso devolveria cada módulo ao padrão
-    // DELE, e não ao da receita deste equipamento.
+    // A receita define os alvos. resetModule() só descarta memória do DSP.
     const ChainItem& segment = m_chainItems[segmentIndex];
+    std::vector<Command> commands;
     for (std::size_t m = 0; m < model.modules.size(); ++m)
     {
         for (const auto& [id, value] : model.modules[m].parameters)
         {
             std::size_t parameterIndex = 0, flatIndex = 0;
-            if (flatIndexFor(segment.firstModule + m, id, parameterIndex, flatIndex))
+            if (!flatIndexFor(segment.firstModule + m, id, parameterIndex, flatIndex))
             {
-                m_targets[flatIndex] = value;
-                m_engine.setParameter(segment.firstModule + m, parameterIndex, value);
+                reportCommand(false);
+                return;
             }
+            commands.push_back({Command::Type::SetParameter, segment.firstModule + m, parameterIndex, value});
         }
     }
+    // captureTargets() reflete a receita assim que o áudio consumir o lote.
+    reportCommand(m_engine.chain().pushParameterBatch(commands));
 }
 
 void DesktopUI::toggleGearBypass(std::size_t segmentIndex)
@@ -2272,9 +2419,7 @@ void DesktopUI::toggleGearBypass(std::size_t segmentIndex)
     // Todos os módulos da receita juntos, senão o "pedal" ficaria meio
     // ligado.
     const ChainItem& segment = m_chainItems[segmentIndex];
-    const bool bypassed = m_engine.chain().isBypassed(segment.firstModule);
-    for (std::size_t m = 0; m < segment.moduleCount; ++m)
-        m_engine.setBypassed(segment.firstModule + m, !bypassed);
+    reportCommand(m_engine.toggleBypass(segment.firstModule, segment.moduleCount));
 }
 
 void DesktopUI::toggleGroup(std::size_t group)
@@ -2538,8 +2683,7 @@ void DesktopUI::drawSkinnedGear(std::size_t segmentIndex, const GearModel& model
         float value = std::clamp(m_targets[flatIndex], control.minValue, control.maxValue);
         if (knob("##knob", &value, control.minValue, control.maxValue, knobRadius, textures.knob))
         {
-            m_targets[flatIndex] = value;
-            m_engine.setParameter(moduleIndex, parameterIndex, value);
+            requestParameter(moduleIndex, parameterIndex, flatIndex, value);
         }
 
         // Gate usa unidades reais: release em ms, threshold em dBFS.
@@ -2618,6 +2762,11 @@ void DesktopUI::savePreset(const std::string& name)
 
         const std::string path = std::string(kPresetsDir) + "/" + name + ".ibifxpreset";
 
+        if (m_engine.rigBusy() || m_engine.chain().pendingCommandCount())
+        {
+            m_presetMessage = "Aguarde a troca terminar antes de salvar.";
+            return;
+        }
         Preset captured = captureCurrentPreset(name);
 
         preset::save(captured, path);
@@ -2682,7 +2831,7 @@ void DesktopUI::drawPresetPanel(bool showHeader)
     // nenhuma — o botão só funciona com algo digitado.
     const bool canSave = m_presetNameBuffer[0] != '\0';
 
-    ImGui::BeginDisabled(!canSave);
+    ImGui::BeginDisabled(!canSave || m_engine.rigBusy());
     if (ImGui::Button("Salvar"))
         savePreset(m_presetNameBuffer);
     ImGui::EndDisabled();
@@ -2691,6 +2840,10 @@ void DesktopUI::drawPresetPanel(bool showHeader)
         refreshPresetList();
 
     ImGui::Spacing();
+
+    ImGui::SetNextItemWidth(155.0f);
+    ImGui::SliderInt("Crossfade", &m_fadeMs, 10, 30, "%d ms", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::BeginDisabled(static_cast<bool>(m_afterEdit));
 
     // A lista fica dentro de uma child com fundo próprio e borda — um
     // "cartão" de verdade, não só texto solto flutuando na janela. Altura
@@ -2722,11 +2875,12 @@ void DesktopUI::drawPresetPanel(bool showHeader)
 
     ImGui::EndChild();
     ImGui::PopStyleVar();
+    ImGui::EndDisabled();
 
     if (!m_presetMessage.empty())
     {
         ImGui::Spacing();
-        ImGui::TextUnformatted(m_presetMessage.c_str());
+        ImGui::TextWrapped("%s", m_presetMessage.c_str());
     }
 }
 
@@ -2752,6 +2906,11 @@ void DesktopUI::refreshBackingTrackList()
 
 void DesktopUI::loadBackingTrack(const std::string& path)
 {
+    if (m_engine.rigBusy())
+    {
+        m_practiceMessage = "Troca de rig em andamento. Tente novamente ao terminar.";
+        return;
+    }
     // Ver o comentário no header: o vetor de amostras da backing track não
     // pode ser trocado com a thread de áudio lendo dele.
     m_engine.stop();
@@ -2783,6 +2942,11 @@ void DesktopUI::loadBackingTrack(const std::string& path)
 
 void DesktopUI::importImpulseResponse(const std::string& sourcePath)
 {
+    if (m_engine.rigBusy())
+    {
+        m_rigMessage = "Troca de rig em andamento. Tente novamente ao terminar.";
+        return;
+    }
     namespace fs = std::filesystem;
 
     try
@@ -2833,9 +2997,6 @@ void DesktopUI::importImpulseResponse(const std::string& sourcePath)
 
         const std::string importedId = imported->id;
         insertGearAt(importedId, m_chainItems.size());
-        if (std::any_of(m_chainItems.begin(), m_chainItems.end(),
-                        [&](const ChainItem& item) { return item.gearId == importedId; }))
-            m_rigMessage = "IR importada e inserida: " + destination.filename().string();
     }
     catch (const std::exception& error)
     {
@@ -2845,6 +3006,11 @@ void DesktopUI::importImpulseResponse(const std::string& sourcePath)
 
 void DesktopUI::deleteImpulseResponse(const std::string& cabinetId)
 {
+    if (m_engine.rigBusy())
+    {
+        m_rigMessage = "Troca de rig em andamento. Tente novamente ao terminar.";
+        return;
+    }
     namespace fs = std::filesystem;
 
     const GearModel* model = m_library.find(cabinetId);
@@ -2873,23 +3039,24 @@ void DesktopUI::deleteImpulseResponse(const std::string& cabinetId)
             moduleIndex += edited.chainItems[before].moduleCount;
         const std::size_t count = edited.chainItems[i].moduleCount;
 
-        edited.modules.erase(edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleIndex),
-                             edited.modules.begin() + static_cast<std::ptrdiff_t>(moduleIndex + count));
+        edited.eraseModules(moduleIndex, count);
         edited.chainItems.erase(edited.chainItems.begin() + static_cast<std::ptrdiff_t>(i));
         changed = true;
     }
 
     if (changed)
     {
-        std::string replaceError;
-        if (!replaceChain(edited, replaceError))
-        {
-            m_rigMessage = replaceError;
-            return;
-        }
-        adoptChainLayout(edited);
+        // O arquivo só pode sair depois da confirmação pelo áudio.
+        replaceChain(std::move(edited), [this, irPath, label] { removeIrFile(irPath.string(), label); });
+        return;
     }
+    removeIrFile(irPath.string(), label);
+}
 
+void DesktopUI::removeIrFile(const std::string& path, const std::string& label)
+{
+    namespace fs = std::filesystem;
+    const fs::path irPath(path);
     try
     {
         fs::remove(irPath);
@@ -2936,6 +3103,7 @@ void DesktopUI::openNamModelDialog(std::size_t itemIndex)
     static const SDL_DialogFileFilter kFilters[] = {{"Neural Amp Model (.nam)", "nam"}};
     {
         const std::lock_guard<std::mutex> lock(m_pendingNamMutex);
+        m_namDialogGeneration = m_rigGeneration;
         m_namDialogItem = itemIndex;
     }
     SDL_ShowOpenFileDialog(&DesktopUI::onNamModelChosen, this, m_window, kFilters, 1, nullptr, false);
@@ -2949,11 +3117,17 @@ void DesktopUI::onNamModelChosen(void* userdata, const char* const* files, int /
     auto* self = static_cast<DesktopUI*>(userdata);
     const std::lock_guard<std::mutex> lock(self->m_pendingNamMutex);
     self->m_pendingNamPath = files[0];
+    self->m_pendingNamGeneration = self->m_namDialogGeneration;
     self->m_pendingNamItem = self->m_namDialogItem;
 }
 
 void DesktopUI::loadNamModel(const std::string& path, std::size_t itemIndex)
 {
+    if (m_engine.rigBusy())
+    {
+        m_rigMessage = "Troca de rig em andamento. Tente novamente ao terminar.";
+        return;
+    }
     if (itemIndex >= m_chainItems.size()
         || m_chainItems[itemIndex].firstModule >= m_engine.chain().size()
         || dynamic_cast<const NamModel*>(&m_engine.chain().moduleAt(m_chainItems[itemIndex].firstModule)) == nullptr)
@@ -2966,18 +3140,278 @@ void DesktopUI::loadNamModel(const std::string& path, std::size_t itemIndex)
     edited.modules[m_chainItems[itemIndex].firstModule].modelPath = path;
     edited.chainItems[itemIndex].gearId = "amp.nam";
 
-    std::string error;
-    if (!replaceChain(edited, error))
+    replaceChain(std::move(edited), [this, itemIndex, path] {
+        m_selectedItem = itemIndex;
+        m_rigMessage = "modelo NAM carregado: " + std::filesystem::path(path).filename().string();
+    });
+}
+
+void DesktopUI::drawOversampling(std::size_t itemIndex)
+{
+    const ModuleChain& chain = m_engine.chain();
+    if (itemIndex >= m_chainItems.size()) return;
+    const ChainItem& item = m_chainItems[itemIndex];
+    int current = 0;
+    for (std::size_t i = item.firstModule; i < item.firstModule + item.moduleCount && i < chain.size(); ++i)
+        if (chain.moduleAt(i).oversampling() != 0)
+        {
+            current = chain.moduleAt(i).oversampling();
+            break;
+        }
+    if (current == 0) return;
+
+    static constexpr int kFactors[] = {1, 2, 4, 8};
+    static constexpr const char* kLabels[] = {"1× (sem)", "2×", "4× (padrão)", "8×"};
+    int selected = 2;
+    for (int i = 0; i < 4; ++i)
+        if (kFactors[i] == current) selected = i;
+
+    ImGui::Spacing();
+    ImGui::SetNextItemWidth(130.0f);
+    ImGui::BeginDisabled(m_engine.rigBusy());
+    if (ImGui::Combo("Oversampling", &selected, kLabels, 4) && kFactors[selected] != current)
+        setItemOversampling(itemIndex, kFactors[selected]);
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("Mais vezes: menos aliasing na distorção e mais CPU.\n"
+                          "8× custa cerca do dobro de 4×. 1× tira o atraso de 31 amostras por estágio.\n"
+                          "A troca reconstrói o rig com crossfade.");
+    // A 96 kHz, o Ironheart 120 em 8× já passa do prazo do bloco
+    // (docs/oversampling.md).
+    if (current == 8 && m_engine.sampleRate() > 50000.0)
+        ImGui::TextColored(ImVec4(0.95f, 0.65f, 0.3f, 1.0f),
+                           "8× acima de 48 kHz pode passar do prazo do bloco. Confira a carga no painel DSP.");
+}
+
+void DesktopUI::setItemOversampling(std::size_t itemIndex, int factor)
+{
+    if (m_engine.rigBusy() || itemIndex >= m_chainItems.size())
+        return;
+    const ChainItem item = m_chainItems[itemIndex];
+    Preset edited = captureCurrentPreset("Cadeia");
+    if (item.firstModule + item.moduleCount > edited.modules.size())
+        return;
+    for (std::size_t i = item.firstModule; i < item.firstModule + item.moduleCount; ++i)
+        if (preset::oversamples(edited.modules[i].type))
+            edited.modules[i].oversampling = factor == Oversampler::kDefaultFactor ? 0 : factor;
+
+    replaceChain(std::move(edited), [this, itemIndex, factor] {
+        m_selectedItem = itemIndex;
+        m_rigMessage = "oversampling de " + std::to_string(factor) + "× aplicado";
+    });
+}
+
+void DesktopUI::drawSecondMicrophone(std::size_t itemIndex)
+{
+    const ModuleChain& chain = m_engine.chain();
+    if (itemIndex >= m_chainItems.size()) return;
+    const ChainItem& item = m_chainItems[itemIndex];
+    if (item.firstModule >= chain.size()) return;
+    const auto* cabinet = dynamic_cast<const Cabinet*>(&chain.moduleAt(item.firstModule));
+    if (cabinet == nullptr || cabinet->irPath().empty() || cabinet->impulseResponseMissing()) return;
+
+    namespace fs = std::filesystem;
+    const auto label = [](const GearModel& model) { return model.name + " · " + model.microphone; };
+    const GearModel* own = m_library.find(item.gearId);
+    // As outras IRs do catálogo, com as do mesmo gabinete primeiro.
+    std::vector<const GearModel*> options;
+    for (const GearModel* model : m_library.modelsIn(GearCategory::Cabinet))
+        if (!model->modules.empty() && fs::path(model->modules[0].irPath) != fs::path(cabinet->irPath()))
+            options.push_back(model);
+    std::stable_partition(options.begin(), options.end(), [&](const GearModel* model) {
+        return own != nullptr && model->name == own->name;
+    });
+
+    const std::string& second = cabinet->secondIrPath();
+    std::string preview = second.empty() ? "Nenhum" : fs::path(second).stem().string();
+    for (const GearModel* model : options)
+        if (!second.empty() && fs::path(model->modules[0].irPath) == fs::path(second))
+            preview = label(*model);
+
+    ImGui::Spacing();
+    ImGui::SetNextItemWidth(260.0f);
+    ImGui::BeginDisabled(m_engine.rigBusy());
+    if (ImGui::BeginCombo("Mic B", preview.c_str()))
     {
-        m_rigMessage = error;
+        if (ImGui::Selectable("Nenhum", second.empty()) && !second.empty())
+            setSecondMicrophone(itemIndex, "");
+        for (const GearModel* model : options)
+        {
+            const std::string& path = model->modules[0].irPath;
+            const bool chosen = !second.empty() && fs::path(path) == fs::path(second);
+            if (ImGui::Selectable(label(*model).c_str(), chosen) && !chosen)
+                setSecondMicrophone(itemIndex, path);
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("Um segundo microfone no mesmo alto-falante.\n"
+                          "Mic B mistura os dois, Atraso B afasta B em até 1 ms (~34 cm)\n"
+                          "e Fase B inverte a polaridade. A troca reconstrói o rig com crossfade.");
+    if (cabinet->secondImpulseResponseMissing())
+        ImGui::TextColored(ImVec4(0.95f, 0.65f, 0.3f, 1.0f), "Arquivo do mic B ausente: só o mic A toca.");
+    if (!cabinet->hasSecondMicrophone()) return;
+
+    // A medida usa o que a tela pediu, não o que o áudio já aplicou.
+    std::size_t parameter = 0, blendFlat = 0, offsetFlat = 0, invertFlat = 0;
+    if (!flatIndexFor(item.firstModule, "blend", parameter, blendFlat)
+        || !flatIndexFor(item.firstModule, "offset", parameter, offsetFlat)
+        || !flatIndexFor(item.firstModule, "invert", parameter, invertFlat)
+        || invertFlat >= m_targets.size())
+        return;
+    const float blend = m_targets[blendFlat], offset = m_targets[offsetFlat];
+    const bool invert = m_targets[invertFlat] >= 0.5f;
+    const double rate = m_engine.sampleRate() > 0.0 ? m_engine.sampleRate() : m_sampleRate;
+    char key[64];
+    std::snprintf(key, sizeof key, "|%.0f|%.3f|%.3f|%d", rate, blend, offset, invert ? 1 : 0);
+    m_micReport.wanted = cabinet->irPath() + "|" + second + key;
+
+    if (m_micReport.pending.valid()
+        && m_micReport.pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+    {
+        try
+        {
+            m_micReport.report = m_micReport.pending.get();
+            m_micReport.error.clear();
+        }
+        catch (const std::exception& error)
+        {
+            m_micReport.report.reset();
+            m_micReport.error = error.what();
+        }
+    }
+    if (!m_micReport.pending.valid() && m_micReport.key != m_micReport.wanted)
+    {
+        // Outro par de arquivos: o relatório antigo não vale mais. Só os
+        // controles mudaram: ele fica na tela até o novo chegar.
+        if (m_micReport.key.rfind(cabinet->irPath() + "|" + second + "|", 0) != 0)
+            m_micReport.report.reset();
+        m_micReport.key = m_micReport.wanted;
+        m_micReport.pending = std::async(std::launch::async,
+            [a = cabinet->irPath(), b = second, rate, blend, offset, invert] {
+                return micblend::analyzeFiles(a, b, rate, blend, offset, invert);
+            });
+    }
+
+    if (!m_micReport.error.empty())
+    {
+        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1.0f), "Fase: %s", m_micReport.error.c_str());
+        return;
+    }
+    if (!m_micReport.report)
+    {
+        ImGui::TextDisabled("Medindo a fase dos dois microfones...");
+        return;
+    }
+    const micblend::Report& report = *m_micReport.report;
+    // Até 3 dB numa banda é o colorido normal de um par. Acima de 9 dB a
+    // banda praticamente some.
+    if (report.worstLossDb > -3.0f)
+        ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.5f, 1.0f), "Fase ok: no máximo %.1f dB de perda por banda.",
+                           -report.worstLossDb);
+    else
+        ImGui::TextColored(report.worstLossDb > -9.0f ? ImVec4(0.95f, 0.65f, 0.3f, 1.0f) : ImVec4(0.95f, 0.45f, 0.35f, 1.0f),
+                           "Cancelamento de %.1f dB perto de %.0f Hz.", -report.worstLossDb, report.worstLossHz);
+    ImGui::TextDisabled("Correlação %.2f · alinhados: %.2f", report.correlation, report.suggestedCorrelation);
+
+    // Pares gravados já alinhados ganham quase nada. Só oferece o ajuste
+    // quando a correlação sobe de verdade.
+    const bool worthAligning = report.suggestedCorrelation - report.correlation >= 0.02f;
+    if (worthAligning)
+    {
+        char button[96];
+        std::snprintf(button, sizeof button, "Alinhar (atraso %+.2f ms%s)", report.suggestedOffsetMs,
+                      report.suggestedInvert ? ", fase invertida" : "");
+        if (ImGui::Button(button))
+        {
+            std::size_t offsetIndex = 0, invertIndex = 0, flat = 0;
+            flatIndexFor(item.firstModule, "offset", offsetIndex, flat);
+            requestParameter(item.firstModule, offsetIndex, offsetFlat, report.suggestedOffsetMs);
+            flatIndexFor(item.firstModule, "invert", invertIndex, flat);
+            requestParameter(item.firstModule, invertIndex, invertFlat, report.suggestedInvert ? 1.0f : 0.0f);
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Ajusta Atraso B e Fase B para os dois microfones somarem em fase.\n"
+                              "Às vezes o pente é o timbre que se quer: aí, deixe como está.");
+    }
+}
+
+void DesktopUI::setSecondMicrophone(std::size_t itemIndex, const std::string& path)
+{
+    if (m_engine.rigBusy() || itemIndex >= m_chainItems.size())
+        return;
+    const ChainItem item = m_chainItems[itemIndex];
+    Preset edited = captureCurrentPreset("Cadeia");
+    if (item.firstModule >= edited.modules.size() || edited.modules[item.firstModule].type != "Cabinet")
+        return;
+    edited.modules[item.firstModule].secondIrPath = path;
+    replaceChain(std::move(edited), [this, itemIndex, path] {
+        m_selectedItem = itemIndex;
+        m_rigMessage = path.empty() ? "mic B removido"
+                                    : "mic B: " + std::filesystem::path(path).stem().string();
+    });
+}
+
+void DesktopUI::drawNamDiagnostics(const NamModel& nam)
+{
+    if (!nam.hasModel())
+    {
+        if (nam.modelMissing())
+            ImGui::TextColored(ImVec4(0.95f, 0.65f, 0.3f, 1.0f), "Arquivo ausente: o amp passa o sinal direto.");
         return;
     }
 
-    adoptChainLayout(edited);
+    if (nam.correctedSamples() > 0)
+        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1.0f),
+                           "A saída do modelo teve %llu amostras inválidas ou acima de +24 dBFS, corrigidas.",
+                           static_cast<unsigned long long>(nam.correctedSamples()));
 
-    m_currentPresetName.clear();
-    m_currentPresetPath.clear();
-    m_rigMessage = "modelo NAM carregado: " + std::filesystem::path(path).filename().string();
+    const double rate = m_engine.sampleRate() > 0.0 ? m_engine.sampleRate() : m_sampleRate;
+    const int block = m_blockSize;
+    m_namCost.wanted = nam.modelPath() + "|" + std::to_string(rate) + "|" + std::to_string(block);
+
+    if (m_namCost.pending.valid()
+        && m_namCost.pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+    {
+        try
+        {
+            m_namCost.lines = namdiag::describe(m_namCost.pending.get());
+            m_namCost.error.clear();
+        }
+        catch (const std::exception& error)
+        {
+            m_namCost.lines.clear();
+            m_namCost.error = error.what();
+        }
+    }
+    if (!m_namCost.pending.valid() && m_namCost.key != m_namCost.wanted)
+    {
+        m_namCost.key = m_namCost.wanted;
+        m_namCost.lines.clear();
+        m_namCost.error.clear();
+        m_namCost.pending = std::async(std::launch::async, [path = nam.modelPath(), rate, block] {
+            return namdiag::analyzeFile(path, rate, block, 0.3);
+        });
+    }
+
+    if (m_namCost.key != m_namCost.wanted || m_namCost.pending.valid())
+    {
+        ImGui::TextDisabled("Medindo o custo do modelo...");
+        return;
+    }
+    if (!m_namCost.error.empty())
+    {
+        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1.0f), "Diagnóstico: %s", m_namCost.error.c_str());
+        return;
+    }
+    for (std::size_t i = 0; i < m_namCost.lines.size(); ++i)
+    {
+        if (i == 0)
+            ImGui::TextUnformatted(m_namCost.lines[i].c_str());
+        else
+            ImGui::TextWrapped("%s", m_namCost.lines[i].c_str());
+    }
 }
 
 void DesktopUI::stopAllRecordings()
@@ -3292,6 +3726,86 @@ void DesktopUI::drawPracticePanel()
         ImGui::TextWrapped("%s", m_practiceMessage.c_str());
 }
 
+void DesktopUI::drawPerformance()
+{
+    ImGui::SameLine();
+    if (ImGui::SmallButton("DSP"))
+        ImGui::OpenPopup("Desempenho DSP");
+    ImGui::SetNextWindowSizeConstraints(ImVec2(360, 0), ImVec2(500, ImGui::GetIO().DisplaySize.y * 0.8f));
+    if (!ImGui::BeginPopup("Desempenho DSP"))
+    {
+        if (m_engine.moduleProfiling()) m_engine.setModuleProfiling(false);
+        return;
+    }
+
+    const auto stats = m_engine.callbackStats();
+    if (stats.window)
+    {
+        ImGui::Text("Callback  |  %.0f Hz  |  %u frames", stats.sampleRate, stats.frames);
+        ImGui::Text("Prazo do ultimo bloco     %.3f ms", stats.budgetMs);
+        ImGui::Separator();
+        ImGui::Text("Carga media em %zu blocos", stats.window);
+        ImGui::SameLine();
+        ImGui::Text("%.2f%%", stats.loadPercent);
+        ImGui::ProgressBar(static_cast<float>(stats.loadPercent / 100), ImVec2(-1, 6), "");
+        ImGui::Text("Media %.3f   P95 %.3f   P99 %.3f ms",
+                    stats.averageMs, stats.p95Ms, stats.p99Ms);
+        ImGui::TextDisabled("Carga do callback, independente da CPU total");
+        ImGui::Separator();
+        ImGui::Text("Pior tempo da sessao      %.3f ms", stats.worstMs);
+        ImGui::Text("Acima do prazo            %zu / %zu", stats.overBudget, stats.blocks);
+        ImGui::TextDisabled("Underruns e overruns indisponiveis");
+        ImGui::Separator();
+        const auto latency = m_engine.chain().latencySamples();
+        ImGui::Text("DSP declarado     %zu amostras (%.3f ms)", latency, 1000.0 * latency / stats.sampleRate);
+        ImGui::TextDisabled("Buffers estimados ao abrir o dispositivo");
+        if (stats.inputBufferMs > 0) ImGui::Text("Entrada    %.2f ms", stats.inputBufferMs);
+        else ImGui::TextDisabled("Entrada    indisponivel");
+        if (stats.outputBufferMs > 0) ImGui::Text("Saida      %.2f ms", stats.outputBufferMs);
+        else ImGui::TextDisabled("Saida      indisponivel");
+        ImGui::Separator();
+        auto policy = m_engine.chain().bypassSettings();
+        int mode = static_cast<int>(policy.mode);
+        int seconds = policy.maxSeconds;
+        ImGui::BeginDisabled(m_engine.rigBusy());
+        ImGui::SetNextItemWidth(160);
+        bool changed = ImGui::Combo("Bypass", &mode, "Hard\0Smooth\0Trails\0");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Hard: imediato. Smooth: rampa de 5 ms.\n"
+                              "Trails: preserva delay e reverb, demais efeitos usam rampa.");
+        changed |= ImGui::Checkbox("Caudas na troca de preset", &policy.presetTrails);
+        if (mode == static_cast<int>(BypassMode::Trails) || policy.presetTrails)
+        {
+            ImGui::SetNextItemWidth(160);
+            changed |= ImGui::SliderInt("Limite por cauda", &seconds, 1, 30, "%d s", ImGuiSliderFlags_AlwaysClamp);
+        }
+        if (changed)
+            m_engine.chain().setBypassSettings({static_cast<BypassMode>(mode), policy.presetTrails,
+                                                static_cast<std::uint16_t>(seconds)});
+        ImGui::EndDisabled();
+        ImGui::Separator();
+        bool enabled = m_engine.moduleProfiling();
+        if (ImGui::Checkbox("Medir modulos", &enabled)) m_engine.setModuleProfiling(enabled);
+        if (enabled)
+        {
+            ImGui::TextDisabled("Media de 32 blocos, inclui roteamento e medicao");
+            for (std::size_t i = 0; i < m_engine.chain().size(); ++i)
+            {
+                const auto micros = m_engine.moduleMicros(i);
+                if (micros < 0)
+                {
+                    ImGui::TextDisabled("Coletando...");
+                    break;
+                }
+                ImGui::Text("%8.2f us   %zu. %s%s", micros, i + 1, m_engine.chain().moduleAt(i).name(),
+                            m_engine.chain().isBypassed(i) ? " (bypass)" : "");
+            }
+        }
+    }
+    else ImGui::TextDisabled("Aguardando blocos de audio...");
+    ImGui::EndPopup();
+}
+
 void DesktopUI::drawWorkspaceHeader()
 {
     // DUAS LINHAS, TRÊS COLUNAS
@@ -3415,6 +3929,9 @@ void DesktopUI::drawWorkspaceHeader()
         ImGui::SameLine();
         drawMeter("OUT", m_engine.outputPeak(), meterWidth);
 
+        if (running) drawPerformance();
+        else if (m_engine.moduleProfiling()) m_engine.setModuleProfiling(false);
+
         ImGui::EndTable();
     }
 
@@ -3454,13 +3971,14 @@ void DesktopUI::drawRoutingMixer()
     ImGui::SameLine();
     ImGui::TextDisabled("um amp e cabinet por caminho · Ø inverte a polaridade");
 
-    if (ImGui::BeginTable("##lanes", 5, ImGuiTableFlags_SizingStretchProp))
+    if (ImGui::BeginTable("##lanes", 6, ImGuiTableFlags_SizingStretchProp))
     {
         ImGui::TableSetupColumn("Caminho", ImGuiTableColumnFlags_WidthStretch, 2.2f);
         ImGui::TableSetupColumn("Nível", ImGuiTableColumnFlags_WidthStretch, 1.2f);
         ImGui::TableSetupColumn("Pan L/R", ImGuiTableColumnFlags_WidthStretch, 1.2f);
         ImGui::TableSetupColumn("Ø 180°", ImGuiTableColumnFlags_WidthFixed, 68.0f);
         ImGui::TableSetupColumn("Mudo", ImGuiTableColumnFlags_WidthFixed, 54.0f);
+        ImGui::TableSetupColumn("Solo", ImGuiTableColumnFlags_WidthFixed, 48.0f);
         ImGui::TableHeadersRow();
 
         for (std::size_t s = 0; s < sections.size(); ++s)
@@ -3500,8 +4018,7 @@ void DesktopUI::drawRoutingMixer()
                     if (ImGui::SliderFloat("##value", &value, minValue, maxValue, format,
                                            ImGuiSliderFlags_AlwaysClamp))
                     {
-                        m_targets[flatIndex] = value;
-                        m_engine.setParameter(moduleIndex, parameterIndex, value);
+                        requestParameter(moduleIndex, parameterIndex, flatIndex, value);
                     }
                     ImGui::PopID();
                 };
@@ -3517,8 +4034,7 @@ void DesktopUI::drawRoutingMixer()
                     bool inverted = m_targets[flatIndex] >= 0.5f;
                     if (ImGui::Checkbox("##invert", &inverted))
                     {
-                        m_targets[flatIndex] = inverted ? 1.0f : 0.0f;
-                        m_engine.setParameter(moduleIndex, parameterIndex, m_targets[flatIndex]);
+                        requestParameter(moduleIndex, parameterIndex, flatIndex, inverted ? 1.0f : 0.0f);
                     }
                     if (ImGui::IsItemHovered())
                         ImGui::SetTooltip("Inverte a polaridade deste caminho. Compare em mono para detectar cancelamentos.");
@@ -3526,7 +4042,12 @@ void DesktopUI::drawRoutingMixer()
                 ImGui::TableNextColumn();
                 bool muted = m_engine.chain().isBypassed(moduleIndex);
                 if (ImGui::Checkbox("##mute", &muted))
-                    m_engine.setBypassed(moduleIndex, muted);
+                    reportCommand(m_engine.setBypassed(moduleIndex, muted));
+                ImGui::TableNextColumn();
+                bool solo = m_engine.chain().isSolo(moduleIndex);
+                if (ImGui::Checkbox("##solo", &solo))
+                    reportCommand(m_engine.chain().pushCommand(
+                        {Command::Type::SetSolo, moduleIndex, 0, solo ? 1.0f : 0.0f}));
                 ImGui::PopID();
             }
         }
@@ -3662,6 +4183,12 @@ void DesktopUI::drawSignalChain()
     ImGui::TextDisabled("%s", m_currentPresetName.empty() ? "sem preset" : m_currentPresetName.c_str());
     ImGui::SameLine(0.0f, 40.0f);
     drawGroupControls();
+
+    if (m_engine.rigBusy())
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(kVintageGold, "Trocando rig...");
+    }
 
     // Colunas da linha: um item comum ocupa uma; um trecho paralelo ocupa
     // a dos marcadores, a do caminho mais longo e a do Merge.
@@ -3984,6 +4511,8 @@ void DesktopUI::drawSelectedEquipmentEditor()
                 drawGearPanel(m_selectedItem, *model);
             ImGui::PopID();
         }
+        drawOversampling(m_selectedItem);
+        drawSecondMicrophone(m_selectedItem);
         const auto* nam = segment.firstModule < chain.size()
             ? dynamic_cast<const NamModel*>(&chain.moduleAt(segment.firstModule)) : nullptr;
         if (nam != nullptr)
@@ -3993,6 +4522,7 @@ void DesktopUI::drawSelectedEquipmentEditor()
                 ImGui::TextDisabled("Nenhum modelo .nam carregado (sinal direto).");
             else
                 ImGui::TextWrapped("Modelo: %s", nam->modelPath().c_str());
+            drawNamDiagnostics(*nam);
             if (ImGui::Button("Escolher modelo .nam..."))
                 openNamModelDialog(m_selectedItem);
         }
@@ -4014,10 +4544,18 @@ void DesktopUI::drawPedalboardWorkspace()
     const float mainWidth = std::max(360.0f, ImGui::GetContentRegionAvail().x - kBrowserWidth
                                               - ImGui::GetStyle().ItemSpacing.x);
     ImGui::BeginChild("##pedalboardMain", ImVec2(mainWidth, 0.0f));
+    ImGui::PushID(m_rigGeneration);
+    ImGui::BeginDisabled(m_engine.rigBusy());
     drawSelectedEquipmentEditor();
+    ImGui::EndDisabled();
+    ImGui::PopID();
     drawDiLoopStrip();
+    ImGui::PushID(m_rigGeneration);
+    ImGui::BeginDisabled(m_engine.rigBusy());
     drawSignalChain();
     drawRoutingMixer();
+    ImGui::EndDisabled();
+    ImGui::PopID();
     ImGui::EndChild();
 
     ImGui::SameLine();
@@ -4163,6 +4701,23 @@ void DesktopUI::drawFrame()
                   ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse
                       | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
+    // Sem gestos pendentes, reflita também as mudanças feitas pelo MIDI.
+    if (m_engine.chain().pendingCommandCount() == 0)
+        captureTargets();
+
+    if (m_workspace == Workspace::Pedalboard && !ImGui::GetIO().WantTextInput
+        && !ImGui::GetIO().KeyMods && !ImGui::IsAnyItemActive()
+        && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+    {
+        for (std::size_t i = 0; i < m_scenes.size(); ++i)
+            if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(ImGuiKey_1 + i), false))
+                recallScene(i);
+    }
+#ifdef __APPLE__
+    if (auto index = scene::program(m_scenes, m_sceneMidi.poll()))
+        recallScene(*index);
+#endif
+
     drawWorkspaceHeader();
     ImGui::Spacing();
 
@@ -4187,8 +4742,7 @@ void DesktopUI::drawFrame()
 
 int DesktopUI::run(AudioDevice::Mode mode, double sampleRate, int blockSize)
 {
-    // Guardados para que loadPreset() consiga religar o motor com a mesma
-    // configuração depois de pará-lo.
+    // Configuração de partida e recuperação do dispositivo.
     m_mode = mode;
     m_sampleRate = sampleRate;
     m_blockSize = blockSize;
@@ -4219,6 +4773,9 @@ int DesktopUI::run(AudioDevice::Mode mode, double sampleRate, int blockSize)
     while (!m_quit)
     {
         const Uint64 frameStart = SDL_GetTicksNS();
+
+        // Nunca invalide referências de um editor no meio do desenho.
+        if (auto result = m_engine.pollRig()) finishChange(std::move(*result));
 
         SDL_Event event;
 
@@ -4260,7 +4817,7 @@ int DesktopUI::run(AudioDevice::Mode mode, double sampleRate, int blockSize)
         {
             const std::lock_guard<std::mutex> lock(m_pendingNamMutex);
             chosenNam.swap(m_pendingNamPath);
-            chosenNamItem = m_pendingNamItem;
+            if (m_pendingNamGeneration == m_rigGeneration) chosenNamItem = m_pendingNamItem;
             m_pendingNamItem = kNoSelection;
         }
         if (!chosenNam.empty())

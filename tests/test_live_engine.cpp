@@ -17,11 +17,15 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "AudioDevice.h"
+#include "Clipper.h"
+#include "ParallelMarker.h"
+#include <cmath>
 #include "Delay.h"
 #include "GainProcessor.h"
 #include "LiveEngine.h"
@@ -299,6 +303,63 @@ void testChainSurvivesRunning()
     check(std::string(engine.chain().moduleAt(1).name()) == "Delay", "o segundo e o Delay");
 }
 
+void testCallbackWindow()
+{
+    CallbackMonitor monitor;
+    monitor.reset(48000, 1.5, 2);
+    check(!monitor.snapshot().window, "sem estatisticas antes do primeiro bloco");
+    for (int i = 1; i <= 100; ++i) monitor.record(48, i);
+    auto stats = monitor.snapshot();
+    check(stats.window == 100 && stats.frames == 48 && stats.budgetMs == 1
+          && stats.averageMs == 0.0505 && stats.p95Ms == 0.095 && stats.p99Ms == 0.099
+          && stats.loadPercent == 5.05 && stats.inputBufferMs == 1.5 && stats.outputBufferMs == 2,
+          "media, percentis e carga da janela parcial");
+    monitor.record(48, 1000);
+    monitor.record(48, 1000.1);
+    for (int i = 0; i < 1500; ++i) monitor.record(i % 2 ? 96 : 48, 750);
+    stats = monitor.snapshot();
+    check(stats.window == 512 && stats.blocks == 1602 && stats.frames == 96
+          && stats.budgetMs == 2 && stats.loadPercent == 50 && stats.averageMs == 0.75
+          && stats.p99Ms == 0.75 && stats.worstMs > 1 && stats.overBudget == 1,
+          "janela circular, prazos fracionarios e carga ponderada por frames");
+    monitor.reset(44100);
+    stats = monitor.snapshot();
+    check(!stats.blocks && !stats.worstMs && !stats.overBudget && !stats.inputBufferMs,
+          "reinicio descarta a sessao anterior");
+}
+
+void testDeclaredLatency()
+{
+    Oversampler oversampler;
+    float peak = 0;
+    std::size_t position = 0;
+    for (std::size_t i = 0; i < 128; ++i)
+    {
+        const float y = std::abs(oversampler.process(i == 0 ? 1.0f : 0.0f, [](float x){ return x; }));
+        if (y > peak) { peak = y; position = i; }
+    }
+    check(position == 31 && position == oversampler.latencySamples(), "pico do impulso do FIR");
+    Clipper clipper;
+    clipper.setOversampling(1);
+    check(!clipper.latencySamples(), "sem atraso com oversampling desligado");
+
+    ModuleChain chain;
+    using Kind = ParallelMarker::Kind;
+    chain.add(std::make_unique<Clipper>());
+    chain.add(std::make_unique<ParallelMarker>(Kind::Split));
+    chain.add(std::make_unique<Clipper>());
+    chain.add(std::make_unique<ParallelMarker>(Kind::Branch));
+    chain.add(std::make_unique<Clipper>());
+    chain.add(std::make_unique<Clipper>());
+    check(chain.latencySamples() == 93, "caminho mais longo, merge implicito");
+    chain.add(std::make_unique<ParallelMarker>(Kind::Merge));
+    chain.add(std::make_unique<Clipper>());
+    check(chain.latencySamples() == 124, "serie depois do merge");
+    chain.setBypassed(3, true);
+    chain.setBypassed(7, true);
+    check(chain.latencySamples() == 124, "via muda e modulo em bypass mantem a latencia");
+}
+
 // A medição de carga do callback fica disponível e é consistente.
 void testCallbackTimingIsTracked()
 {
@@ -315,12 +376,24 @@ void testCallbackTimingIsTracked()
 
     check(waitForEngineBlocks(engine, 10), "processou blocos suficientes para medir");
 
+    const auto stats = engine.callbackStats();
+    check(stats.window >= 10 && stats.frames == 128 && stats.sampleRate == 48000
+          && stats.p95Ms <= stats.p99Ms && !stats.inputBufferMs && !stats.outputBufferMs,
+          "estatisticas ao vivo sem simular hardware");
+    check(engine.moduleMicros(0) < 0, "perfil desligado por padrao");
+    engine.setModuleProfiling(true);
+    check(waitForEngineBlocks(engine, engine.processedBlocks() + 35) && engine.moduleMicros(0) >= 0,
+          "perfil publica custo por modulo");
+    engine.setModuleProfiling(false);
+    engine.setModuleProfiling(true);
+    check(engine.moduleMicros(0) < 0, "nova ativacao descarta o lote anterior");
+    engine.setModuleProfiling(false);
+    engine.stop();
+
     // O pico é, por definição, o maior valor já visto — inclusive o do
     // último bloco medido.
     check(engine.maxCallbackMicros() >= engine.lastCallbackMicros(),
           "o pico nunca fica abaixo da duracao mais recente");
-
-    engine.stop();
 }
 
 // Um engine sem módulo nenhum roda sem quebrar.
@@ -424,6 +497,58 @@ void testReampRecorderCapturesWhileEngineRuns()
     std::filesystem::remove(wetPath, ignored);
 }
 
+void testCallbackFailureIsContained()
+{
+    AudioDevice device;
+    const auto fail = [](float*, const float*, std::size_t, std::size_t) { throw 1; };
+    check(device.start(fail, AudioDevice::Mode::Null), "callback de teste iniciado");
+    check(waitForBlocks(device, 2), "a excecao nao saiu do callback");
+    device.stop();
+    check(!device.lastError().empty(), "controle recebe diagnostico da falha");
+}
+
+void testActiveChainLifetime()
+{
+    LiveEngine engine;
+    engine.chain().add(std::make_unique<GainProcessor>());
+    engine.chain().add(std::make_unique<GainProcessor>());
+    if (!engine.start(AudioDevice::Mode::Null))
+    {
+        check(false, "inicio com dispositivo nulo");
+        return;
+    }
+    ModuleChain candidate;
+    candidate.add(std::make_unique<Delay>());
+    check(!engine.start(AudioDevice::Mode::Null), "segundo start nao altera os buffers em uso");
+    check(!engine.lastError().empty(), "segundo start explica o erro");
+    try
+    {
+        candidate.swapModules(engine.chain());
+        check(false, "nao deveria trocar a cadeia ativa");
+    }
+    catch (const std::logic_error&) {}
+    bool refused = false;
+    try { engine.chain().clear(); }
+    catch (const std::logic_error&) { refused = true; }
+    check(refused && engine.chain().size() == 2, "cadeia ativa protegida contra reconstrucao");
+    check(engine.toggleBypass(0, 2), "equipamento composto aceito");
+    check(waitForEngineBlocks(engine, engine.processedBlocks() + 3), "motor segue tocando");
+    check(engine.chain().isBypassed(0) && engine.chain().isBypassed(1), "bypass de grupo publicado");
+    engine.stop();
+    engine.setBypassed(0, true);
+    candidate.pushMidiCommand({Command::Type::SetBypass, 0, 0, 1});
+    engine.chain().swapModules(candidate);
+    check(engine.chain().size() == 1 && candidate.size() == 2, "montagem anterior preservada");
+    check(!engine.chain().pendingCommandCount() && !candidate.pendingMidiCommandCount(),
+          "a troca descarta os pedidos de ambas as montagens");
+    engine.chain().swapModules(candidate);
+    check(engine.chain().size() == 2 && engine.chain().isBypassed(0), "restaura estado do rig anterior");
+    engine.chain().clear();
+    check(engine.chain().empty(), "edicao liberada depois de stop");
+    check(engine.start(AudioDevice::Mode::Null), "reinicio antes da destruicao");
+    // O destrutor deve aguardar o callback mesmo sem stop explícito.
+}
+
 int main()
 {
     std::cout << "\n=== testes do dispositivo de audio e do LiveEngine ===\n\n";
@@ -434,11 +559,15 @@ int main()
     testEmptyCallbackIsRefused();
     testInvalidParametersAreRefused();
     testEngineRunsTheChain();
+    testCallbackWindow();
+    testDeclaredLatency();
     testCallbackTimingIsTracked();
     testNegotiatedSampleRateReachesModules();
     testCommandsReachModulesWhileRunning();
     testChainSurvivesRunning();
     testEmptyChainRuns();
+    testCallbackFailureIsContained();
+    testActiveChainLifetime();
     testRestartCycles();
     testReampRecorderCapturesWhileEngineRuns();
 

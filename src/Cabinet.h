@@ -1,10 +1,14 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "AudioModule.h"
 #include "ConvolutionEngine.h"
+#include "FractionalDelay.h"
+#include "MicBlend.h"
+#include "SmoothedValue.h"
 
 // Cabinet — simula o alto-falante, o gabinete e o microfone, via convolução
 // com uma impulse response gravada de verdade.
@@ -33,6 +37,22 @@
 // nasal e sem corpo, porque nunca passou pelo filtro natural de um
 // alto-falante real. Por isso o padrão aqui é 100% molhado; mix existe
 // para quem quiser misturar por gosto, não porque seja o uso comum.
+//
+// DOIS MICROFONES
+// Um estúdio costuma gravar o mesmo alto-falante com dois microfones, por
+// exemplo um dinâmico colado e um de fita mais longe. O Cabinet aceita uma
+// segunda IR (mic B) e soma as duas:
+//
+//     molhado = (1 − blend)·A + blend·(±B)
+//
+// - blend: 0 é só o mic A, 1 é só o mic B.
+// - offset: atraso de B em ms, de −1 a 1. Negativo atrasa A. Corrige ou
+//   imita a distância entre os dois microfones, ~34 cm por ms.
+// - invert: inverte a polaridade de B.
+// Cada IR é normalizada sozinha, então os dois chegam no mesmo volume. O
+// risco é o cancelamento de fase: micBlendReport() mede a mistura e sugere
+// o alinhamento (ver MicBlend.h). Sem mic B, os três controles não fazem
+// nada e o custo é o de um microfone.
 class Cabinet : public AudioModule
 {
 public:
@@ -54,6 +74,24 @@ public:
     // estado do Cabinet que não é um Parameter.
     const std::string& irPath() const;
 
+    // O arquivo do preset não existe nesta máquina. O Cabinet passa o sinal
+    // direto e guarda o caminho, para que salvar de novo não perca a IR.
+    void markImpulseResponseMissing(const std::string& path);
+    bool impulseResponseMissing() const { return m_irMissing; }
+
+    // Segundo microfone. Mesmas regras da IR principal: domínio de
+    // controle, qualquer taxa, nível normalizado.
+    void loadSecondImpulseResponseFile(const std::string& path);
+    const std::string& secondIrPath() const { return m_secondIrPath; }
+    void markSecondImpulseResponseMissing(const std::string& path);
+    bool secondImpulseResponseMissing() const { return m_secondIrMissing; }
+    void clearSecondImpulseResponse();
+    bool hasSecondMicrophone() const { return !m_originalSecondIr.empty(); }
+
+    // A mistura atual dos dois microfones, ou vazio sem os dois. Aloca e
+    // faz FFTs: domínio de controle.
+    std::optional<micblend::Report> micBlendReport() const;
+
     // Quanto do sinal convolvido entra na saída.
     void setMix(float amount);
     float mix() const;
@@ -74,8 +112,24 @@ private:
     // m_sampleRate (ou como está, se a taxa ainda não é conhecida).
     void applyImpulseResponse();
 
+    // Uma IR na taxa do motor (ou como está, se a taxa ainda não é
+    // conhecida), com o volume compensado.
+    std::vector<float> atEngineRate(const std::vector<float>& ir, double irRate) const;
+
     ConvolutionEngine m_engine;
     std::string m_irPath;
+    bool m_irMissing = false;
+
+    ConvolutionEngine m_secondEngine;
+    std::string m_secondIrPath;
+    bool m_secondIrMissing = false;
+    std::vector<float> m_originalSecondIr;
+    double m_secondIrSampleRate = 0.0;
+    // Só a thread de áudio lê; o controle muda junto com a IR.
+    bool m_hasSecond = false;
+
+    FractionalDelay m_delayA, m_delayB;
+    SmoothedValue m_blend, m_offset, m_polarity;
 
     // A IR como veio do arquivo (só com o volume normalizado, ver
     // normalizeImpulseResponseLevel() em IRLoader.h), e a taxa dela.

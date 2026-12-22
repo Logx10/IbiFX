@@ -14,13 +14,19 @@ namespace
 constexpr double kSampleRate = 48000.0;
 constexpr double kTwoPi = 6.283185307179586;
 
-double testPreset(const std::string& filename)
+double testPreset(const std::string& filename, int sceneIndex = -1)
 {
     const auto path = std::filesystem::path(IBIFX_SOURCE_DIR) / "presets" / "factory" / filename;
     const Preset loaded = preset::load(path.string());
     ModuleChain chain;
     preset::apply(loaded, chain);
     chain.prepare(kSampleRate, 128);
+
+    if (sceneIndex >= 0)
+    {
+        const auto& snapshot = loaded.scenes[sceneIndex];
+        check(snapshot && chain.pushScene(*snapshot), filename + " cena " + std::to_string(sceneIndex + 1));
+    }
 
     std::size_t represented = 0;
     for (const auto& item : loaded.chainItems)
@@ -73,5 +79,11 @@ int main()
 
     const auto [quietest, loudest] = std::minmax_element(levels.begin(), levels.end());
     check(*loudest / *quietest < 1.5, "presets mantêm volumes próximos para a mesma entrada");
+    std::vector<double> scenes;
+    for (int i = 0; i < 4; ++i)
+        scenes.push_back(testPreset("08-quatro-cenas.ibifxpreset", i));
+    const auto [low, high] = std::minmax_element(scenes.begin(), scenes.begin() + 3);
+    check(*high < *low * 1.15 && scenes.back() > *high && scenes.back() < *low * 1.4,
+          "bases com niveis proximos e solo pouco acima");
     return reportResults();
 }

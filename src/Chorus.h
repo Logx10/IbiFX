@@ -78,7 +78,12 @@ public:
 
     std::size_t bufferSize() const;
 
+    // Fase do LFO depois de prepare() e reset(), em ciclos. O StereoChorus
+    // usa 0,5 no canal direito: quando um atraso cresce, o outro diminui.
+    void setStartPhase(double cycles);
+
 private:
+    double m_startPhase = 0.0;
     double m_sampleRate = 44100.0;
 
     std::vector<float> m_circular;

@@ -148,13 +148,19 @@ void testPresetWinsOverRig()
     Preset::ModuleState delay;
     delay.type = "Delay";
     saved.modules.push_back(delay);
+    ModuleChain original;
+    preset::apply(saved, original);
+    saved.scenes[1] = scene::capture(original);
+    saved.scenes[1]->name = "Eco";
     preset::save(saved, path.string());
 
     const CliOptions options = parseSettings(std::vector<std::string>{
         "--amp", "brit-800", "--preset", path.string()});
 
     ModuleChain chain;
-    buildChainFromOptions(options, chain);
+    Preset source;
+    buildChainFromOptions(options, chain, &source);
+    check(source.scenes[1] && source.scenes[1]->name == "Eco", "frontend recebe o banco do preset");
 
     check(chain.size() == 1 && chainHas(chain, "Delay"), "a cadeia e a do preset");
 

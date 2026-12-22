@@ -75,27 +75,27 @@ void IronheartPreamp::prepare(double sampleRate, int blockSize)
 {
     m_sampleRate = std::isfinite(sampleRate) && sampleRate > 0.0 ? sampleRate : 44100.0;
     configure();
-    m_inputStage.prepare(m_sampleRate * Oversampler::kFactor,
+    m_inputStage.prepare(m_sampleRate * m_oversampler.factor(),
                          boostResistance(value(Boost)), value(BoostOn) >= 0.5f);
-    m_v1a.prepare(m_sampleRate * Oversampler::kFactor);
+    m_v1a.prepare(m_sampleRate * m_oversampler.factor());
     const auto channel = value(Lead) >= 0.5f ? IronheartChannelNetwork::Channel::Lead
         : value(Clean) >= 0.5f ? IronheartChannelNetwork::Channel::Clean : IronheartChannelNetwork::Channel::Rhythm;
-    m_channels.prepare(m_sampleRate * Oversampler::kFactor, channel,
+    m_channels.prepare(m_sampleRate * m_oversampler.factor(), channel,
                        value(LeadGain), value(RhythmGain), value(CleanVolume));
-    m_gainStages.prepare(m_sampleRate * Oversampler::kFactor,
+    m_gainStages.prepare(m_sampleRate * m_oversampler.factor(),
                          value(Lead) < 0.5f && value(Clean) >= 0.5f);
     const double gridBias = m_gainStages.v2b().biasPoint().plateVolts * 620.0 / 1090.0;
     m_leadFollower.prepare(gridBias);
     m_rhythmFollower.prepare(gridBias);
     const auto prepareTone = [this](IronheartToneNetwork& tone, Index start) {
-        tone.prepare(m_sampleRate * Oversampler::kFactor, m_parameters[start].value(),
+        tone.prepare(m_sampleRate * m_oversampler.factor(), m_parameters[start].value(),
                      m_parameters[start + 1].value(), m_parameters[start + 2].value(),
                      m_parameters[start + 3].value() >= 0.5f, m_parameters[start + 4].value() >= 0.5f,
                      m_parameters[start + 5].value() >= 0.5f);
     };
     prepareTone(m_leadTone, LeadBass);
     prepareTone(m_rhythmTone, RhythmBass);
-    m_outputStage.prepare(m_sampleRate * Oversampler::kFactor,
+    m_outputStage.prepare(m_sampleRate * m_oversampler.factor(),
                           value(LeadVolume), value(RhythmVolume),
                           value(Lead) < 0.5f && value(Clean) >= 0.5f);
     m_leadMix.prepare(m_sampleRate, kDefaultRampSeconds, m_leadMix.target());

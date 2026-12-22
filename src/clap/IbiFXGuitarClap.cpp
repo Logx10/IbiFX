@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "AudioSample.h"
 #include "ModuleChain.h"
 #include "PresetManager.h"
 
@@ -179,10 +180,10 @@ clap_process_status pluginProcess(const clap_plugin_t* plugin, const clap_proces
     {
         self->left.resize(frames);
         self->right.resize(frames);
-        std::copy_n(input.data32[0], frames, self->left.data());
+        std::transform(input.data32[0], input.data32[0] + frames, self->left.data(), cleanAudioSample);
         self->chain.processStereo(self->left, self->right);
-        std::copy_n(self->left.data(), frames, output.data32[0]);
-        std::copy_n(self->right.data(), frames, output.data32[1]);
+        std::transform(self->left.begin(), self->left.end(), output.data32[0], cleanAudioSample);
+        std::transform(self->right.begin(), self->right.end(), output.data32[1], cleanAudioSample);
         return CLAP_PROCESS_CONTINUE;
     }
     catch (...)
@@ -214,9 +215,19 @@ bool audioPortGet(const clap_plugin_t*, uint32_t index, bool isInput,
 
 const clap_plugin_audio_ports_t kAudioPorts = {audioPortCount, audioPortGet};
 
+// O atraso declarado da cadeia, para o host alinhar a trilha. Bypass não o
+// muda (ver ModuleChain), então o valor só depende do preset carregado.
+uint32_t pluginLatency(const clap_plugin_t* plugin)
+{
+    return static_cast<uint32_t>(instance(plugin)->chain.latencySamples());
+}
+
+const clap_plugin_latency_t kLatency = {pluginLatency};
+
 const void* pluginExtension(const clap_plugin_t*, const char* id)
 {
     if (id && std::strcmp(id, CLAP_EXT_AUDIO_PORTS) == 0) return &kAudioPorts;
+    if (id && std::strcmp(id, CLAP_EXT_LATENCY) == 0) return &kLatency;
     return nullptr;
 }
 

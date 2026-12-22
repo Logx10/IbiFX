@@ -24,17 +24,32 @@
 //     module Cabinet 0
 //     ir audio/ir/bassman.wav
 //     param mix 1
-//     item amp.brit-800 7
+//     item amp.brit-800 7 loop 1
+//     item rack.digital-delay 1
 //     item cab.4x12-brit.sm57 1
 //
 // `module <tipo> <0 ou 1 de bypass>` abre um módulo novo; as linhas `param`
 // e `ir` seguintes pertencem a ele, até o próximo `module`. `item` descreve
-// o agrupamento visual da lista e pode aparecer antes ou depois dos módulos;
-// um terceiro campo opcional traz os grupos do item ("item ... 5 AC", ver
+// o agrupamento visual da lista e pode aparecer antes ou depois dos módulos.
+// `loop N` diz que os N itens seguintes estão no loop de efeitos do amp. Um
+// último campo opcional traz os grupos do item ("item ... 5 loop 2 AC", ver
 // PedalGroups.h). `groupkey A 1` guarda a tecla que aciona o grupo A.
+// `oversampling N`, dentro de um módulo, escolhe o fator 1, 2, 4 ou 8; sem a
+// linha, o módulo usa o padrão de 4×. `ir2 <caminho>`, num Cabinet, é a IR
+// do segundo microfone.
 // Linhas em branco e começadas com '#' são ignoradas.
+//
+// VERSÕES
+// `format 4` identifica o formato atual e acrescentou `ir2`. O formato 3
+// acrescentou `oversampling`. Os formatos 2 e 3 leem igual, sem as linhas. Arquivos sem a linha são o formato
+// 1 e passam pelas migrações de receitas antigas, deduzidas da estrutura dos
+// módulos. Um formato maior que o deste executável é recusado, em vez de
+// carregado pela metade. Executáveis anteriores ao formato 2 recusam a
+// linha `format` como desconhecida.
 namespace preset
 {
+inline constexpr int kFormat = 4;
+
 // Converte um Preset no seu texto. Sempre termina em '\n'.
 std::string serialize(const Preset& p);
 

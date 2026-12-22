@@ -93,7 +93,7 @@ const char* YellowDrive::name() const
 void YellowDrive::prepare(double sampleRate, int /*blockSize*/)
 {
     m_rate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
-    const double internalRate = m_rate * Oversampler::kFactor;
+    const double internalRate = m_rate * m_oversampler.factor();
     m_inputCoefficient = -std::expm1(-1.0 / (internalRate * 470000.0 * 47e-9));
     m_couplingCoefficient = -std::expm1(-1.0 / (internalRate * 100000.0 * 18e-9));
     // Acoplamento de saída aproximado. Remove também o DC da assimetria.

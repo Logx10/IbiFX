@@ -13,6 +13,9 @@ public:
     void setControls(float tone, float watts, float dynamics) noexcept;
     void reset() noexcept;
     float processSample(float input) noexcept;
+    // Vale no próximo prepare(), que recalcula a rede na taxa interna.
+    Oversampler& oversampler() noexcept { return m_oversampler; }
+    const Oversampler& oversampler() const noexcept { return m_oversampler; }
 
 private:
     struct Branch

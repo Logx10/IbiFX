@@ -1,0 +1,518 @@
+#include "NativeHost.h"
+
+#include "LiveEngine.h"
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cmath>
+#include <ctime>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace
+{
+namespace fs = std::filesystem;
+
+using Json = NativeHost::Json;
+
+int integer(const Json& value, int maximum)
+{
+    if (!value.is_number_integer() || value < 0 || value > maximum)
+        throw std::invalid_argument("Índice ou duração inválida");
+    return value.get<int>();
+}
+
+std::size_t findIndex(const Json& list, const char* key, const std::string& id)
+{
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (list[i].at(key) == id) return i;
+    throw std::invalid_argument("Controle ou equipamento inexistente");
+}
+
+void checkFile(const Json& value, bool nam)
+{
+    if (!value.is_string()) throw std::invalid_argument("Arquivo local inválido para este equipamento");
+    const fs::path path(value.get<std::string>());
+    auto extension = path.extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (extension != (nam ? ".nam" : ".wav") || !fs::is_regular_file(path)
+        || fs::file_size(path) > (nam ? 32u : 4u) * 1024u * 1024u)
+        throw std::invalid_argument("Arquivo local inválido para este equipamento");
+}
+
+}
+
+// O host local resolve seleções de arquivos. Não há servidor de rede,
+// leitura de stdin no callback ou transporte de amostras nesta ponte.
+void NativeHost::resolveFiles(Json& config) const
+{
+    for (auto& item : config.at("items"))
+    {
+        const auto id = item.at("gearId").get<std::string>();
+        if (!item.contains("filePath"))
+        {
+            if (id == "cab.factory.brit-4x12") item["filePath"] = (m_resources / "irs/Factory/Brit 4x12.wav").string();
+            else if (id == "cab.factory.open-1x12") item["filePath"] = (m_resources / "irs/Factory/Open 1x12.wav").string();
+            else if (id == "amp.nam" || id.starts_with("visual."))
+                throw std::invalid_argument("Selecione o arquivo de NAM ou IR");
+            else continue;
+        }
+        const bool nam = id == "amp.nam";
+        if (!nam && !id.starts_with("cab.") && !id.starts_with("visual."))
+            throw std::invalid_argument("Arquivo local inválido para este equipamento");
+        checkFile(item.at("filePath"), nam);
+        // O segundo microfone segue a mesma regra de uma IR.
+        if (item.contains("micBPath"))
+        {
+            if (nam) throw std::invalid_argument("Arquivo local inválido para este equipamento");
+            checkFile(item.at("micBPath"), false);
+        }
+    }
+}
+
+namespace
+{
+constexpr int kBlock = 128;
+// Dez segundos a 48 kHz: o bastante para comparar motores sem inchar a
+// linha de JSON.
+constexpr std::size_t kMaxRender = 480000;
+
+// Nome de arquivo pela hora local: 2026-12-22 15-40-03.
+std::string timestamp()
+{
+    const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    std::tm local{};
+#if defined(_WIN32)
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    char text[32];
+    std::strftime(text, sizeof text, "%Y-%m-%d %H-%M-%S", &local);
+    return text;
+}
+
+double number(const Json& request, const char* key, double minimum, double maximum)
+{
+    const auto& value = request.at(key);
+    if (!value.is_number() || !std::isfinite(value.get<double>()) || value < minimum || value > maximum)
+        throw std::invalid_argument(std::string("Valor inválido: ") + key);
+    return value.get<double>();
+}
+
+const char* diState(DiLooper::State state)
+{
+    switch (state)
+    {
+        case DiLooper::State::Recording: return "recording";
+        case DiLooper::State::Ready: return "ready";
+        case DiLooper::State::Playing: return "playing";
+        default: return "empty";
+    }
+}
+}
+
+struct NativeHost::Session
+{
+    LiveEngine live;
+    std::unique_ptr<RigBindings> rig;
+    AudioDevice::Mode mode;
+    bool offline = false;
+    fs::path recordings;
+    // Estado que o motor não devolve: nome da faixa e volumes escolhidos.
+    std::string trackName;
+    double trackVolume = 0.8, metronomeVolume = 0.5;
+    std::chrono::steady_clock::time_point recordingSince{};
+    Json lastFiles = Json::array();
+    // Configuração do rig atual, para voltar a ela se uma troca falhar.
+    Json previous;
+
+    // offline: sem dispositivo; o áudio só anda por "render".
+    Session(const Json& config, AudioDevice::Mode mode, bool offline, fs::path recordings)
+        : rig(std::make_unique<RigBindings>(live.chain(), config)), mode(mode), offline(offline), recordings(std::move(recordings))
+    {
+        previous = config;
+        live.practiceSession().setMetronomeEnabled(false);
+        live.practiceSession().setBackingTrackVolume(static_cast<float>(trackVolume));
+        live.practiceSession().setMetronomeVolume(static_cast<float>(metronomeVolume));
+        if (!run()) throw std::runtime_error(live.lastError());
+    }
+
+    ~Session()
+    {
+        stopRecordings();
+    }
+
+    bool run() { return offline ? live.prepareOffline(48000, kBlock) : live.start(mode, 48000, kBlock); }
+
+    // Troca o rig sem fechar a sessão: afinador, faixa, metrônomo e loop de
+    // DI continuam. O áudio para só durante a remontagem, como ao abrir uma
+    // faixa. Gravações em curso são fechadas antes.
+    void rebuild(const Json& config)
+    {
+        stopRecordings();
+        if (!offline) live.stop();
+        std::string error;
+        try
+        {
+            auto next = std::make_unique<RigBindings>(live.chain(), config);
+            rig = std::move(next);
+        }
+        catch (const std::exception& cause)
+        {
+            error = cause.what();
+        }
+        if (!error.empty())
+        {
+            // A cadeia pode ter sido desmontada no meio: remonta a anterior.
+            rig = std::make_unique<RigBindings>(live.chain(), previous);
+            if (!run()) throw std::runtime_error(live.lastError());
+            throw std::runtime_error(error);
+        }
+        previous = config;
+        if (!run()) throw std::runtime_error(live.lastError());
+    }
+
+    void stopRecordings()
+    {
+        if (live.reampRecorder().isRecording()) live.reampRecorder().stop();
+        if (live.practiceSession().isRecording()) live.practiceSession().stopRecording();
+    }
+
+    double seconds(std::uint64_t samples) const { return static_cast<double>(samples) / live.sampleRate(); }
+    std::uint64_t samples(double seconds) const
+    {
+        return static_cast<std::uint64_t>(std::llround(seconds * live.sampleRate()));
+    }
+
+    Json tuner() const
+    {
+        const auto& tuner = live.tuner();
+        const bool valid = live.isTunerEnabled() && tuner.isValid();
+        return {{"enabled", live.isTunerEnabled()}, {"muted", live.isTunerMuted()}, {"valid", valid},
+                {"note", valid ? tuner.noteName() : ""}, {"hz", valid ? tuner.frequencyHz() : 0.f},
+                {"cents", valid ? tuner.centsOff() : 0.f}};
+    }
+
+    Json practice()
+    {
+        auto& session = live.practiceSession();
+        auto& looper = live.diLooper();
+        const bool recordingTake = live.reampRecorder().isRecording();
+        const bool recordingSession = session.isRecording();
+        const double elapsed = recordingTake || recordingSession
+            ? std::chrono::duration<double>(std::chrono::steady_clock::now() - recordingSince).count() : 0.0;
+        Json track = nullptr;
+        if (session.hasBackingTrack())
+            track = {{"name", trackName}, {"seconds", seconds(session.backingTrackLengthSamples())}};
+        return {{"track", track}, {"playing", session.isPlaying()}, {"position", seconds(session.positionSamples())},
+                {"volume", trackVolume},
+                {"loop", {{"start", seconds(session.loopStartSamples())}, {"end", seconds(session.loopEndSamples())},
+                          {"enabled", session.isLoopEnabled()}}},
+                {"bpm", session.bpm()}, {"metronome", session.isMetronomeEnabled()},
+                {"metronomeVolume", metronomeVolume},
+                {"recording", {{"take", recordingTake}, {"session", recordingSession}, {"seconds", elapsed},
+                               {"folder", recordings.string()}, {"files", lastFiles}}},
+                {"diLoop", {{"state", diState(looper.state())}, {"take", looper.takeSeconds()},
+                            {"recorded", looper.recordedSeconds()}, {"playhead", looper.playheadSeconds()},
+                            {"loop", looper.loop()}}},
+                {"pickup", static_cast<int>(live.pickupMode())}, {"profiling", live.moduleProfiling()}};
+    }
+
+    // Faixa de prática: trocar o vetor de amostras exige o áudio parado,
+    // como no desktop. O rig continua o mesmo; só o dispositivo reinicia.
+    void loadTrack(const Json& request)
+    {
+        const fs::path path(request.at("path").get<std::string>());
+        auto extension = path.extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (extension != ".wav" || !fs::is_regular_file(path) || fs::file_size(path) > 1024ull * 1024u * 1024u)
+            throw std::invalid_argument("Escolha uma faixa .wav de até 1 GB");
+        auto& session = live.practiceSession();
+        stopRecordings();
+        if (!offline) live.stop();
+        std::string error;
+        try
+        {
+            session.loadBackingTrack(path.string());
+            session.stop();
+            session.seek(0);
+            session.setLoopEnabled(false);
+            session.setLoop(0, 0);
+            trackName = request.contains("name") ? request.at("name").get<std::string>() : path.filename().string();
+        }
+        catch (const std::exception& cause)
+        {
+            error = cause.what();
+        }
+        // Religa mesmo se a faixa falhou: o rig não pode ficar mudo por isso.
+        if (!run()) throw std::runtime_error(live.lastError());
+        if (!error.empty()) throw std::runtime_error("Não foi possível abrir a faixa: " + error);
+    }
+
+    Json record(const Json& request)
+    {
+        const auto kind = request.at("kind").get<std::string>();
+        const bool on = request.at("on").get<bool>();
+        auto& session = live.practiceSession();
+        auto& recorder = live.reampRecorder();
+        if (kind != "take" && kind != "session") throw std::invalid_argument("Gravação inválida");
+        const bool active = kind == "take" ? recorder.isRecording() : session.isRecording();
+        if (on == active) return lastFiles;
+        if (!on)
+        {
+            // stop() espera o disco terminar: um engasgo curto aqui, nunca no áudio.
+            if (kind == "take") recorder.stop();
+            else session.stopRecording();
+            return lastFiles;
+        }
+        fs::create_directories(recordings);
+        const auto base = recordings / timestamp();
+        if (kind == "take")
+        {
+            const auto dry = base.string() + " DI.wav", wet = base.string() + " processado.wav";
+            recorder.start(dry, wet);
+            lastFiles = Json::array({dry, wet});
+        }
+        else
+        {
+            const auto mix = base.string() + " sessao.wav";
+            session.startRecording(mix);
+            lastFiles = Json::array({mix});
+        }
+        recordingSince = std::chrono::steady_clock::now();
+        return lastFiles;
+    }
+
+    // Ferramentas do app: afinador, prática, gravação, loop de DI, captador
+    // e medição por módulo. Todas rodam aqui, na thread de controle.
+    Json tool(const Json& request)
+    {
+        const auto action = request.at("action").get<std::string>();
+        auto& session = live.practiceSession();
+        auto& looper = live.diLooper();
+        if (action == "tuner")
+        {
+            live.setTunerEnabled(request.at("enabled").get<bool>());
+            live.setTunerMuted(request.at("muted").get<bool>());
+        }
+        else if (action == "pickup")
+            live.setPickupMode(static_cast<PickupSimulator::Mode>(static_cast<int>(number(request, "mode", 0, 2))));
+        else if (action == "profile") live.setModuleProfiling(request.at("enabled").get<bool>());
+        else if (action == "load") loadTrack(request);
+        else if (action == "play") session.play();
+        else if (action == "pause") session.stop();
+        else if (action == "seek")
+        {
+            const double end = session.hasBackingTrack() ? seconds(session.backingTrackLengthSamples()) : 24 * 3600.0;
+            session.seek(samples(number(request, "seconds", 0, end)));
+        }
+        else if (action == "loop")
+        {
+            const double start = number(request, "start", 0, 24 * 3600.0), end = number(request, "end", 0, 24 * 3600.0);
+            if (end < start) throw std::invalid_argument("O fim do trecho precisa vir depois do início");
+            // Início igual ao fim apaga o trecho.
+            session.setLoopEnabled(end > start && request.at("enabled").get<bool>());
+            session.setLoop(end > start ? samples(start) : 0, end > start ? samples(end) : 0);
+        }
+        else if (action == "bpm") session.setBpm(static_cast<float>(number(request, "bpm", 30, 300)));
+        else if (action == "metronome")
+        {
+            metronomeVolume = number(request, "volume", 0, 1);
+            session.setMetronomeVolume(static_cast<float>(metronomeVolume));
+            session.setMetronomeEnabled(request.at("enabled").get<bool>());
+        }
+        else if (action == "volume")
+        {
+            trackVolume = number(request, "volume", 0, 1);
+            session.setBackingTrackVolume(static_cast<float>(trackVolume));
+        }
+        else if (action == "record") return record(request);
+        else if (action == "diLoop")
+        {
+            const auto command = request.at("command").get<std::string>();
+            if (command == "record") looper.startRecording();
+            else if (command == "stopRecord") looper.stopRecording();
+            else if (command == "play") looper.play();
+            else if (command == "stop") looper.stop();
+            else if (command == "clear") looper.clear();
+            else if (command == "loop") looper.setLoop(request.at("loop").get<bool>());
+            else throw std::invalid_argument("Comando do loop de DI inválido");
+        }
+        else throw std::invalid_argument("Ferramenta inválida");
+        return true;
+    }
+
+    // Mesmo caminho do callback, bloco a bloco, com saída estéreo.
+    Json render(const Json& request)
+    {
+        if (!offline) throw std::logic_error("render só existe no modo --offline");
+        const auto& input = request.at("input");
+        if (!input.is_array() || input.size() > kMaxRender) throw std::invalid_argument("Entrada inválida");
+        Json left = Json::array(), right = Json::array();
+        std::vector<float> in(2 * kBlock), out(2 * kBlock);
+        for (std::size_t at = 0; at < input.size(); at += kBlock)
+        {
+            const auto frames = std::min<std::size_t>(kBlock, input.size() - at);
+            for (std::size_t i = 0; i < frames; ++i)
+            {
+                if (!input[at + i].is_number()) throw std::invalid_argument("Entrada inválida");
+                in[2 * i] = input[at + i].get<float>();
+                in[2 * i + 1] = 0.0f;
+            }
+            if (!live.renderOffline(in.data(), out.data(), frames, 2)) throw std::runtime_error("Falha ao processar");
+            for (std::size_t i = 0; i < frames; ++i)
+            {
+                left.push_back(out[2 * i]);
+                right.push_back(out[2 * i + 1]);
+            }
+        }
+        return {{"left", left}, {"right", right}};
+    }
+
+    Json state() const
+    {
+        const auto pending = live.chain().pendingCommandCount();
+        Json items = Json::array();
+        for (std::size_t i = 0; i < rig->layout().size(); ++i)
+        {
+            const auto& item = rig->layout()[i];
+            Json values = Json::object();
+            const auto& controls = item.at("controls");
+            for (std::size_t p = 0; p < controls.size(); ++p)
+                values[controls[p].at("key").get<std::string>()] = rig->value(i, p);
+            items.push_back({{"instanceId", item.at("instanceId")}, {"gearId", item.at("gearId")},
+                             {"values", values}, {"bypassed", rig->bypassed(i)}, {"solo", rig->soloed(i)}});
+        }
+        return {{"pending", pending}, {"sceneMask", rig->sceneMask()}, {"items", items},
+                {"controls", {{"gain", rig->masterValue(0)}, {"lowCut", rig->masterValue(1)},
+                              {"output", rig->masterValue(2)}}}};
+    }
+
+    Json handle(const std::string& type, const Json& request)
+    {
+        if (type == "state") return state();
+        if (type == "render") return render(request);
+        if (type == "tuner") return tuner();
+        if (type == "practice") return practice();
+        if (type == "tool") return tool(request);
+        if (type == "midi")
+        {
+            // Program Change vindo do host: aplica a cena ligada a ele e diz qual.
+            const auto index = rig->sceneForProgram(integer(request.at("program"), 127));
+            if (!index || !rig->setScene(*index)) return nullptr;
+            return *index;
+        }
+        if (type == "meters")
+            return {{"input", std::min(100.f, live.inputPeak() * 100)},
+                    {"output", std::min(100.f, live.outputPeak() * 100)}};
+        if (type == "stats")
+        {
+            const auto stats = live.callbackStats();
+            auto ms = [](double value) { return value > 0 ? Json(value) : Json(nullptr); };
+            // Custo de cada item, somando os módulos dele (amp com loop: as
+            // duas faixas). Só com a medição ligada.
+            Json modules = nullptr;
+            if (live.moduleProfiling())
+            {
+                modules = Json::array();
+                for (std::size_t i = 0; i < rig->layout().size(); ++i)
+                {
+                    double micros = 0;
+                    for (const auto& [first, count] : rig->moduleRanges(i))
+                        for (std::size_t m = first; m < first + count; ++m) micros += live.moduleMicros(m);
+                    modules.push_back({{"instanceId", rig->layout()[i].at("instanceId")}, {"ms", micros / 1000.0}});
+                }
+            }
+            return {{"modules", modules},{"blocks", stats.blocks}, {"frames", stats.frames}, {"failedBlocks", nullptr},
+                    {"budgetMs", ms(stats.budgetMs)}, {"latencySamples", live.chain().latencySamples()},
+                    {"inputMs", ms(stats.inputBufferMs)}, {"baseMs", nullptr},
+                    {"outputMs", ms(stats.outputBufferMs)}, {"overBudget", stats.overBudget},
+                    {"averageMs", stats.averageMs}, {"p95Ms", stats.p95Ms}, {"p99Ms", stats.p99Ms}};
+        }
+        if (type == "saveScene")
+            return rig->saveScene(integer(request.at("index"), 3), integer(request.at("transitionMs"), 2000));
+        if (type == "setScene") return rig->setScene(integer(request.at("index"), 3));
+        if (type == "scenes") return rig->scenesJson();
+
+        bool accepted = false;
+        if (type == "control")
+        {
+            const auto& id = request.at("id");
+            accepted = rig->master(id == "gain" ? 0 : id == "lowCut" ? 1 : id == "output" ? 2 : 3,
+                                  request.at("value").get<float>());
+        }
+        else if (type == "bypassPolicy")
+            accepted = rig->policy(integer(request.at("mode"), 2), integer(request.at("seconds"), 30));
+        else if (type == "solo")
+            accepted = rig->solo(findIndex(rig->layout(), "instanceId", request.at("instanceId").get<std::string>()),
+                                request.at("solo").get<bool>());
+        else if (type == "parameter" || type == "bypass")
+        {
+            const auto index = findIndex(rig->layout(), "instanceId", request.at("instanceId").get<std::string>());
+            if (type == "bypass") accepted = rig->bypass(index, request.at("bypassed").get<bool>());
+            else
+            {
+                const auto control = findIndex(rig->layout()[index].at("controls"), "key",
+                                               request.at("key").get<std::string>());
+                accepted = rig->parameter(index, control, request.at("value").get<float>());
+            }
+        }
+        if (!accepted) throw std::invalid_argument("Comando inválido ou fila cheia");
+        return true;
+    }
+};
+
+NativeHost::NativeHost(AudioDevice::Mode mode, bool offline, fs::path resources, fs::path recordings)
+    : m_mode(mode), m_offline(offline), m_resources(std::move(resources)), m_recordings(std::move(recordings))
+{
+}
+
+NativeHost::~NativeHost() = default;
+
+NativeHost::Json NativeHost::handle(Json& request)
+{
+    const auto type = request.at("type").get<std::string>();
+    if (type == "info") return RigBindings::buildInfo();
+    if (type == "start")
+    {
+        if (m_session) throw std::logic_error("Sessão já iniciada");
+        resolveFiles(request);
+        m_session = std::make_unique<Session>(request, m_mode, m_offline, m_recordings);
+        return {{"sampleRate", m_session->live.sampleRate()}};
+    }
+    if (type == "rebuild")
+    {
+        if (!m_session) throw std::logic_error("Sessão parada");
+        resolveFiles(request);
+        m_session->rebuild(request);
+        return {{"sampleRate", m_session->live.sampleRate()}};
+    }
+    if (type == "stop")
+    {
+        m_session.reset();
+        return true;
+    }
+    if (!m_session) throw std::logic_error("Sessão parada");
+    return m_session->handle(type, request);
+}
+
+std::string NativeHost::handleLine(const std::string& line)
+{
+    Json reply;
+    try
+    {
+        auto request = Json::parse(line);
+        reply["result"] = handle(request);
+    }
+    catch (const std::exception& error)
+    {
+        reply = {{"error", error.what()}};
+    }
+    return reply.dump(-1, ' ', false, Json::error_handler_t::replace);
+}

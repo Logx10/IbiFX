@@ -8,13 +8,13 @@
 #include "IronheartCathodeFollower.h"
 #include "IronheartToneNetwork.h"
 #include "IronheartOutputStage.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Pré IRT120H: V1/V2/V3 e redes de ganho/tone baseados no esquema.
 // Inclui volumes/buffers até a placa de loop. Grades ideais, sem Miller.
 // O objeto possui todos os filtros e históricos, sem ponteiros emprestados.
-class IronheartPreamp : public AudioModule
+class IronheartPreamp : public OversampledModule
 {
 public:
     IronheartPreamp();
@@ -33,7 +33,6 @@ private:
     void configure();
 
     double m_sampleRate = 44100.0;
-    Oversampler m_oversampler;
     IronheartInputStage m_inputStage;
     IronheartTriodeStage m_v1a;
     IronheartChannelNetwork m_channels;

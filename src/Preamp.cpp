@@ -105,10 +105,10 @@ void Preamp::process(std::vector<float>& buffer)
 {
     m_smoothedDrive.setTarget(m_parameters[0].value());
 
-    // O filtro roda na taxa em que a cascata roda — 4× a do motor, com
-    // oversampling. Uma conta por bloco, não por amostra: o corte só muda
+    // O filtro roda na taxa em que a cascata roda — F vezes a do motor
+    // (ver Oversampler.h). Uma conta por bloco, não por amostra: o corte só muda
     // quando alguém gira o knob.
-    const double cascadeRate = m_sampleRate * (m_oversampling ? Oversampler::kFactor : 1);
+    const double cascadeRate = m_sampleRate * m_oversampler.factor();
     const float interstageCoefficient = m_interstageFilter
         ? onePoleCoefficient(1.0f / (2.0f * kPi * m_parameters[1].value()), cascadeRate)
         : 1.0f;
@@ -187,17 +187,6 @@ void Preamp::process(std::vector<float>& buffer)
 
         // A cascata inteira roda sobreamostrada: os três estágios juntos são
         // a maior fonte de harmônicos altos da cadeia (ver Oversampler.h).
-        sample = m_oversampling ? m_oversampler.process(sample, cascade) : cascade(sample);
+        sample = m_oversampler.process(sample, cascade);
     }
-}
-
-void Preamp::setOversampling(bool enabled)
-{
-    m_oversampling = enabled;
-    m_oversampler.reset();
-}
-
-bool Preamp::oversampling() const
-{
-    return m_oversampling;
 }

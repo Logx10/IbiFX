@@ -7,6 +7,7 @@
 
 #include "AudioDevice.h"
 #include "DiLooper.h"
+#include "RigTransition.h"
 #include "ModuleChain.h"
 #include "PickupSimulator.h"
 #include "PracticeSession.h"
@@ -48,6 +49,7 @@ public:
     // O engine é dono de um dispositivo com thread ativa e de uma cadeia com
     // índices atômicos. Nada disso deve ser copiado ou movido.
     LiveEngine() = default;
+    ~LiveEngine();
     LiveEngine(const LiveEngine&) = delete;
     LiveEngine& operator=(const LiveEngine&) = delete;
     LiveEngine(LiveEngine&&) = delete;
@@ -56,6 +58,12 @@ public:
     // A cadeia processada. Monte-a ANTES de chamar start().
     ModuleChain& chain();
     const ModuleChain& chain() const;
+
+    // Controle. Enquanto houver pedido, chame pollRig() entre quadros.
+    // Uma confirmação bem-sucedida invalida referências à cadeia antiga.
+    void requestRig(RigTransition::Request request);
+    bool rigBusy() const { return m_rigs.busy(); }
+    std::optional<RigTransition::Result> pollRig() { return m_rigs.poll(); }
 
     // Abre o dispositivo, prepara os módulos com o sample rate negociado e
     // começa a processar. Devolve false em caso de falha.
@@ -67,12 +75,25 @@ public:
 
     bool isRunning() const;
 
+    // Sem dispositivo: prepara como start() e deixa quem chama entregar os
+    // blocos. Serve para comparar o motor nativo com o WASM amostra a
+    // amostra, pelo mesmo processBlock() do callback.
+    bool prepareOffline(double sampleRate, int blockSize);
+    // Como o callback: entrada e saída intercaladas com `channels` canais,
+    // e só o primeiro canal da entrada é lido. Só depois de
+    // prepareOffline() e com o dispositivo parado; frames até blockSize.
+    bool renderOffline(const float* input, float* output, std::size_t frames, std::size_t channels);
+
     // Ajusta um parâmetro com o áudio rodando, pela fila de comandos.
     // Devolve false se a fila estiver cheia.
     bool setParameter(std::size_t moduleIndex, std::size_t parameterIndex, float value);
 
     // Liga ou desliga o bypass de um módulo com o áudio rodando.
     bool setBypassed(std::size_t moduleIndex, bool bypassed);
+
+    // A decisão usa o estado no instante do consumo, inclusive se dois
+    // cliques chegarem entre os mesmos blocos.
+    bool toggleBypass(std::size_t firstModule, std::size_t moduleCount = 1);
 
     // Descarta o estado acumulado de um módulo com o áudio rodando.
     bool resetModule(std::size_t moduleIndex);
@@ -91,6 +112,10 @@ public:
     std::string deviceName() const;
     std::string captureDeviceName() const;
     std::string lastError() const;
+    CallbackStats callbackStats() const { return m_device.callbackStats(); }
+    void setModuleProfiling(bool enabled) { m_rigs.profiler().enable(enabled); }
+    bool moduleProfiling() const { return m_rigs.profiler().enabled(); }
+    double moduleMicros(std::size_t index) const { return m_rigs.profiler().micros(index); }
     std::size_t processedBlocks() const;
 
     // Repassados do AudioDevice — ver o comentário lá sobre o que significam
@@ -152,12 +177,15 @@ private:
     // Prepara cadeia, gravador, prática e afinador numa taxa. Só com o
     // dispositivo parado — ver start().
     void prepareAll(double sampleRate, int blockSize);
+    // Reserva os buffers do callback, com folga sobre o bloco pedido.
+    void reserveBuffers(int blockSize);
 
     // Chamado na thread de áudio.
     void processBlock(float* output, const float* input, std::size_t frameCount, std::size_t channelCount);
 
+    std::string m_startError;
     AudioDevice m_device;
-    ModuleChain m_chain;
+    RigTransition m_rigs;
     ReampRecorder m_reampRecorder;
     PracticeSession m_practiceSession;
     DiLooper m_diLooper;
@@ -174,6 +202,8 @@ private:
 
     // Buffer mono de trabalho, alocado no start(). O callback só muda o
     // tamanho lógico dele, nunca a capacidade — então não aloca.
+    std::size_t m_maxFrames = 0;
+    std::size_t m_offlineFrames = 0;
     std::vector<float> m_monoBuffer;
     // Durante o processamento estéreo guarda R; antes da prática vira R-L.
     std::vector<float> m_stereoBuffer;

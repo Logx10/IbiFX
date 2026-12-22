@@ -22,7 +22,7 @@ void testSilenceStaysSilent()
     std::vector<float> buffer = {0.0f, 0.0f, 0.0f};
 
     PowerAmp powerAmp;
-    powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
     powerAmp.setSag(1.0f);
     powerAmp.process(buffer);
 
@@ -42,7 +42,7 @@ void testOutputNeverLeavesRange()
     std::vector<float> buffer = {50.0f, -50.0f, 1000.0f, -1000.0f};
 
     PowerAmp powerAmp;
-    powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
     powerAmp.setDrive(5.0f);
     powerAmp.setSag(1.0f);
     powerAmp.process(buffer);
@@ -63,7 +63,7 @@ void testZeroSagIsPlainTanh()
     std::vector<float> buffer = {0.6f, -0.3f, 0.9f};
 
     PowerAmp powerAmp;
-    powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
     powerAmp.setDrive(drive);
     powerAmp.setSag(0.0f);
     powerAmp.process(buffer);
@@ -84,7 +84,7 @@ void testLoudPassageLeavesMemoryOnQuietNote()
     auto testarDepoisDoHistorico = [](bool historicoAlto) -> float
     {
         PowerAmp powerAmp;
-        powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+        powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
         powerAmp.setDrive(1.0f);
         powerAmp.setSag(1.0f);
         powerAmp.prepare(1000.0, 64);
@@ -118,7 +118,7 @@ void testHigherSagAmplifiesTheMemoryEffect()
         auto testarDepoisDoHistorico = [sagValue](bool historicoAlto) -> float
         {
             PowerAmp powerAmp;
-            powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+            powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
             powerAmp.setDrive(1.0f);
             powerAmp.setSag(sagValue);
             powerAmp.prepare(1000.0, 64);
@@ -154,7 +154,7 @@ void testSagDipsTheOutputCeiling()
     auto tetoComSag = [](float sagValue) -> float
     {
         PowerAmp powerAmp;
-        powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+        powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
         powerAmp.setDrive(5.0f);  // bem dentro da saturação: a saída E o teto
         powerAmp.setSag(sagValue);
         powerAmp.prepare(1000.0, 64);
@@ -191,7 +191,7 @@ void testResetClearsTheSagMemory()
     std::cout << "reset apaga a memoria do sag\n";
 
     PowerAmp aquecido;
-    aquecido.setOversampling(false);  // curva pura, sem o atraso do filtro
+    aquecido.setOversampling(1);  // curva pura, sem o atraso do filtro
     aquecido.setDrive(1.0f);
     aquecido.setSag(1.0f);
     aquecido.prepare(1000.0, 64);
@@ -205,7 +205,7 @@ void testResetClearsTheSagMemory()
     aquecido.process(notaFracaDepoisDoReset);
 
     PowerAmp semHistorico;
-    semHistorico.setOversampling(false);  // curva pura, sem o atraso do filtro
+    semHistorico.setOversampling(1);  // curva pura, sem o atraso do filtro
     semHistorico.setDrive(1.0f);
     semHistorico.setSag(1.0f);
     semHistorico.prepare(1000.0, 64);
@@ -223,7 +223,7 @@ void testParameterRoundTrip()
     std::cout << "setters e getters\n";
 
     PowerAmp powerAmp;
-    powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
 
     checkClose(powerAmp.drive(), 1.0f, "drive padrao e 1.0");
     checkClose(powerAmp.sag(), 0.3f, "sag padrao e 0.3");
@@ -243,7 +243,7 @@ void testEmptyBufferDoesNotCrash()
     std::vector<float> buffer;
 
     PowerAmp powerAmp;
-    powerAmp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
     powerAmp.process(buffer);
 
     check(buffer.empty(), "buffer vazio continua vazio");
@@ -306,8 +306,8 @@ void testLiveControlsRampWithoutSteps()
     for (const std::string id : {"drive", "sag", "presence"})
     {
         PowerAmp changed, reference;
-        changed.setOversampling(false);
-        reference.setOversampling(false);
+        changed.setOversampling(1);
+        reference.setOversampling(1);
         changed.prepare(48000.0, 128);
         reference.prepare(48000.0, 128);
         std::vector<float> a(4096), b;
@@ -323,7 +323,7 @@ void testLiveControlsRampWithoutSteps()
         check(std::fabs(a[0] - b[0]) < 0.001f, id + " nao cria degrau ao girar");
     }
     PowerAmp amp;
-    amp.setOversampling(false);
+    amp.setOversampling(1);
     amp.setSag(0.0f);
     amp.prepare(48000.0, 128);
     amp.setDrive(5.0f);
@@ -335,7 +335,7 @@ void testLiveControlsRampWithoutSteps()
 void testOutputCouplingRemovesDcAndPreservesBass()
 {
     PowerAmp amp;
-    amp.setOversampling(false);
+    amp.setOversampling(1);
     amp.setSag(0.0f);
     amp.findParameter("coupling")->setValue(5.0f);
     amp.prepare(48000.0, 128);
@@ -345,7 +345,7 @@ void testOutputCouplingRemovesDcAndPreservesBass()
 
     const auto level = [](float coupling) {
         PowerAmp filter;
-        filter.setOversampling(false);
+        filter.setOversampling(1);
         filter.setSag(0.0f);
         filter.findParameter("coupling")->setValue(coupling);
         filter.prepare(48000.0, 128);

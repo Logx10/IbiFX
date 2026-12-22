@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Clipper — hard clipping simétrico.
@@ -35,7 +35,7 @@
 //
 // O teto é suavizado: movê-lo de uma vez faria a região cortada saltar, e o
 // salto é audível como clique. Sem prepare(), a suavização fica inativa.
-class Clipper : public AudioModule
+class Clipper : public OversampledModule
 {
 public:
     Clipper();
@@ -57,15 +57,6 @@ public:
     // Corta as amostras que passam de +threshold ou de -threshold.
     void process(std::vector<float>& buffer) override;
 
-    // Liga/desliga o oversampling 4× (ver Oversampler.h) — ligado por
-    // padrão. Desligar serve aos testes que conferem a curva amostra a
-    // amostra: ligado, a saída sai filtrada e ~32 amostras atrasada.
-    void setOversampling(bool enabled);
-    bool oversampling() const;
-
 private:
     SmoothedValue m_smoothedThreshold;
-
-    Oversampler m_oversampler;
-    bool m_oversampling = true;
 };

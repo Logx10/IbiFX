@@ -24,6 +24,13 @@ const char* Delay::name() const
     return "Delay";
 }
 
+double Delay::tailSilenceSeconds() const
+{
+    // A leitura antes da escrita em atraso zero lê a volta anterior.
+    const double seconds = time();
+    return (std::lround(seconds * m_sampleRate) > 0 ? seconds : 2.0) + 0.05;
+}
+
 void Delay::prepare(double sampleRate, int /*blockSize*/)
 {
     // Sample rate inválido cairia num buffer de tamanho zero, deixando o
@@ -41,17 +48,24 @@ void Delay::prepare(double sampleRate, int /*blockSize*/)
     // regra crítica do domínio de tempo real.
     m_circular.assign(samples, 0.0f);
     m_writePosition = 0;
+    m_validSamples = 0;
 
     m_smoothedFeedback.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[1].value());
     m_smoothedMix.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[2].value());
 }
 
+void Delay::startSceneRamp(int samples)
+{
+    m_smoothedFeedback.setTarget(m_parameters[1].value(), samples);
+    m_smoothedMix.setTarget(m_parameters[2].value(), samples);
+}
+
 void Delay::reset()
 {
-    // Zerar só a posição não bastaria: o áudio antigo continuaria no buffer e
-    // voltaria a tocar assim que a escrita desse a volta.
-    std::fill(m_circular.begin(), m_circular.end(), 0.0f);
+    // Invalide o histórico em tempo constante. A leitura só volta a
+    // considerar amostras escritas após o reset, mesmo se Time mudar.
     m_writePosition = 0;
+    m_validSamples = 0;
 
     m_smoothedFeedback.snapTo(m_parameters[1].value());
     m_smoothedMix.snapTo(m_parameters[2].value());
@@ -76,6 +90,7 @@ void Delay::process(std::vector<float>& buffer)
     Index delaySamples = static_cast<Index>(std::lround(static_cast<double>(timeSeconds) * m_sampleRate));
     delaySamples = std::clamp<Index>(delaySamples, 0, size - 1);
 
+    const auto distance = static_cast<std::size_t>(delaySamples == 0 ? size : delaySamples);
     for (float& sample : buffer)
     {
         Index readPosition = static_cast<Index>(m_writePosition) - delaySamples;
@@ -85,7 +100,9 @@ void Delay::process(std::vector<float>& buffer)
             readPosition += size;
         }
 
-        const float delayed = m_circular[static_cast<std::size_t>(readPosition)];
+        const float delayed = m_validSamples >= distance
+            ? m_circular[static_cast<std::size_t>(readPosition)] : 0.0f;
+        if (m_validSamples < m_circular.size()) ++m_validSamples;
 
         const float feedbackAmount = m_smoothedFeedback.nextValue();
         const float mixAmount = m_smoothedMix.nextValue();

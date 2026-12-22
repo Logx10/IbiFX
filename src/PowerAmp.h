@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // PowerAmp — o estágio final, que "respira" com a intensidade de quem toca.
@@ -84,7 +84,7 @@
 // não depois: um presence aplicado depois da saturação seria só um treble
 // a mais; antes, ele muda o caráter da distorção. Em 0 (o padrão) não faz
 // nada, e o PowerAmp soa como sempre soou.
-class PowerAmp : public AudioModule
+class PowerAmp : public OversampledModule
 {
 public:
     PowerAmp();
@@ -110,12 +110,6 @@ public:
 
     void process(std::vector<float>& buffer) override;
 
-    // Liga/desliga o oversampling 4× (ver Oversampler.h) — ligado por
-    // padrão. Desligar serve aos testes que conferem a curva amostra a
-    // amostra: ligado, a saída sai filtrada e ~32 amostras atrasada.
-    void setOversampling(bool enabled);
-    bool oversampling() const;
-
 private:
     double m_sampleRate = 44100.0;
 
@@ -128,8 +122,6 @@ private:
     // o presence realça.
     float m_presenceLow = 0.0f;
 
-    Oversampler m_oversampler;
-    bool m_oversampling = true;
     SmoothedValue m_driveRamp;
     SmoothedValue m_sagRamp;
     SmoothedValue m_presenceRamp;

@@ -1,0 +1,104 @@
+preset Quatro Cenas
+format 4
+output -3
+item stomp.green-screamer 4
+item amp.american-clean 4
+item cab.factory.brit-4x12 1
+item rack.digital-delay 1
+item rack.hall 1
+item rack.output-limiter 1
+module HighPass 1
+param frequency 20
+module ScreamerDrive 1
+param drive 0.25
+module ScreamerTone 1
+param tone 0.99352
+module Gain 1
+param gain 1.2
+module BlackfacePreamp 0
+param volume 0.4
+param bass 0.57
+param mid 0.45
+param treble 0.65
+module Gain 0
+param gain 3
+module PowerAmp 0
+param drive 0.8
+param sag 0.1
+param presence 0
+param coupling 5
+module Gain 0
+param gain 1.55
+module Cabinet 0
+ir irs/Factory/Brit 4x12.wav
+param mix 1
+module Delay 1
+param time 0.32
+param feedback 0.32
+param mix 0.2
+module Reverb 0
+param decay 0.56
+param damping 0.4
+param mix 0.12
+module Limiter 0
+param threshold 0.9
+
+scene 0 5814677 15 0 -3 "Clean"
+slot HighPass 1 0 frequency 20
+slot ScreamerDrive 1 0 drive 0.25
+slot ScreamerTone 1 0 tone 0.99352
+slot Gain 1 0 gain 1.2
+slot BlackfacePreamp 0 0 volume 0.4 bass 0.57 mid 0.45 treble 0.65
+slot Gain 0 0 gain 3
+slot PowerAmp 0 0 drive 0.8 sag 0.1 presence 0 coupling 5
+slot Gain 0 0 gain 1.55
+slot Cabinet 0 0 mix 1
+slot Delay 1 0 time 0.32 feedback 0.32 mix 0.2
+slot Reverb 0 0 decay 0.56 damping 0.4 mix 0.12
+slot Limiter 0 0 threshold 0.9
+endScene
+
+scene 1 14066516 4 1 -4 "Crunch"
+slot HighPass 0 0 frequency 20
+slot ScreamerDrive 0 0 drive 0.18
+slot ScreamerTone 0 0 tone 0.99352
+slot Gain 0 0 gain 1.2
+slot BlackfacePreamp 0 0 volume 0.48 bass 0.57 mid 0.45 treble 0.65
+slot Gain 0 0 gain 3
+slot PowerAmp 0 0 drive 0.8 sag 0.1 presence 0 coupling 5
+slot Gain 0 0 gain 0.2
+slot Cabinet 0 0 mix 1
+slot Delay 1 0 time 0.32 feedback 0.32 mix 0.2
+slot Reverb 0 0 decay 0.56 damping 0.4 mix 0.09
+slot Limiter 0 0 threshold 0.9
+endScene
+
+scene 2 13591889 4 2 -4 "High Gain"
+slot HighPass 0 0 frequency 20
+slot ScreamerDrive 0 0 drive 0.9
+slot ScreamerTone 0 0 tone 0.99352
+slot Gain 0 0 gain 1.2
+slot BlackfacePreamp 0 0 volume 0.68 bass 0.57 mid 0.45 treble 0.65
+slot Gain 0 0 gain 3
+slot PowerAmp 0 0 drive 0.8 sag 0.1 presence 0 coupling 5
+slot Gain 0 0 gain 0.15
+slot Cabinet 0 0 mix 1
+slot Delay 1 0 time 0.32 feedback 0.32 mix 0.2
+slot Reverb 0 0 decay 0.56 damping 0.4 mix 0.07
+slot Limiter 0 0 threshold 0.9
+endScene
+
+scene 3 9732822 4 3 -2 "Solo"
+slot HighPass 0 0 frequency 20
+slot ScreamerDrive 0 0 drive 0.67
+slot ScreamerTone 0 0 tone 0.99352
+slot Gain 0 0 gain 1.2
+slot BlackfacePreamp 0 0 volume 0.61 bass 0.57 mid 0.45 treble 0.65
+slot Gain 0 0 gain 3
+slot PowerAmp 0 0 drive 0.8 sag 0.1 presence 0 coupling 5
+slot Gain 0 0 gain 0.2
+slot Cabinet 0 0 mix 1
+slot Delay 0 0 time 0.32 feedback 0.32 mix 0.2
+slot Reverb 0 0 decay 0.56 damping 0.4 mix 0.14
+slot Limiter 0 0 threshold 0.9
+endScene

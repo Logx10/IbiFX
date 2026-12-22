@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <vector>
 
 #include "AudioModule.h"
@@ -46,6 +47,9 @@ public:
 
     explicit ParallelMarker(Kind kind);
 
+    bool solo() const { return m_solo.load(std::memory_order_relaxed); }
+    void setSolo(bool on) { m_solo.store(on && m_kind != Kind::Merge, std::memory_order_relaxed); }
+
     Kind kind() const;
 
     // Split e Branch: volume, inversão de polaridade e panorama L/R.
@@ -65,6 +69,7 @@ public:
     const char* name() const override;
 
     void prepare(double sampleRate, int blockSize) override;
+    void startSceneRamp(int samples) override;
     void reset() override;
 
     // Não faz nada: o roteamento é do ModuleChain.
@@ -73,6 +78,7 @@ public:
 private:
     float targetGain() const;
 
+    std::atomic<bool> m_solo{false};
     Kind m_kind;
 
     // Ganho com sinal: level, negativo se invert. Suavizado para girar o

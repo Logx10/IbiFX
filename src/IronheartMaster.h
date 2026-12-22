@@ -12,6 +12,9 @@ class IronheartMaster : public AudioModule
 public:
     IronheartMaster();
     const char* name() const override;
+    std::size_t latencySamples() const override { return m_powerSection.oversampler().latencySamples(); }
+    int oversampling() const override { return m_powerSection.oversampler().factor(); }
+    bool setOversampling(int factor) override { return m_powerSection.oversampler().setFactor(factor); }
     void prepare(double sampleRate, int blockSize) override;
     void reset() override;
     void process(std::vector<float>& buffer) override;

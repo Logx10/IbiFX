@@ -1,11 +1,11 @@
 #pragma once
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Estágio não inversor do Micro Amp, com o limite de excursão do op amp.
-class CleanBoost : public AudioModule
+class CleanBoost : public OversampledModule
 {
 public:
     CleanBoost();
@@ -30,7 +30,6 @@ private:
     void updateGain(float position);
     float processSample(float input);
 
-    Oversampler m_oversampler;
     SmoothedValue m_gain;
     double m_internalRate = 192000.0;
     double m_feedbackGain = 0.0;

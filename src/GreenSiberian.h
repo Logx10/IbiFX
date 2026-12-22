@@ -3,11 +3,11 @@
 #include <array>
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Modelo reduzido do Big Muff russo Tall Font, com as duas malhas de diodos.
-class GreenSiberian : public AudioModule
+class GreenSiberian : public OversampledModule
 {
 public:
     GreenSiberian();
@@ -44,7 +44,6 @@ private:
     void updateTone(float position);
     float processSample(float input, float sustain);
 
-    Oversampler m_oversampler;
     SmoothedValue m_sustain, m_tone, m_volume;
     Stage m_inputStage, m_clippingStage;
     StageState m_input, m_firstClip, m_secondClip;

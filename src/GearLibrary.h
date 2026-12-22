@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -123,6 +124,20 @@ public:
     };
 
     static const AmpToneRevision* ampToneRevision(std::string_view id);
+
+    // Loop de efeitos (Send/Return): índice do primeiro módulo da potência
+    // na receita de um amp. Nas receitas com PowerAmp, o Gain logo antes é o
+    // master que alimenta a potência e fica depois do loop. No Ironheart é o
+    // IronheartMaster. NAM e pré sem potência não têm loop.
+    static std::optional<std::size_t> loopPoint(const GearModel& model);
+
+    // Painel de um cabinet: Mix e os três controles do segundo microfone
+    // (Mic B, Atraso B e Fase B). Sem mic B carregado, as interfaces mostram
+    // só o Mix: os outros não fazem nada.
+    static std::vector<GearControl> cabinetControls();
+    static bool isSecondMicControl(const std::string& parameterId);
+    // Só efeitos entram no loop: nada de amp, potência, caixa ou captura.
+    static bool loopable(const GearModel& model);
 
     // Já nasce com os pedais, amplis e racks embutidos. Cabinets só depois
     // de scanImpulseResponses().

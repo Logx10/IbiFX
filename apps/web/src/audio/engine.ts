@@ -1,46 +1,38 @@
-import type { RigItem } from './rig';
+import { buildMismatch, type BuildInfo } from './build.ts';
+import { sessionCommands, validateRig, type AudioEngine, type AudioSession, type DspStats,
+  type Levels, type SessionOptions } from './contract.ts';
+export { defaultControls } from './contract.ts';
 
-export const defaultControls = { gain: -12, lowCut: 100, output: -6 };
-export type ControlId = keyof typeof defaultControls;
-export type Controls = typeof defaultControls;
-export type Levels = { input: number; output: number };
-
-type SessionOptions = {
-  controls: Controls;
-  items: RigItem[];
-  onError: (message: string) => void;
-};
+function milliseconds(seconds?: number) {
+  return seconds !== undefined && Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : null;
+}
 
 const audioUrl = (name: string) => `${import.meta.env?.BASE_URL ?? './'}audio/${name}`;
 
-function peak(analyser: AnalyserNode, samples: Float32Array<ArrayBuffer>) {
-  analyser.getFloatTimeDomainData(samples);
-  let value = 0;
-  for (const sample of samples) value = Math.max(value, Math.abs(sample));
-  return Math.min(100, value * 100);
-}
-
 // A sessão é dona do microfone e do AudioContext. React apenas envia controles
 // e consulta os medidores; todo processamento continua dentro do AudioWorklet.
-export async function createAudioSession(options: SessionOptions) {
+// build: a identidade esperada do motor; nulo não confere (só em testes).
+export async function createAudioSession(options: SessionOptions, build: BuildInfo | null): Promise<AudioSession> {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
     throw new Error('Áudio indisponível. Use um navegador compatível em localhost ou HTTPS.');
   }
   const needsNam = options.items.some((item) => item.gearId === 'amp.nam');
-  for (const item of options.items) {
-    const nam = item.gearId === 'amp.nam';
-    if (item.file && item.file.size > (nam ? 32 : 4) * 1024 * 1024) throw new Error(nam ? 'O modelo NAM deve ter até 32 MB.' : 'A IR deve ter até 4 MB.');
-    if (nam && !item.file) throw new Error('Escolha um arquivo .nam no NAM Model antes de iniciar.');
-    if (item.gearId.startsWith('visual.') && !item.file) throw new Error('Escolha uma IR .wav no gabinete V30 ou Studio antes de iniciar.');
-  }
-
+  validateRig(options);
   const context = new AudioContext({ latencyHint: 'interactive', ...(needsNam ? { sampleRate: 48000 } : {}) });
   let stream: MediaStream | null = null;
   let node: AudioWorkletNode | null = null;
+  let pendingStats: ((stats: DspStats) => void) | null = null;
+  let levels: Levels = { input: 0, output: 0 };
+  let reading = false;
   let stopped = false;
+  let nextId = 0;
+  const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   const stop = async () => {
     if (stopped) return;
+    pendingStats = null;
     stopped = true;
+    for (const query of pending.values()) query.reject(new Error('Sessão parada.'));
+    pending.clear();
     stream?.getTracks().forEach((track) => track.stop());
     node?.port.postMessage({ type: 'dispose' });
     node?.disconnect();
@@ -57,7 +49,12 @@ export async function createAudioSession(options: SessionOptions) {
     };
     const items = [];
     for (let index = 0; index < options.items.length; index++) {
-      const { file, ...item } = options.items[index];
+      const { file, micB, micBName: _micBName, ...rest } = options.items[index];
+      const item: typeof rest & { micBPath?: string } = rest;
+      if (micB) {
+        item.micBPath = `/item-${index}-b.wav`;
+        files[item.micBPath] = await micB.arrayBuffer();
+      }
       if (file) {
         const filePath = `/item-${index}.${item.gearId === 'amp.nam' ? 'nam' : 'wav'}`;
         files[filePath] = await file.arrayBuffer();
@@ -74,6 +71,11 @@ export async function createAudioSession(options: SessionOptions) {
         items.push(item);
       }
     }
+    // O loop não leva arquivos; a validação já recusou um que tivesse.
+    for (const item of items) {
+      delete item.fileName;
+      if (item.loop) item.loop = item.loop.map(({ file: _file, fileName: _name, micB: _b, micBName: _bName, ...entry }) => entry);
+    }
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       video: false,
@@ -81,7 +83,8 @@ export async function createAudioSession(options: SessionOptions) {
     await context.audioWorklet.addModule(audioUrl('processor.js'));
     node = new AudioWorkletNode(context, 'ibifx-core', {
       numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-      processorOptions: { files, items },
+      processorOptions: { files, items, controls: options.controls, outputDb: options.outputDb ?? 0, scenes: options.scenes ?? [],
+        build },
     });
     const processor = node;
     await new Promise<void>((resolve, reject) => {
@@ -98,33 +101,57 @@ export async function createAudioSession(options: SessionOptions) {
           ready = true;
           window.clearTimeout(timeout);
           resolve();
+        } else if (data?.type === 'result') {
+          const query = pending.get(data.requestId);
+          pending.delete(data.requestId);
+          query?.resolve(data.result);
+        } else if (!stopped && data?.type === 'meters') {
+          levels = { input: data.input, output: data.output };
+          reading = false;
+        } else if (data?.type === 'stats' && pendingStats) {
+          const receive = pendingStats;
+          pendingStats = null;
+          const settings = stream?.getAudioTracks?.()[0]?.getSettings?.() as { latency?: number } | undefined;
+          receive({
+            blocks: data.blocks, frames: data.frames, failedBlocks: data.failedBlocks,
+            budgetMs: data.frames ? data.frames * 1000 / context.sampleRate : null,
+            latencySamples: data.latencySamples, inputMs: milliseconds(settings?.latency),
+            baseMs: milliseconds(context.baseLatency), outputMs: milliseconds(context.outputLatency),
+          });
         } else if (data?.type === 'error') fail(data.message);
+        else if (data?.type === 'build') fail((build && buildMismatch(data.build, build)) ?? 'Build do motor inválido.');
       };
       processor.onprocessorerror = () => fail('O motor de áudio parou de processar.');
     });
 
     const source = context.createMediaStreamSource(stream);
-    const inputAnalyser = context.createAnalyser();
-    const outputAnalyser = context.createAnalyser();
-    inputAnalyser.fftSize = outputAnalyser.fftSize = 256;
-    const inputSamples = new Float32Array(256);
-    const outputSamples = new Float32Array(256);
-    const setControl = (id: ControlId, value: number) => {
-      if (!stopped) processor.port.postMessage({ type: 'control', id, value });
-    };
-    for (const id of Object.keys(options.controls) as ControlId[]) setControl(id, options.controls[id]);
-    source.connect(inputAnalyser).connect(processor).connect(outputAnalyser).connect(context.destination);
+    source.connect(processor).connect(context.destination);
 
     return {
+      backend: 'wasm',
       sampleRate: context.sampleRate,
-      setControl,
-      setParameter: (instanceId: string, key: string, value: number) => {
-        if (!stopped) processor.port.postMessage({ type: 'parameter', instanceId, key, value });
+      // Afinador, prática e gravação só existem no app.
+      tools: null,
+      ...sessionCommands((edit) => {
+        if (!stopped) processor.port.postMessage(edit);
+      }, (query) => new Promise((resolve, reject) => {
+        if (stopped) return reject(new Error('Sessão parada.'));
+        const requestId = ++nextId;
+        pending.set(requestId, { resolve, reject });
+        processor.port.postMessage({ ...query, requestId });
+      })),
+      requestStats: (receive: (stats: DspStats) => void) => {
+        if (stopped || pendingStats) return;
+        pendingStats = receive;
+        processor.port.postMessage({ type: 'stats' });
       },
-      setBypassed: (instanceId: string, bypassed: boolean) => {
-        if (!stopped) processor.port.postMessage({ type: 'bypass', instanceId, bypassed });
+      readLevels() {
+        if (!stopped && !reading) {
+          reading = true;
+          processor.port.postMessage({ type: 'meters' });
+        }
+        return levels;
       },
-      readLevels: (): Levels => ({ input: peak(inputAnalyser, inputSamples), output: peak(outputAnalyser, outputSamples) }),
       stop,
     };
   } catch (error) {
@@ -133,4 +160,9 @@ export async function createAudioSession(options: SessionOptions) {
   }
 }
 
-export type AudioSession = Awaited<ReturnType<typeof createAudioSession>>;
+export class WebAssemblyAudioEngine implements AudioEngine {
+  // A identidade esperada do motor (manifest.ts). Nulo não confere.
+  private readonly build: BuildInfo | null;
+  constructor(build: BuildInfo | null) { this.build = build; }
+  start(options: SessionOptions) { return createAudioSession(options, this.build); }
+}

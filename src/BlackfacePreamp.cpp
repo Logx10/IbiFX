@@ -30,7 +30,7 @@ const char* BlackfacePreamp::name() const
 void BlackfacePreamp::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = std::isfinite(sampleRate) && sampleRate > 0.0 ? sampleRate : 48000.0;
-    m_internalRate = rate * Oversampler::kFactor;
+    m_internalRate = rate * m_oversampler.factor();
     m_first.prepare(m_internalRate, {kBPlus, kPlateResistance, 1500.0, kCathodeBypass});
     // V1B e V2B compartilham 820 Ω. Na polarização, a outra válvula
     // é aproximada por uma corrente igual à de V1B, com 25 µF em AC.

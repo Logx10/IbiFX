@@ -3,11 +3,11 @@
 #include <array>
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Estágios de clipagem e Tone do SD-1 com amplificadores operacionais ideais.
-class YellowDrive : public AudioModule
+class YellowDrive : public OversampledModule
 {
 public:
     YellowDrive();
@@ -32,7 +32,6 @@ private:
     double m_outputLow = 0.0;
     double m_legState = 0.0;
 
-    Oversampler m_oversampler;
     SmoothedValue m_drive, m_tone;
     std::array<double, 4> m_b{};
     std::array<double, 3> m_a{}, m_x{}, m_y{};

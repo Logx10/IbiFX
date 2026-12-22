@@ -169,7 +169,7 @@ void OrangeSqueeze::Rectifier::solve(double source, double step, double capacita
 void OrangeSqueeze::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
-    const double internalRate = rate * Oversampler::kFactor;
+    const double internalRate = rate * m_oversampler.factor();
     m_step = 1.0 / internalRate;
     m_inputCoupling.configure(internalRate, kInputTimeConstant);
     m_bufferCoupling.configure(internalRate, kBufferTimeConstant);

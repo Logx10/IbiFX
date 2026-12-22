@@ -103,6 +103,14 @@ void ParallelMarker::prepare(double sampleRate, int /*blockSize*/)
                             targetGain() * (pan() < 0.0f ? 1.0f + pan() : 1.0f));
 }
 
+void ParallelMarker::startSceneRamp(int samples)
+{
+    const float gain = targetGain();
+    m_smoothedGain.setTarget(gain, samples);
+    m_smoothedLeft.setTarget(gain * (pan() > 0 ? 1 - pan() : 1), samples);
+    m_smoothedRight.setTarget(gain * (pan() < 0 ? 1 + pan() : 1), samples);
+}
+
 void ParallelMarker::reset()
 {
     m_smoothedGain.snapTo(targetGain());

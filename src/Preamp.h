@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Preamp — vários estágios de saturação em cascata, não um só.
@@ -116,7 +116,7 @@
 // saída é pequeno e morre no primeiro passa-alta adiante na cadeia. Os
 // capacitores só entram em cena com bias > 0; com bias 0 não há DC para
 // bloquear e eles ficam fora do caminho.
-class Preamp : public AudioModule
+class Preamp : public OversampledModule
 {
 public:
     Preamp();
@@ -151,17 +151,9 @@ public:
 
     void process(std::vector<float>& buffer) override;
 
-    // Liga/desliga o oversampling 4× (ver Oversampler.h) — ligado por
-    // padrão. Desligar serve aos testes que conferem a curva amostra a
-    // amostra: ligado, a saída sai filtrada e ~32 amostras atrasada.
-    void setOversampling(bool enabled);
-    bool oversampling() const;
-
 private:
     SmoothedValue m_smoothedDrive;
 
-    Oversampler m_oversampler;
-    bool m_oversampling = true;
 
     double m_sampleRate = 44100.0;
     bool m_interstageFilter = true;

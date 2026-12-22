@@ -123,7 +123,7 @@ double OrangeTurbo::FirstOrder::process(double input)
 void OrangeTurbo::prepare(double sampleRate, int /*blockSize*/)
 {
     m_rate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
-    const double rate = m_rate * Oversampler::kFactor;
+    const double rate = m_rate * m_oversampler.factor();
     m_input.configure(rate, 1e6 * 47e-9); // R16/C12
     m_booster.configure(rate, (220.0 * 1500.0 / 1720.0) * 10e-6); // R66/R67/C42
     m_modeOneInput.configure(rate, 100000.0 * 47e-9); // R61/C39
@@ -174,7 +174,7 @@ void OrangeTurbo::updateDistortion(float value)
 {
     const double resistance = 1000.0 + 250000.0 * std::expm1(std::log(81.0) * value) / 80.0;
     m_feedbackGain = resistance / 1000.0;
-    const double rate = m_rate * Oversampler::kFactor;
+    const double rate = m_rate * m_oversampler.factor();
     m_feedbackDiodes.configure(rate, resistance * 2.2e-9); // C34
     m_feedbackCap.configure(rate, resistance * 100e-12); // C32
 }

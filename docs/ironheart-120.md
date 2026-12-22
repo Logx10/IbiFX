@@ -78,7 +78,9 @@ Ironheart Preamp → delay/chorus/outros efeitos → Ironheart Master → gabine
 **Ironheart Master** fica na categoria Rack. Essa divisão permite inserir
 efeitos na posição do FX Send/Return ou combinar o pré com outra potência.
 O modelo integrado **Ironheart 120** já contém as duas seções consecutivas.
-Para contornar efeitos do loop, use o bypass desses módulos. Os níveis
+No editor web, o loop do **Ironheart 120** recebe os efeitos entre o pré e o
+master, sem separar o amp. O bypass do amp desliga as duas seções e mantém
+os efeitos do loop. Para contornar efeitos do loop, use o bypass desses módulos. Os níveis
 elétricos 0/−10 dB dos jacks não têm seleção no modelo: a cadeia trabalha
 em ponto flutuante, sem pedal externo ou retorno analógico.
 

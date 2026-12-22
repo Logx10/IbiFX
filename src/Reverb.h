@@ -79,6 +79,7 @@ public:
 
     const char* name() const override;
 
+    double tailSilenceSeconds() const override { return 0.2; }
     void prepare(double sampleRate, int blockSize) override;
     void reset() override;
 
@@ -87,7 +88,13 @@ public:
     // Não aplica Mix; mantém o mesmo histórico usado por process().
     float processWetSample(float input) noexcept;
 
+    // Amostras (a 44100 Hz) somadas a cada comb e allpass, como o
+    // stereospread do Freeverb: o StereoHall usa 23 no canal direito para as
+    // duas caudas não andarem juntas. Vale no próximo prepare().
+    void setSpread(int samplesAt44100);
+
 private:
+    int m_spread = 0;
     static constexpr int kCombCount = 4;
     static constexpr int kAllpassCount = 2;
 

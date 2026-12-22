@@ -1,6 +1,7 @@
 #include "Parameter.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -14,6 +15,9 @@ namespace
 // esse valor nunca chega a ser lido.
 float clampedDefault(float value, float minValue, float maxValue)
 {
+    if (!std::isfinite(value) || !std::isfinite(minValue) || !std::isfinite(maxValue))
+        throw std::invalid_argument("Parameter com faixa ou valor padrao nao finito");
+
     if (minValue > maxValue)
     {
         return value;
@@ -105,6 +109,7 @@ float Parameter::value() const
 
 void Parameter::setValue(float newValue)
 {
+    if (!std::isfinite(newValue)) return;
     m_value.store(std::clamp(newValue, m_minValue, m_maxValue), std::memory_order_relaxed);
 }
 
@@ -125,6 +130,7 @@ float Parameter::normalized() const
 
 void Parameter::setNormalized(float normalizedValue)
 {
+    if (!std::isfinite(normalizedValue)) return;
     const float clamped = std::clamp(normalizedValue, 0.0f, 1.0f);
 
     setValue(m_minValue + clamped * (m_maxValue - m_minValue));

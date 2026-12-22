@@ -24,6 +24,11 @@ void SmoothedValue::prepare(double sampleRate, float rampSeconds, float initialV
 
 void SmoothedValue::setTarget(float newTarget)
 {
+    setTarget(newTarget, m_rampLength);
+}
+
+void SmoothedValue::setTarget(float newTarget, int samples)
+{
     // Mesmo alvo não reinicia a rampa. Sem esta guarda, chamar setTarget a
     // cada bloco com o valor inalterado congelaria o valor atual a um passo
     // do destino, para sempre.
@@ -34,7 +39,7 @@ void SmoothedValue::setTarget(float newTarget)
 
     m_target = newTarget;
 
-    if (m_rampLength == 0)
+    if (samples <= 0)
     {
         snapTo(newTarget);
         return;
@@ -42,8 +47,8 @@ void SmoothedValue::setTarget(float newTarget)
 
     // A rampa parte de onde o valor está AGORA, e não do alvo anterior. É o
     // que permite mudar de destino no meio do caminho sem criar degrau.
-    m_stepsRemaining = m_rampLength;
-    m_step = (m_target - m_current) / static_cast<float>(m_rampLength);
+    m_stepsRemaining = samples;
+    m_step = (m_target - m_current) / static_cast<float>(samples);
 }
 
 void SmoothedValue::snapTo(float newValue)

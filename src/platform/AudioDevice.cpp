@@ -1,7 +1,9 @@
 #include "AudioDevice.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 
 #include "miniaudio.h"
@@ -30,12 +32,8 @@ struct AudioDevice::Impl
 
     // Escrito pela thread de áudio, lido pela de controle. Atômico pelo mesmo
     // motivo do Parameter: sem isso seria corrida de dados.
-    std::atomic<std::size_t> processedBlocks{0};
-
-    // Mesma razão dos três: escritos na thread de áudio, lidos no controle.
-    std::atomic<std::uint64_t> lastCallbackMicros{0};
-    std::atomic<std::uint64_t> maxCallbackMicros{0};
-    std::atomic<std::size_t> overBudgetBlocks{0};
+    std::atomic<bool> callbackFailed{false};
+    CallbackMonitor monitor;
 
     // Escritos pelo miniaudio a partir da thread de notificação dele — que
     // não é necessariamente a mesma do callback de áudio —, lidos no
@@ -64,40 +62,21 @@ void dataCallback(ma_device* device, void* output, const void* input, ma_uint32 
     // qualquer relógio que dependa de fuso ou de NTP.
     const auto inicio = std::chrono::steady_clock::now();
 
-    impl->callback(static_cast<float*>(output),
-                   static_cast<const float*>(input),
-                   static_cast<std::size_t>(frameCount),
-                   impl->channelCount);
+    try
+    {
+        impl->callback(static_cast<float*>(output), static_cast<const float*>(input),
+                       static_cast<std::size_t>(frameCount), impl->channelCount);
+    }
+    catch (...)
+    {
+        // Nenhuma exceção C++ pode atravessar a fronteira C do driver.
+        if (output)
+            std::fill_n(static_cast<float*>(output), frameCount * impl->channelCount, 0.0f);
+        impl->callbackFailed.store(true, std::memory_order_relaxed);
+    }
 
     const auto duracao = std::chrono::steady_clock::now() - inicio;
-    const auto duracaoMicros = static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(duracao).count());
-
-    impl->processedBlocks.fetch_add(1, std::memory_order_relaxed);
-    impl->lastCallbackMicros.store(duracaoMicros, std::memory_order_relaxed);
-
-    // Atualiza o máximo sem lock: lê o valor atual e tenta trocar, repetindo
-    // só se outra escrita colidiu no meio do caminho. Como só a thread de
-    // áudio escreve aqui, na prática essa troca sempre funciona de primeira.
-    std::uint64_t maximoAtual = impl->maxCallbackMicros.load(std::memory_order_relaxed);
-    while (duracaoMicros > maximoAtual &&
-           !impl->maxCallbackMicros.compare_exchange_weak(
-               maximoAtual, duracaoMicros, std::memory_order_relaxed))
-    {
-    }
-
-    // O orçamento do bloco é quanto tempo de áudio ele representa: um bloco
-    // de 128 amostras a 48000 Hz "vale" 128/48000 s. Estourar isso é o que
-    // provoca o estalo de um underrun.
-    if (impl->sampleRate > 0.0)
-    {
-        const double orcamentoMicros = (static_cast<double>(frameCount) / impl->sampleRate) * 1'000'000.0;
-
-        if (static_cast<double>(duracaoMicros) > orcamentoMicros)
-        {
-            impl->overBudgetBlocks.fetch_add(1, std::memory_order_relaxed);
-        }
-    }
+    impl->monitor.record(frameCount, std::chrono::duration<double, std::micro>(duracao).count());
 }
 
 // O miniaudio chama isto quando o estado do stream muda por fora do nosso
@@ -153,7 +132,7 @@ bool AudioDevice::start(ProcessCallback callback, Mode mode, double sampleRate, 
         return false;
     }
 
-    if (sampleRate <= 0.0 || blockSize <= 0)
+    if (!std::isfinite(sampleRate) || sampleRate <= 0.0 || blockSize <= 0)
     {
         m_impl->lastError = "sample rate ou tamanho de bloco invalido";
         return false;
@@ -162,10 +141,8 @@ bool AudioDevice::start(ProcessCallback callback, Mode mode, double sampleRate, 
     m_impl->callback = std::move(callback);
     m_impl->lastError.clear();
     m_impl->captureDeviceName.clear();
-    m_impl->processedBlocks.store(0, std::memory_order_relaxed);
-    m_impl->lastCallbackMicros.store(0, std::memory_order_relaxed);
-    m_impl->maxCallbackMicros.store(0, std::memory_order_relaxed);
-    m_impl->overBudgetBlocks.store(0, std::memory_order_relaxed);
+    m_impl->callbackFailed.store(false, std::memory_order_relaxed);
+    m_impl->monitor.reset(0);
     m_impl->rerouteCount.store(0, std::memory_order_relaxed);
     m_impl->interruptionCount.store(0, std::memory_order_relaxed);
 
@@ -291,6 +268,15 @@ bool AudioDevice::start(ProcessCallback callback, Mode mode, double sampleRate, 
         m_impl->captureDeviceName = m_impl->device.capture.name;
     }
 
+    const auto bufferMs = [](const auto& endpoint) {
+        return endpoint.internalSampleRate
+            ? 1000.0 * endpoint.internalPeriodSizeInFrames * endpoint.internalPeriods
+              / endpoint.internalSampleRate : 0.0;
+    };
+    m_impl->monitor.reset(m_impl->sampleRate,
+        mode == Mode::Duplex ? bufferMs(m_impl->device.capture) : 0,
+        mode == Mode::Null ? 0 : bufferMs(m_impl->device.playback));
+
     result = ma_device_start(&m_impl->device);
 
     if (result != MA_SUCCESS)
@@ -357,27 +343,34 @@ bool AudioDevice::exclusiveMode() const
 
 std::string AudioDevice::lastError() const
 {
+    if (m_impl->callbackFailed.load(std::memory_order_relaxed))
+        return "falha de processamento no callback de audio";
     return m_impl->lastError;
+}
+
+CallbackStats AudioDevice::callbackStats() const
+{
+    return m_impl->monitor.snapshot();
 }
 
 std::size_t AudioDevice::processedBlocks() const
 {
-    return m_impl->processedBlocks.load(std::memory_order_relaxed);
+    return m_impl->monitor.blocks();
 }
 
 std::uint64_t AudioDevice::lastCallbackMicros() const
 {
-    return m_impl->lastCallbackMicros.load(std::memory_order_relaxed);
+    return static_cast<std::uint64_t>(m_impl->monitor.lastMicros());
 }
 
 std::uint64_t AudioDevice::maxCallbackMicros() const
 {
-    return m_impl->maxCallbackMicros.load(std::memory_order_relaxed);
+    return static_cast<std::uint64_t>(m_impl->monitor.worstMicros());
 }
 
 std::size_t AudioDevice::overBudgetBlocks() const
 {
-    return m_impl->overBudgetBlocks.load(std::memory_order_relaxed);
+    return m_impl->monitor.overBudget();
 }
 
 std::size_t AudioDevice::rerouteCount() const

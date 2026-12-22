@@ -51,7 +51,7 @@ void Chorus::prepare(double sampleRate, int /*blockSize*/)
 
     m_circular.assign(samples, 0.0f);
     m_writePosition = 0;
-    m_phase = 0.0;
+    m_phase = m_startPhase;
 
     m_smoothedDepth.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[1].value());
     m_smoothedMix.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[2].value());
@@ -61,7 +61,7 @@ void Chorus::reset()
 {
     std::fill(m_circular.begin(), m_circular.end(), 0.0f);
     m_writePosition = 0;
-    m_phase = 0.0;
+    m_phase = m_startPhase;
 
     m_smoothedDepth.snapTo(m_parameters[1].value());
     m_smoothedMix.snapTo(m_parameters[2].value());
@@ -151,4 +151,9 @@ float Chorus::mix() const
 std::size_t Chorus::bufferSize() const
 {
     return m_circular.size();
+}
+
+void Chorus::setStartPhase(double cycles)
+{
+    m_startPhase = cycles - std::floor(cycles);
 }

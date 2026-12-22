@@ -66,7 +66,7 @@ const char* RodentDrive::name() const
 void RodentDrive::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = std::isfinite(sampleRate) && sampleRate > 0.0 ? sampleRate : 48000.0;
-    const double internalRate = rate * Oversampler::kFactor;
+    const double internalRate = rate * m_oversampler.factor();
     m_inputCoefficient = -std::expm1(-1.0 / (internalRate * kInputTimeConstant));
     m_opAmpStep = 2.0 * std::numbers::pi * kGainBandwidth / internalRate;
     m_slewStep = kSlewRate / internalRate;

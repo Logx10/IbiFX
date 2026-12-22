@@ -138,7 +138,7 @@ void PowerAmp::process(std::vector<float>& buffer)
         const auto curve = [effectiveDrive, ceiling](float x)
         { return ceiling * std::tanh(effectiveDrive * x / ceiling); };
 
-        sample = m_oversampling ? m_oversampler.process(sample, curve) : curve(sample);
+        sample = m_oversampler.process(sample, curve);
         if (coupling > 0.0f)
         {
             const float blocked = dcG * (sample - m_dcX) + dcR * m_dcY;
@@ -147,15 +147,4 @@ void PowerAmp::process(std::vector<float>& buffer)
             sample = blocked;
         }
     }
-}
-
-void PowerAmp::setOversampling(bool enabled)
-{
-    m_oversampling = enabled;
-    m_oversampler.reset();
-}
-
-bool PowerAmp::oversampling() const
-{
-    return m_oversampling;
 }

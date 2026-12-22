@@ -46,6 +46,7 @@ public:
     void prepare(double sampleRate, int blockSize) override;
 
     // Salta o ganho para o valor de destino, sem rampa.
+    void startSceneRamp(int samples) override;
     void reset() override;
 
     // Multiplica todas as amostras do buffer pelo ganho suavizado.

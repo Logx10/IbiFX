@@ -10,9 +10,10 @@ void MidiMapping::mapControlChangeToParameter(int ccNumber, std::size_t moduleIn
     m_controlChangeTargets[ccNumber] = target;
 }
 
-void MidiMapping::mapControlChangeToBypass(int ccNumber, std::size_t moduleIndex)
+void MidiMapping::mapControlChangeToBypass(int ccNumber, std::size_t moduleIndex, std::size_t moduleCount)
 {
     Target target;
+    target.moduleCount = moduleCount;
     target.kind = TargetKind::Bypass;
     target.moduleIndex = moduleIndex;
 
@@ -53,6 +54,7 @@ std::optional<Command> MidiMapping::translate(const MidiMessage& message) const
     }
     else
     {
+        command.moduleCount = target.moduleCount;
         command.type = Command::Type::SetBypass;
         // Meio curso pra cima liga o bypass — convenção comum de pedal de
         // expressão/switch MIDI.

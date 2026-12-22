@@ -183,9 +183,10 @@ void PedalboardUI::adjustSelected(float direction)
     float target = m_targets[m_selection] + step * direction;
     target = std::max(parameter.minValue(), std::min(parameter.maxValue(), target));
 
-    m_targets[m_selection] = target;
-
-    m_engine.setParameter(moduleIndex, parameterIndex, target);
+    if (m_engine.setParameter(moduleIndex, parameterIndex, target))
+        m_targets[m_selection] = target;
+    else
+        m_message = "fila cheia, ajuste recusado";
 }
 
 std::string PedalboardUI::knob(float normalized, int width) const
@@ -413,15 +414,15 @@ bool PedalboardUI::handleKey(int key)
         case 'B':
         {
             const std::size_t index = selectedModule();
-            const bool wasBypassed = m_engine.chain().isBypassed(index);
-            m_engine.setBypassed(index, !wasBypassed);
+            if (!m_engine.toggleBypass(index))
+                m_message = "bypass recusado";
             return true;
         }
 
         case 'r':
         case 'R':
-            m_engine.resetModule(selectedModule());
-            m_message = "estado do modulo descartado";
+            m_message = m_engine.resetModule(selectedModule())
+                ? "reset solicitado" : "fila cheia, reset recusado";
             return true;
 
         case ' ':
@@ -475,6 +476,9 @@ int PedalboardUI::run(AudioDevice::Mode mode, double sampleRate, int blockSize)
 
     while (!m_quit)
     {
+        if (m_engine.chain().pendingCommandCount() == 0)
+            captureTargets();
+
         // Consome TODAS as teclas pendentes antes de desenhar. Uma tecla por
         // quadro faria a interface parecer travada se alguém segurasse a
         // seta, porque as repetições se acumulariam na fila do sistema.

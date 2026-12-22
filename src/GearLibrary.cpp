@@ -4,6 +4,7 @@
 #include "BlackfacePreamp.h"
 #include "CleanBoost.h"
 #include "IronClamp.h"
+#include "MicBlend.h"
 #include "OrangeSqueeze.h"
 #include "Wah.h"
 #include "ModuleChain.h"
@@ -257,6 +258,15 @@ void addStomps(std::vector<GearModel>& models)
         "Vibe de quatro estágios: prancha controla a velocidade; alterna Chorus e Vibrato.",
         {module("Rotovibe", {{"position", 0.35f}, {"intensity", 0.7f}, {"mode", 0.0f}})}));
 
+    // Transposição (PitchShifter.h): afinar meio tom abaixo sem tocar nas
+    // tarraxas, ou somar uma oitava abaixo por baixo do som original.
+    models.push_back(gear("stomp.transpose", "Transpositor", GearCategory::Stomp, "Pitch",
+        "Afina a guitarra em semitons, de uma oitava abaixo a uma acima; funciona com acordes.",
+        {module("PitchShifter", {{"semitones", -1.0f}, {"mix", 1.0f}})}));
+    models.push_back(gear("stomp.octave-down", "Oitava Abaixo", GearCategory::Stomp, "Pitch",
+        "Soma ao som uma cópia uma oitava abaixo, como um baixo dobrando a guitarra.",
+        {module("PitchShifter", {{"semitones", -12.0f}, {"mix", 0.5f}})}));
+
     // Eco de BBD no espírito do Boss DM-2: repetições escurecem a cada volta
     // e o Time desliza em vez de saltar.
     models.push_back(gear("stomp.analog-echo", "Analog Echo", GearCategory::Stomp, "Delay",
@@ -425,6 +435,20 @@ void addRack(std::vector<GearModel>& models)
         "Salão grande, cauda longa e brilhante.",
         {module("Reverb", {{"decay", 0.85f}, {"damping", 0.3f}, {"mix", 0.35f}})}));
 
+    // Efeitos estéreo (StereoEffects.h): abrem L e R diferentes. No fim da
+    // cadeia, depois do gabinete, porque o que vem depois roda duas vezes.
+    models.push_back(gear("rack.stereo-chorus", "Stereo Chorus", GearCategory::Rack, "Modulation",
+        "Chorus largo: cada lado ondula ao contrário do outro. Em mono não perde corpo.",
+        {module("StereoChorus", {{"rate", 0.6f}, {"depth", 0.5f}, {"mix", 0.5f}, {"width", 1.0f}})}));
+
+    models.push_back(gear("rack.ping-pong", "Ping-Pong Delay", GearCategory::Rack, "Delay",
+        "Ecos que alternam entre a esquerda e a direita.",
+        {module("PingPongDelay", {{"time", 0.32f}, {"feedback", 0.45f}, {"mix", 0.35f}})}));
+
+    models.push_back(gear("rack.stereo-hall", "Stereo Hall", GearCategory::Rack, "Reverb",
+        "Salão grande com caudas diferentes em cada lado: abre o som sem afastar o centro.",
+        {module("StereoHall", {{"decay", 0.82f}, {"damping", 0.4f}, {"mix", 0.3f}, {"width", 1.0f}})}));
+
     models.push_back(gear("rack.tape-finish", "Tape Finish", GearCategory::Rack, "Saturation",
         "Acabamento de fita: suaviza os picos, escurece o agudo e realça levemente o grave.",
         {module("TapeFinish", {{"drive", 0.35f}, {"color", 0.30f}, {"level", 1.0f}})}));
@@ -579,6 +603,27 @@ const char* gearCategoryName(GearCategory category)
     return "?";
 }
 
+std::optional<std::size_t> GearLibrary::loopPoint(const GearModel& model)
+{
+    if (model.category != GearCategory::Amp) return std::nullopt;
+    const auto& modules = model.modules;
+    for (std::size_t k = 0; k < modules.size(); ++k)
+        if (modules[k].type == "IronheartMaster") return k;
+    for (std::size_t k = 0; k < modules.size(); ++k)
+        if (modules[k].type == "PowerAmp") return k > 0 && modules[k - 1].type == "Gain" ? k - 1 : k;
+    return std::nullopt;
+}
+
+bool GearLibrary::loopable(const GearModel& model)
+{
+    const bool effect = model.category == GearCategory::Stomp || model.category == GearCategory::Rack
+        || model.category == GearCategory::Equalizer;
+    return effect && std::none_of(model.modules.begin(), model.modules.end(), [](const auto& module) {
+        return module.type == "PowerAmp" || module.type == "IronheartMaster" || module.type == "Cabinet"
+            || module.type == "NamModel";
+    });
+}
+
 const GearLibrary::AmpToneRevision* GearLibrary::ampToneRevision(std::string_view id)
 {
     if (id == "amp.brit-200") return &kMajorEq;
@@ -694,7 +739,7 @@ std::size_t GearLibrary::scanImpulseResponses(const std::string& directory)
 
             // Sem controlsFromModule(): isso carregaria a IR do disco só
             // para descobrir a faixa do mix, que já se sabe ser 0..1.
-            model.controls = {control("Mix", 0, "mix", 0.0f, 1.0f)};
+            model.controls = cabinetControls();
 
             m_models.push_back(std::move(model));
             ++found;
@@ -702,6 +747,21 @@ std::size_t GearLibrary::scanImpulseResponses(const std::string& directory)
     }
 
     return found;
+}
+
+std::vector<GearControl> GearLibrary::cabinetControls()
+{
+    std::vector<GearControl> result = {control("Mix", 0, "mix", 0.0f, 1.0f),
+                                       control("Mic B", 0, "blend", 0.0f, 1.0f),
+                                       control("Atraso B", 0, "offset", -micblend::kMaxOffsetMs, micblend::kMaxOffsetMs),
+                                       control("Fase B", 0, "invert", 0.0f, 1.0f)};
+    result.back().choices = {"Normal", "Invertida"};
+    return result;
+}
+
+bool GearLibrary::isSecondMicControl(const std::string& parameterId)
+{
+    return parameterId == "blend" || parameterId == "offset" || parameterId == "invert";
 }
 
 const std::vector<GearModel>& GearLibrary::models() const

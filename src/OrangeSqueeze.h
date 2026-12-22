@@ -18,6 +18,9 @@ public:
     void prepare(double sampleRate, int blockSize) override;
     void reset() override;
     void process(std::vector<float>& buffer) override;
+    // O oversampling fixo de 4× atrasa o sinal; a cadeia compensa nos
+    // caminhos paralelos (docs/latency-compensation.md).
+    std::size_t latencySamples() const override { return m_oversampler.latencySamples(); }
 
     // Fração do sinal do emissor do divisor de fase entregue no jack.
     static double outputFraction(float position);

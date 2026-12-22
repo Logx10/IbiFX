@@ -71,7 +71,7 @@ double CleanBoost::Rc::lowPass(double input)
 void CleanBoost::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
-    m_internalRate = rate * Oversampler::kFactor;
+    m_internalRate = rate * m_oversampler.factor();
     m_input.configure(m_internalRate, kInputTimeConstant);
     m_feedback.configure(m_internalRate, kFeedbackResistor * kFeedbackCapacitor);
     m_output.configure(m_internalRate, (kOutputResistor + kOutputLoad) * kOutputCapacitor);

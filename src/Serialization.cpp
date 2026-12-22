@@ -7,6 +7,7 @@
 #include "GearLibrary.h"
 #include "IronClamp.h"
 #include "OrangeSqueeze.h"
+#include "Oversampler.h"
 #include "ScreamerDrive.h"
 #include "ScreamerTone.h"
 
@@ -525,10 +526,56 @@ void migrateEquipment(Preset& preset)
 }
 }
 
+namespace
+{
+// Um loop cabe nos itens seguintes, não se aninha e só existe a partir do
+// formato 2. A divisão dos módulos é conferida por quem conhece as receitas.
+void validateLoops(const Preset& preset)
+{
+    const auto& items = preset.chainItems;
+    for (std::size_t i = 0; i < items.size(); ++i)
+    {
+        if (items[i].loopItems == 0) continue;
+        if (preset.sourceFormat < 2) throw std::runtime_error("loop de efeitos exige o formato 2");
+        if (items[i].loopItems > items.size() - i - 1) throw std::runtime_error("loop de efeitos maior que a cadeia");
+        for (std::size_t k = 1; k <= items[i].loopItems; ++k)
+            if (items[i + k].loopItems > 0) throw std::runtime_error("loop de efeitos dentro de outro loop");
+        i += items[i].loopItems;
+    }
+}
+
+void validateScenes(const Preset& preset)
+{
+    if (!scene::validOutput(preset.outputDb)) throw std::runtime_error("saida invalida");
+    std::array<bool, 128> used{};
+    for (const auto& entry : preset.scenes)
+    {
+        if (!entry) continue;
+        if (!scene::validSettings(*entry) || entry->slots.size() != preset.modules.size())
+            throw std::runtime_error("cena invalida");
+        if (entry->midiProgram >= 0)
+        {
+            if (used[entry->midiProgram]) throw std::runtime_error("programa MIDI repetido");
+            used[entry->midiProgram] = true;
+        }
+        for (std::size_t i = 0; i < entry->slots.size(); ++i)
+        {
+            const auto& slot = entry->slots[i];
+            if (slot.type != preset.modules[i].type ||
+                (slot.solo && slot.type != "Split" && slot.type != "Branch"))
+                throw std::runtime_error("modulo incompatível na cena");
+            for (const auto& [id, value] : slot.parameters)
+                if (id.empty() || !std::isfinite(value)) throw std::runtime_error("parametro invalido na cena");
+        }
+    }
+}
+}
+
 namespace preset
 {
 std::string serialize(const Preset& p)
 {
+    validateScenes(p);
     std::ostringstream out;
 
     // max_digits10 (9, para float) é o número de dígitos que garante ida e
@@ -537,6 +584,9 @@ std::string serialize(const Preset& p)
     out << std::setprecision(9);
 
     out << "preset " << p.name << '\n';
+    out << "format " << kFormat << '\n';
+
+    if (p.outputDb != 0) out << "output " << p.outputDb << '\n';
 
     // O rig vem antes dos módulos: é um rótulo sobre a cadeia inteira, não
     // sobre um módulo — ver Preset::rig.
@@ -554,10 +604,9 @@ std::string serialize(const Preset& p)
     // a linha fica igual à de antes dos grupos existirem.
     for (const Preset::ChainItemState& item : p.chainItems)
     {
-        out << "item " << (item.gearId.empty() ? "-" : item.gearId) << ' '
-            << item.moduleCount;
-        if (item.groups != 0)
-            out << ' ' << pedal_groups::toLetters(item.groups);
+        out << "item " << (item.gearId.empty() ? "-" : item.gearId) << ' ' << item.moduleCount;
+        if (item.loopItems > 0) out << " loop " << item.loopItems;
+        if (item.groups != 0) out << ' ' << pedal_groups::toLetters(item.groups);
         out << '\n';
     }
 
@@ -571,15 +620,34 @@ std::string serialize(const Preset& p)
     {
         out << "module " << state.type << ' ' << (state.bypassed ? 1 : 0) << '\n';
 
+        if (state.solo) out << "solo\n";
         if (!state.irPath.empty())
             out << "ir " << state.irPath << '\n';
+        if (!state.secondIrPath.empty())
+            out << "ir2 " << state.secondIrPath << '\n';
         if (!state.modelPath.empty())
             out << "model " << state.modelPath << '\n';
+        if (state.oversampling != 0)
+            out << "oversampling " << state.oversampling << '\n';
 
         for (const auto& [id, value] : state.parameters)
             out << "param " << id << ' ' << value << '\n';
     }
 
+    for (std::size_t i = 0; i < p.scenes.size(); ++i)
+    {
+        if (!p.scenes[i]) continue;
+        const auto& scene = *p.scenes[i];
+        out << "scene " << i << ' ' << scene.color << ' ' << scene.transitionMs << ' '
+            << scene.midiProgram << ' ' << scene.outputDb << ' ' << std::quoted(scene.name) << '\n';
+        for (const auto& slot : scene.slots)
+        {
+            out << "slot " << slot.type << ' ' << slot.bypassed << ' ' << slot.solo;
+            for (const auto& [id, value] : slot.parameters) out << ' ' << id << ' ' << value;
+            out << '\n';
+        }
+        out << "endScene\n";
+    }
     return out.str();
 }
 
@@ -595,6 +663,8 @@ Preset deserialize(const std::string& text)
     // válido mesmo com o vector realocando por baixo.
     Preset::ModuleState* current = nullptr;
 
+    Scene* active = nullptr;
+    int format = 0;
     while (std::getline(in, line))
     {
         const std::string trimmed = trim(line);
@@ -606,7 +676,58 @@ Preset deserialize(const std::string& text)
         std::string keyword;
         lineStream >> keyword;
 
-        if (keyword == "preset")
+        if (active)
+        {
+            if (keyword == "endScene" && (lineStream >> std::ws).eof())
+            {
+                active = nullptr;
+                continue;
+            }
+            Scene::Slot slot;
+            if (keyword != "slot" || !(lineStream >> slot.type >> slot.bypassed >> slot.solo))
+                throw std::runtime_error("slot de cena invalido");
+            while (!(lineStream >> std::ws).eof())
+            {
+                std::string id;
+                float value;
+                if (!(lineStream >> id >> value)) throw std::runtime_error("parametro de cena invalido");
+                slot.parameters.emplace_back(id, value);
+            }
+            active->slots.push_back(std::move(slot));
+        }
+        else if (keyword == "scene")
+        {
+            std::size_t index;
+            Scene entry;
+            if (!(lineStream >> index >> entry.color >> entry.transitionMs >> entry.midiProgram
+                >> entry.outputDb >> std::quoted(entry.name)) || !(lineStream >> std::ws).eof()
+                || index >= result.scenes.size() || result.scenes[index])
+                throw std::runtime_error("cabecalho de cena invalido");
+            active = &result.scenes[index].emplace(std::move(entry));
+            current = nullptr;
+        }
+        else if (keyword == "format")
+        {
+            if (format != 0 || !(lineStream >> format) || !(lineStream >> std::ws).eof() || format < 1)
+                throw std::runtime_error("preset malformado: versao de formato invalida");
+            if (format > kFormat)
+                throw std::runtime_error("preset no formato " + std::to_string(format)
+                                         + ", mais novo que este IbiFX (formato " + std::to_string(kFormat)
+                                         + "); atualize o IbiFX para abri-lo");
+        }
+        else if (keyword == "output")
+        {
+            if (!(lineStream >> result.outputDb) || !(lineStream >> std::ws).eof())
+                throw std::runtime_error("saida invalida");
+        }
+        else if (keyword == "solo")
+        {
+            if (!current || (current->type != "Split" && current->type != "Branch")
+                || !(lineStream >> std::ws).eof())
+                throw std::runtime_error("solo fora do mixer");
+            current->solo = true;
+        }
+        else if (keyword == "preset")
         {
             std::string rest;
             std::getline(lineStream, rest);
@@ -656,12 +777,19 @@ Preset deserialize(const std::string& text)
             Preset::ChainItemState item;
             item.gearId = gearId == "-" ? std::string{} : gearId;
             item.moduleCount = moduleCount;
-
-            // Opcional: as letras dos grupos. Presets antigos não têm.
-            std::string letters;
-            if ((lineStream >> letters) && !pedal_groups::fromLetters(letters, item.groups))
-                throw std::runtime_error("preset malformado: grupo desconhecido '" + letters + "' em 'item'");
-
+            // Opcionais, nesta ordem: "loop N" e as letras dos grupos.
+            std::string word;
+            if ((lineStream >> word) && word == "loop")
+            {
+                if (!(lineStream >> item.loopItems) || item.loopItems == 0)
+                    throw std::runtime_error("preset malformado: 'item' com loop invalido");
+                word.clear();
+                lineStream >> word;
+            }
+            if (!word.empty() && !pedal_groups::fromLetters(word, item.groups))
+                throw std::runtime_error("preset malformado: grupo desconhecido '" + word + "' em 'item'");
+            if (!(lineStream >> std::ws).eof())
+                throw std::runtime_error("preset malformado: 'item' com campos a mais");
             result.chainItems.push_back(std::move(item));
         }
         else if (keyword == "groupkey")
@@ -684,6 +812,15 @@ Preset deserialize(const std::string& text)
             std::getline(lineStream, rest);
             current->irPath = trim(rest);
         }
+        else if (keyword == "ir2")
+        {
+            if (current == nullptr)
+                throw std::runtime_error("preset malformado: 'ir2' antes de qualquer 'module'");
+
+            std::string rest;
+            std::getline(lineStream, rest);
+            current->secondIrPath = trim(rest);
+        }
         else if (keyword == "model")
         {
             if (current == nullptr)
@@ -692,6 +829,15 @@ Preset deserialize(const std::string& text)
             std::string rest;
             std::getline(lineStream, rest);
             current->modelPath = trim(rest);
+        }
+        else if (keyword == "oversampling")
+        {
+            if (current == nullptr)
+                throw std::runtime_error("preset malformado: 'oversampling' antes de qualquer 'module'");
+            int factor = 0;
+            if (!(lineStream >> factor) || !(lineStream >> std::ws).eof() || !Oversampler::validFactor(factor))
+                throw std::runtime_error("preset malformado: 'oversampling' aceita 1, 2, 4 ou 8");
+            current->oversampling = factor;
         }
         else if (keyword == "param")
         {
@@ -712,8 +858,16 @@ Preset deserialize(const std::string& text)
         }
     }
 
-    migrateEquipment(result);
+    if (active) throw std::runtime_error("cena sem fechamento");
+    result.sourceFormat = format == 0 ? 1 : format;
+    validateLoops(result);
+    // As migrações deduzem receitas antigas pela estrutura. Um arquivo que já
+    // declara o formato atual foi gravado com as receitas atuais.
+    if (result.sourceFormat < 2) migrateEquipment(result);
+    // O Wah antigo se reconhece pelo parâmetro resonance, em qualquer formato.
     migrateWahModules(result);
+    validateScenes(result);
+    preset::completeScenes(result);
     return result;
 }
 }

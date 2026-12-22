@@ -1,24 +1,44 @@
 import { memo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { createRigItem, gearCatalog, gearCategories, gearImage } from './catalog';
+import { createRigItem, gearCatalog, gearCategories, gearImage, loopRules, plainCatalog } from './catalog';
+import { PlainEditor } from './PlainEditor';
 import { GearPreview } from './GearPreview';
 import { ChainCanvas } from './ChainCanvas';
-import { insertRigItem, maxRigItems, type RigItem, type RigUpdate } from '../audio/rig';
+import { countItems, findItem, flatItems, maxRigItems, parentOf, type RigItem, type RigUpdate } from '../audio/rig';
+import { insertGear, isRoute, type Target } from '../audio/routes';
+import { RouteEditor } from './RouteEditor';
 import { useElementSize } from '../useElementSize';
+import { copyForRig, locationOf, matchesModel, pageFor } from './workspace';
 import './gear.css';
 
 type Props = { items: RigItem[]; onItemsChange: (items: RigItem[]) => void;
   onUpdate: (instanceId: string, changes: RigUpdate) => void; locked: boolean; disabled: boolean };
 const categoryLabels: Record<string, string> = { Todos: 'Todos', Amplificadores: 'Amps', Gabinetes: 'Caixas', Pedais: 'Pedais', Rack: 'Rack' };
+// A biblioteca mostra os equipamentos com arte e, depois deles, os efeitos
+// do motor que ainda não têm (cards de texto).
+type Card = { id: string; name: string; family: string; category: string; plain: boolean; description?: string; stereo?: boolean };
+const libraryCards: Card[] = [
+  ...gearCatalog.map((gear) => ({ id: gear.id, name: gear.name, family: gear.family, category: gear.category, plain: false })),
+  ...plainCatalog.filter((plain) => !plain.id.startsWith('cab.') && !plain.id.startsWith('amp.'))
+    .map((plain) => ({ id: plain.id, name: plain.name, family: plain.family, category: plain.category, plain: true, description: plain.description, stereo: plain.stereo })),
+];
+const plainGlyph = (card: Card) => card.family === 'Transposição' ? '♯♭' : card.family === 'Delay' ? '◦◦◦'
+  : card.family === 'Reverb' ? '≋' : card.family === 'EQ' ? '⫶' : card.family === 'Modulação' ? '∿'
+  : card.name.slice(0, 2).toUpperCase();
 
 export const GearBrowser = memo(function GearBrowser({ items, onItemsChange, onUpdate, locked, disabled }: Props) {
-  const [selectedId, setSelectedId] = useState('amp.brit-800');
-  const [selectedInstance, setSelectedInstance] = useState<string | null>('main-amp');
+  // Ao abrir um rig, o amp dele já vem selecionado (ou o primeiro bloco).
+  const [initial] = useState(() => items.find((item) => item.gearId.startsWith('amp.')) ?? items[0]);
+  const [selectedId, setSelectedId] = useState(() =>
+    gearCatalog.some((gear) => gear.id === initial?.gearId) ? initial!.gearId : 'amp.brit-800');
+  const [selectedInstance, setSelectedInstance] = useState<string | null>(initial?.instanceId ?? null);
   const [drafts, setDrafts] = useState<Record<string, RigItem>>({});
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('Amplificadores');
   const [family, setFamily] = useState('Todas');
-  const [libraryPage, setLibraryPage] = useState(0);
+  const [libraryPage, setLibraryPage] = useState<number | null>(null);
+  const [returnId, setReturnId] = useState<string | null>(null);
+  const returnItem = returnId ? findItem(items, returnId) : undefined;
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [dragging, setDragging] = useState<{ gearId: string; x: number; y: number } | null>(null);
   const [dropRequest, setDropRequest] = useState<{ token: number; gearId: string; x: number; y: number }>();
@@ -26,34 +46,74 @@ export const GearBrowser = memo(function GearBrowser({ items, onItemsChange, onU
   const dropToken = useRef(0);
   const skipClick = useRef(false);
   const [cardsRef, cardsSize] = useElementSize<HTMLDivElement>();
-  const selectedItem = items.find((item) => item.instanceId === selectedInstance);
+  const chosen = selectedInstance ? findItem(items, selectedInstance) : undefined;
+  const count = countItems(items);
+  const selectedRoute = chosen && isRoute(chosen.gearId) ? chosen : undefined;
+  const selectedPlain = chosen && plainCatalog.find((entry) => entry.id === chosen.gearId);
+  // Com uma rota ou um equipamento sem arte, a prévia guarda o último visto.
+  const selectedItem = selectedRoute || selectedPlain ? undefined : chosen;
   const selected = gearCatalog.find((gear) => gear.id === (selectedItem?.gearId ?? selectedId))!;
   const editorItem = selectedItem ?? drafts[selected.id] ?? createRigItem(selected.id, `preview-${selected.id}`);
-  const categoryItems = gearCatalog.filter((gear) => category === 'Todos' || gear.category === category);
+  const categoryItems = libraryCards.filter((card) => category === 'Todos' || card.category === category);
   const families = [...new Set(categoryItems.map((gear) => gear.family))];
   const visible = categoryItems.filter((gear) => (family === 'Todas' || gear.family === family)
-    && gear.name.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR').trim()));
+    && matchesModel(gear, query));
   const cardRows = Math.max(1, Math.floor(cardsSize.height / 108));
   const cardsPerPage = cardRows * 2;
   const libraryPages = Math.max(1, Math.ceil(visible.length / cardsPerPage));
-  const currentLibraryPage = Math.min(libraryPage, libraryPages - 1);
+  const currentLibraryPage = pageFor(visible, selected.id, cardsPerPage, libraryPage);
   const shownCards = visible.slice(currentLibraryPage * cardsPerPage, (currentLibraryPage + 1) * cardsPerPage);
-  const pedals = items.filter((item) => gearCatalog.find((gear) => gear.id === item.gearId)?.category === 'Pedais');
+  const pedals = flatItems(items).flatMap((item) => {
+    const gear = gearCatalog.find((entry) => entry.id === item.gearId);
+    return gear?.category === 'Pedais' ? [{ item, gear, position: locationOf(items, item.instanceId) }] : [];
+  });
 
-  function selectInstance(instanceId: string) {
-    const item = items.find((entry) => entry.instanceId === instanceId);
+  function selectInstance(instanceId: string, rig = items) {
+    const item = findItem(rig, instanceId);
     if (!item) return;
-    setSelectedInstance(instanceId); setSelectedId(item.gearId);
+    setSelectedInstance(instanceId);
+    setReturnId(null);
+    const gear = gearCatalog.find((entry) => entry.id === item.gearId);
+    if (!gear) return;
+    setSelectedId(gear.id);
+    setCategory(gear.category);
+    setFamily('Todas');
+    setQuery('');
+    setLibraryPage(null);
   }
-  function insert(gearId: string, index: number) {
-    if (locked || items.length >= maxRigItems) return;
-    const source = drafts[gearId];
-    const item = source ? { ...source, instanceId: crypto.randomUUID(), values: { ...source.values } } : createRigItem(gearId);
-    onItemsChange(insertRigItem(items, item, index));
-    setSelectedInstance(item.instanceId); setSelectedId(gearId); setLibraryOpen(false);
+
+  function replace(next: RigItem[], select?: string) {
+    if (next === items) return;
+    onItemsChange(next);
+    if (select) selectInstance(select, next);
+    else if (chosen && !findItem(next, chosen.instanceId)) {
+      // Saiu do loop: o amp fica selecionado. Saiu do topo: o vizinho.
+      const parent = parentOf(items, chosen.instanceId);
+      const neighbor = parent && findItem(next, parent.instanceId) ? parent
+        : next[Math.min(items.indexOf(parent ?? chosen), next.length - 1)];
+      if (neighbor) selectInstance(neighbor.instanceId, next);
+      else setSelectedInstance(null);
+    }
+  }
+  function insert(gearId: string, place: Target, source = drafts[gearId]) {
+    if (locked || count >= maxRigItems) return;
+    const item = source ? copyForRig(source) : createRigItem(gearId);
+    const next = insertGear(items, item, place, loopRules);
+    if (next === items) return;
+    onItemsChange(next);
+    selectInstance(item.instanceId, next); setLibraryOpen(false);
+  }
+  // Um card de texto não tem prévia: o clique põe o efeito no rig, logo
+  // depois do bloco selecionado (ou no fim), e abre o editor dele. Um pedal
+  // com o amp selecionado entra antes do amp, como numa pedaleira.
+  function addPlain(card: Card) {
+    const parent = chosen ? (parentOf(items, chosen.instanceId) ?? chosen) : undefined;
+    const index = parent ? items.indexOf(parent) : items.length;
+    const beforeAmp = parent !== undefined && card.category === 'Pedais' && parent.gearId.startsWith('amp.');
+    insert(card.id, { index: parent && !beforeAmp ? index + 1 : index });
   }
   function update(instanceId: string, changes: RigUpdate) {
-    if (items.some((item) => item.instanceId === instanceId)) { onUpdate(instanceId, changes); return; }
+    if (findItem(items, instanceId)) { onUpdate(instanceId, changes); return; }
     setDrafts((previous) => {
       const current = previous[selected.id] ?? editorItem;
       return { ...previous, [selected.id]: { ...current, ...changes, values: { ...current.values, ...changes.values } } };
@@ -61,29 +121,39 @@ export const GearBrowser = memo(function GearBrowser({ items, onItemsChange, onU
   }
   function changeCategory(next: string) {
     setCategory(next); setFamily('Todas'); setQuery(''); setLibraryPage(0);
-    if (next !== 'Todos' && selected.category !== next) {
-      setSelectedId(gearCatalog.find((gear) => gear.category === next)!.id); setSelectedInstance(null);
-    }
   }
 
   return <section className="gear-browser" aria-label="Estúdio do rig" data-library-open={libraryOpen}>
     <section className="gear-main" aria-label="Editor de equipamento">
-      <GearPreview gear={selected} item={editorItem} inRig={Boolean(selectedItem)} pedals={pedals}
+      {selectedPlain && chosen ? <PlainEditor gear={selectedPlain} item={chosen} position={locationOf(items, chosen.instanceId)}
+        disabled={disabled} locked={locked} onUpdate={onUpdate} onLibrary={() => setLibraryOpen(!libraryOpen)} />
+      : selectedRoute ? <RouteEditor items={items} item={selectedRoute} disabled={disabled} locked={locked}
+        onUpdate={onUpdate} onChange={replace} onSelect={selectInstance} onLibrary={() => setLibraryOpen(!libraryOpen)} /> : <GearPreview gear={selected} item={editorItem} inRig={Boolean(selectedItem)} pedals={pedals}
         onUpdate={update} onSelect={selectInstance} disabled={disabled} locked={locked}
-        canAdd={!locked && items.length < maxRigItems} onAdd={() => insert(selected.id, items.length)} onLibrary={() => setLibraryOpen(!libraryOpen)} />
+        position={chosen ? locationOf(items, chosen.instanceId) : 'Prévia'}
+        onReturn={!chosen && returnItem ? () => selectInstance(returnItem.instanceId) : undefined}
+        canAdd={!locked && count < maxRigItems} onAdd={() => insert(selected.id, { index: items.length }, editorItem)} onLibrary={() => setLibraryOpen(!libraryOpen)} />}
     </section>
-    <ChainCanvas items={items} selectedId={selectedItem?.instanceId ?? null} locked={locked} onSelect={selectInstance} onChange={onItemsChange} onInsert={insert} dropRequest={dropRequest} externalDragging={Boolean(dragging)} />
+    <ChainCanvas items={items} selectedId={chosen?.instanceId ?? null} locked={locked} onSelect={selectInstance} onChange={replace} onInsert={insert} dropRequest={dropRequest} externalDragging={Boolean(dragging)} />
     <aside className="gear-library" aria-label="Biblioteca de equipamentos">
-      <div className="library-heading"><h2>BIBLIOTECA <span>{gearCatalog.length}</span></h2><button className="library-close" type="button" aria-label="Fechar biblioteca" onClick={() => setLibraryOpen(false)}>×</button></div>
-      <label className="gear-search"><span className="sr-only">Buscar equipamento</span><input type="search" placeholder="Buscar…" value={query} onChange={(event) => { setQuery(event.target.value); setLibraryPage(0); }} /></label>
+      <div className="library-heading"><h2>BIBLIOTECA <span>{libraryCards.length}</span></h2><button className="library-close" type="button" aria-label="Fechar biblioteca" onClick={() => setLibraryOpen(false)}>×</button></div>
+      <label className="gear-search"><span className="sr-only">Buscar equipamento</span><input type="search" placeholder="Buscar nome ou família…" value={query} onChange={(event) => {
+        setQuery(event.target.value); setCategory('Todos'); setFamily('Todas'); setLibraryPage(0);
+      }} /></label>
       <div className="gear-categories" role="group" aria-label="Tipos de equipamento">{gearCategories.map((name) => <button type="button" key={name} aria-label={name} aria-pressed={category === name} onClick={() => changeCategory(name)}>{categoryLabels[name]}</button>)}</div>
-      <label className="gear-family"><span className="sr-only">Família</span><select value={family} onChange={(event) => { setFamily(event.target.value); setLibraryPage(0); }}>{['Todas', ...families].map((name) => <option key={name}>{name}</option>)}</select><span>{visible.length}</span></label>
+      <label className="gear-family"><span className="sr-only">Família</span><select value={family} onChange={(event) => { setFamily(event.target.value); setLibraryPage(0); }}>{['Todas', ...families].map((name) => <option key={name}>{name}</option>)}</select><span aria-live="polite" aria-label="Resultados">{visible.length}</span></label>
       <div className="gear-cards" ref={cardsRef} style={{ gridTemplateRows: `repeat(${cardRows}, minmax(0, 1fr))` }} aria-label="Equipamentos da coleção">
-        {shownCards.map((gear) => <button type="button" key={gear.id} className="gear-card" title={gear.name} aria-label={gear.name}
-          draggable={false} aria-pressed={!selectedItem && gear.id === selectedId}
+        {shownCards.map((gear) => {
+          const positions = flatItems(items).flatMap((item) => item.gearId === gear.id ? [locationOf(items, item.instanceId).split(' ')[0]] : []);
+          const usage = positions.length ? ' · No rig em ' + positions.join(', ') : '';
+          const art = gear.plain ? undefined : gearCatalog.find((entry) => entry.id === gear.id);
+          return <button type="button" key={gear.id} className={gear.plain ? 'gear-card is-plain' : 'gear-card'}
+          title={gear.name + ' · ' + gear.family + usage + (gear.plain ? `\n${gear.description ? gear.description + '\n' : ''}Clique para pôr no rig ou arraste para a cadeia.` : '')}
+          aria-label={gear.name} aria-description={gear.family + usage}
+          draggable={false} aria-pressed={!selectedRoute && gear.id === selected.id}
           onPointerDown={(event) => {
             skipClick.current = false;
-            if (locked || items.length >= maxRigItems || event.button !== 0) return;
+            if (locked || count >= maxRigItems || event.button !== 0) return;
             pointerDrag.current = { gearId: gear.id, x: event.clientX, y: event.clientY, moved: false };
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
@@ -104,16 +174,25 @@ export const GearBrowser = memo(function GearBrowser({ items, onItemsChange, onU
           onLostPointerCapture={() => { pointerDrag.current = null; setDragging(null); }}
           onClick={() => {
             if (skipClick.current) { skipClick.current = false; return; }
+            if (gear.plain) { addPlain(gear); return; }
+            if (chosen) setReturnId(chosen.instanceId);
             setSelectedId(gear.id); setSelectedInstance(null); setLibraryOpen(false);
           }}>
-          <img src={gearImage(gear, gear.series === 'serie-01' ? 'thumb' : 'preview')} alt="" loading="lazy" draggable={false} /><span>{gear.name}</span>
-        </button>)}
+          {gear.plain ? <i className="gear-card-glyph" aria-hidden="true">{plainGlyph(gear)}</i>
+            : art && <img src={gearImage(art, art.series === 'serie-01' ? 'thumb' : 'preview')} alt="" loading="lazy" draggable={false} />}
+          <span>{gear.name}</span><small>{gear.family}</small>
+          {gear.stereo && <em className="gear-card-stereo" title="Efeito estéreo: L e R diferentes">L·R</em>}
+          {positions.length > 0 && <b>{positions.length === 1 ? 'No rig' : positions.length + ' no rig'}</b>}
+        </button>;
+        })}
         {visible.length === 0 && <p className="gear-empty">Nenhum equipamento encontrado.</p>}
       </div>
       <div className="library-pagination pagination"><button type="button" aria-label="Página anterior da biblioteca" disabled={currentLibraryPage === 0} onClick={() => setLibraryPage(currentLibraryPage - 1)}>‹</button><span aria-live="polite">{currentLibraryPage + 1} / {libraryPages}</span><button type="button" aria-label="Próxima página da biblioteca" disabled={currentLibraryPage === libraryPages - 1} onClick={() => setLibraryPage(currentLibraryPage + 1)}>›</button></div>
     </aside>
     {dragging && createPortal(<div className="gear-drag-ghost" style={{ left: dragging.x, top: dragging.y }} aria-hidden="true">
-      <img src={gearImage(gearCatalog.find((gear) => gear.id === dragging.gearId)!, dragging.gearId.startsWith('stomp.') ? 'thumb' : 'preview')} alt="" />
+      {gearCatalog.some((gear) => gear.id === dragging.gearId)
+        ? <img src={gearImage(gearCatalog.find((gear) => gear.id === dragging.gearId)!, dragging.gearId.startsWith('stomp.') ? 'thumb' : 'preview')} alt="" />
+        : <span className="gear-drag-text">{plainCatalog.find((plain) => plain.id === dragging.gearId)?.name}</span>}
     </div>, document.body)}
   </section>;
 });
