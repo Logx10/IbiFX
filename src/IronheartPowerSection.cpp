@@ -71,7 +71,7 @@ void IronheartPowerSection::prepare(double rate, float tone, float watts, float 
 {
     if (!std::isfinite(rate) || rate <= 0.0)
         throw std::invalid_argument("IronheartPowerSection exige taxa positiva e finita");
-    m_rate = rate * Oversampler::kFactor;
+    m_rate = rate * m_oversampler.factor();
     m_tone.prepare(m_rate, kDefaultRampSeconds, bounded(tone));
     m_watts.prepare(m_rate, kDefaultRampSeconds, bounded(watts));
     m_dynamics.prepare(m_rate, kDefaultRampSeconds, bounded(dynamics));

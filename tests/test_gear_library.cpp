@@ -29,6 +29,16 @@
 
 namespace
 {
+// Arquivo gravado antes da linha "format": o formato 1, que passa pelas
+// migrações deduzidas da estrutura.
+std::string legacyText(const Preset& preset)
+{
+    std::string text = preset::serialize(preset);
+    const std::string line = "format " + std::to_string(preset::kFormat) + "\n";
+    text.erase(text.find(line), line.size());
+    return text;
+}
+
 std::filesystem::path tempDir()
 {
     return std::filesystem::temp_directory_path() / "ibifx_test_gear_irs";
@@ -71,7 +81,7 @@ void testAmpTonePresetMigration()
         tone->bypassed = true;
         tone[1].parameters = {{"gain", revision.previousPowerMaster}};
         old.modules[size - 1].parameters = {{"gain", revision.previousOutput * 0.5f}};
-        const auto migrated = preset::deserialize(preset::serialize(old));
+        const auto migrated = preset::deserialize(legacyText(old));
         ModuleChain chain;
         preset::apply(migrated, chain);
         checkClose(chain.moduleAt(offset).findParameter("circuit")->value(), revision.circuit, "carrega o EQ identificado de " + id);
@@ -91,7 +101,7 @@ void testAmpTonePresetMigration()
         old.modules.push_back(limiter);
         old.chainItems.clear();
         old.rig.amp = id;
-        const auto rig = preset::deserialize(preset::serialize(old));
+        const auto rig = preset::deserialize(legacyText(old));
         preset::apply(rig, chain);
         checkClose(chain.moduleAt(offset).findParameter("circuit")->value(), revision.circuit, "migra tambem um rig sem agrupamento");
     }
@@ -840,7 +850,7 @@ void testCleanBoostHeadroomAndPresetMigration()
     legacy.modules[3].type = "Gain";
     legacy.modules[3].parameters = {{"gain", 2.0f}};
     legacy.modules[3].bypassed = true;
-    const auto oldRig = preset::deserialize(preset::serialize(legacy));
+    const auto oldRig = preset::deserialize(legacyText(legacy));
     check(library.matchesRig(oldRig, rig) && oldRig.modules[0].type == "Gain"
           && oldRig.modules[3].bypassed, "migra o boost no rig sem trocar o ganho do compressor");
 
@@ -1214,7 +1224,9 @@ void testScanFindsCabinetsAndMicrophones()
         check(sm57->name == "4x12 Brit", "nome do cabinet = nome da pasta");
         check(sm57->microphone == "SM57 On-Axis", "microfone = nome do arquivo");
         check(sm57->modules.front().type == "Cabinet", "vira um modulo Cabinet");
-        check(sm57->controls.size() == 1 && sm57->controls[0].parameterId == "mix", "painel com o mix");
+        check(sm57->controls.size() == 4 && sm57->controls[0].parameterId == "mix"
+              && sm57->controls[1].parameterId == "blend" && sm57->controls[3].choices.size() == 2,
+              "painel com o mix e o mic B");
     }
 
     Rig rig;

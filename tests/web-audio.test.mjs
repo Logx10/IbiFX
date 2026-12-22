@@ -17,7 +17,6 @@ class MockContext {
   async resume() { this.state = 'running'; }
   async close() { this.state = 'closed'; this.closeCount = (this.closeCount ?? 0) + 1; }
   createMediaStreamSource() { return { connect: (target) => target }; }
-  createAnalyser() { return { connect: (target) => target, getFloatTimeDomainData: (samples) => samples.fill(0.25) }; }
 }
 class MockProcessor {
   constructor(context, name, options) {
@@ -37,7 +36,7 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { AudioContext: MockContext, setTimeout, clearTimeout } });
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: { getUserMedia: async () => {
     if (mode === 'denied') throw new Error('Permissão negada');
-    return { getTracks: () => [track] };
+    return { getTracks: () => [track], getAudioTracks: () => [track] };
   } } } });
   globalThis.AudioContext = MockContext;
   globalThis.AudioWorkletNode = MockProcessor;
@@ -55,14 +54,21 @@ const options = () => ({ controls: { ...defaultControls },
 
 test('envia controles, lê níveis e encerra a sessão uma única vez', async () => {
   const session = await createAudioSession(options());
-  assert.equal(processors[0].messages.length, 3);
+  assert.deepEqual(processors[0].options.processorOptions.controls, defaultControls);
+  assert.equal(processors[0].messages.length, 0);
+  session.setBypassPolicy(1, 8);
+  assert.deepEqual(processors[0].messages.at(-1), { type: 'bypassPolicy', mode: 1, seconds: 8 });
   session.setControl('gain', -8);
   assert.deepEqual(processors[0].messages.at(-1), { type: 'control', id: 'gain', value: -8 });
   session.setParameter('pedal-a', '0:gain', 0.75);
   assert.deepEqual(processors[0].messages.at(-1), { type: 'parameter', instanceId: 'pedal-a', key: '0:gain', value: 0.75 });
   session.setBypassed('pedal-a', true);
   assert.deepEqual(processors[0].messages.at(-1), { type: 'bypass', instanceId: 'pedal-a', bypassed: true });
-  assert.deepEqual(session.readLevels(), { input: 25, output: 25 });
+  assert.deepEqual(session.readLevels(), { input: 0, output: 0 });
+  session.readLevels();
+  assert.equal(processors[0].messages.filter(({ type }) => type === 'meters').length, 1);
+  processors[0].port.onmessage({ data: { type: 'meters', input: 25, output: 50 } });
+  assert.deepEqual(session.readLevels(), { input: 25, output: 50 });
   await session.stop();
   await session.stop();
   assert.equal(track.stopped, true);
@@ -71,6 +77,33 @@ test('envia controles, lê níveis e encerra a sessão uma única vez', async ()
   const count = processors[0].messages.length;
   session.setControl('gain', 0);
   assert.equal(processors[0].messages.length, count);
+});
+
+test('diagnóstico distingue estimativas, dados ausentes e respostas após a parada', async () => {
+  const session = await createAudioSession(options());
+  let stats;
+  const request = () => session.requestStats((data) => { stats = data; });
+  request();
+  request();
+  assert.equal(processors[0].messages.filter((item) => item.type === 'stats').length, 1);
+  const respond = (frames) => processors[0].port.onmessage({
+    data: { type: 'stats', frames, blocks: 12, failedBlocks: 1, latencySamples: 31 },
+  });
+  respond(0);
+  assert.equal(stats.inputMs, null);
+  assert.equal(stats.outputMs, null);
+  assert.equal(stats.budgetMs, null);
+  contexts[0].baseLatency = 0;
+  contexts[0].outputLatency = 0.012;
+  track.getSettings = () => ({ latency: 0.003 });
+  request();
+  respond(128);
+  assert.deepEqual(stats, { frames: 128, blocks: 12, failedBlocks: 1, budgetMs: 128000 / 44100,
+    latencySamples: 31, inputMs: 3, baseMs: 0, outputMs: 12 });
+  request();
+  await session.stop();
+  respond(512);
+  assert.equal(stats.frames, 128);
 });
 
 for (const failure of ['module-error', 'invalid-model', 'denied', 'missing-ir']) {
@@ -134,4 +167,35 @@ test('arquivos pertencem às instâncias e IR importada substitui a caixa de fá
   assert.equal(new TextDecoder().decode(files['/item-0.wav']), 'first');
   assert.equal(new TextDecoder().decode(files['/item-1.wav']), 'second');
   await session.stop();
+});
+
+test('loop de efeitos vai ao worklet sem arquivos e conta no limite da cadeia', async () => {
+  const amp = (loop) => ({ ...rigItem('amp.brit-800', 'amp'), loop });
+  const pedals = (count) => Array.from({ length: count }, (_, i) => rigItem('stomp.clean-boost', `p${i}`));
+  await assert.rejects(createAudioSession({ ...options(), items: [amp(pedals(16))] }), /no máximo 16/);
+  await assert.rejects(createAudioSession({ ...options(), items: [amp([rigItem('stomp.clean-boost', 'amp')])] }), /repetida/);
+  await assert.rejects(createAudioSession({ ...options(), items: [amp({})] }), /Loop de efeitos inválido/);
+  await assert.rejects(createAudioSession({ ...options(),
+    items: [amp([{ ...rigItem('visual.v30-4x12', 'cab'), file: new File(['x'], 'x.wav') }])] }), /não permitido no loop/);
+  await assert.rejects(createAudioSession({ ...options(),
+    items: [amp([{ ...rigItem('stomp.clean-boost', 'b'), loop: [rigItem('stomp.gate', 'g')] }])] }), /não permitido no loop/);
+  assert.equal(contexts.length, 0);
+  const session = await createAudioSession({ ...options(), items: [amp(pedals(15))] });
+  const [sent] = processors[0].options.processorOptions.items;
+  assert.equal(sent.loop.length, 15);
+  assert.ok(sent.loop.every((entry) => !('file' in entry)));
+  await session.stop();
+});
+
+test('saída e cenas do preset chegam ao worklet; o nome pedido do arquivo não', async () => {
+  const scene = { index: 1, name: 'Solo', color: 1, transitionMs: 20, midiProgram: -1, outputDb: 0,
+    slots: [{ type: 'CleanBoost', bypassed: false, parameters: { gain: 0.5 } }] };
+  const session = await createAudioSession({ ...options(), outputDb: -4, scenes: [scene],
+    items: [{ ...rigItem('stomp.clean-boost', 'b'), fileName: 'resto.wav' }] });
+  const sent = processors[0].options.processorOptions;
+  assert.equal(sent.outputDb, -4);
+  assert.deepEqual(sent.scenes, [scene]);
+  assert.ok(!('fileName' in sent.items[0]));
+  await session.stop();
+  await assert.rejects(createAudioSession({ ...options(), outputDb: 20 }), /Saída do preset inválida/);
 });

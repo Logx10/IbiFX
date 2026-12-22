@@ -152,7 +152,7 @@ double GreenSiberian::Stage::process(double input, StageState& state, const Diod
 void GreenSiberian::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
-    const double internalRate = rate * Oversampler::kFactor;
+    const double internalRate = rate * m_oversampler.factor();
     const double sustainLoad = kSustainPot + kSustainMinimum;
     m_inputStage.prepare(internalRate, 39000.0, 1.0 / sustainLoad);
     // Os estágios são unilaterais. As cargas dos estágios seguintes são nominais.

@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 // CommandQueue — passagem de comandos do domínio de controle para a thread
@@ -67,6 +68,10 @@ struct Command
         SetParameter,             // ajusta um parâmetro de um módulo, em sua faixa própria
         SetParameterNormalized,   // ajusta um parâmetro por uma posição de 0 a 1
         SetBypass,                // liga ou desliga o bypass de uma posição
+        ToggleBypass,             // inverte o estado efetivo na fronteira do bloco
+        SetSolo,                  // via do mixer
+        SetOutput,                // dB na saída da cadeia
+        FinishScene,              // último comando do lote, com dB e duração em ms
         Reset                     // descarta o estado acumulado
     };
 
@@ -76,7 +81,7 @@ struct Command
     std::size_t moduleIndex = 0;
 
     // Posição do parâmetro dentro do módulo, para SetParameter e
-    // SetParameterNormalized.
+    // SetParameterNormalized. Em FinishScene, guarda a duração em ms.
     std::size_t parameterIndex = 0;
 
     // SetParameter: valor na faixa própria do parâmetro.
@@ -86,6 +91,10 @@ struct Command
     // 8" do ganho; normalizar aqui é quem traduz).
     // SetBypass: 0 ou 1.
     float value = 0.0f;
+
+    // Equipamentos compostos ocupam slots consecutivos. Um único comando
+    // de bypass cobre toda a receita, inclusive com a fila quase cheia.
+    std::size_t moduleCount = 1;
 };
 
 class CommandQueue
@@ -95,13 +104,37 @@ public:
     // vez — nunca durante push() ou pop().
     explicit CommandQueue(std::size_t capacity = 256);
 
+    // Só com o consumidor parado. Preserva comandos anteriores ao prepare.
+    void reserve(std::size_t minimum);
+
+    // Publica a leitura apenas depois de aplicar o lote inteiro. Assim o
+    // controle pode esperar a fila esvaziar antes de capturar outra cena.
+    template<class Apply>
+    void consume(std::size_t count, Apply apply)
+    {
+        if (!count || count > size()) return;
+        auto read = m_readIndex.load(std::memory_order_relaxed);
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            apply(m_slots[read]);
+            read = (read + 1) % m_slots.size();
+        }
+        m_readIndex.store(read, std::memory_order_release);
+    }
+
     // Deposita um comando. Chamada pela thread de controle.
     // Devolve false se a fila estiver cheia, sem bloquear.
     bool push(const Command& command);
 
+    // Publica um lote inteiro ou recusa sem modificar a fila.
+    bool pushBatch(std::span<const Command> commands);
+
     // Retira o próximo comando. Chamada pela thread de áudio.
     // Devolve false se não houver nada, sem bloquear.
     bool pop(Command& outCommand);
+
+    // Só pelo consumidor ou com o áudio parado, ao invalidar os índices.
+    void discardPending();
 
     // Verdadeiro se não há comando pendente.
     bool empty() const;

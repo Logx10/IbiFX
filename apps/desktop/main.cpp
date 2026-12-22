@@ -9,7 +9,6 @@
 #include "LiveEngine.h"
 #include "PedalboardChain.h"
 #include "Preset.h"
-#include "PresetManager.h"
 
 // Janela da Fase 12 (AI_GUIDELINES §36): o pedalboard ligado ao LiveEngine
 // de verdade, via Dear ImGui + SDL3 (ADR 0001).
@@ -116,7 +115,7 @@ int main(int argc, char** argv)
         {
             // Preset, rig legado ou flags clássicas continuam com a mesma
             // precedência e o mesmo parser compartilhado com o CLI.
-            std::cout << buildChainFromOptions(options, engine.chain()) << "\n";
+            std::cout << buildChainFromOptions(options, engine.chain(), &initialPreset) << "\n";
         }
 
         if (!useNullDevice)
@@ -134,7 +133,7 @@ int main(int argc, char** argv)
         if (hasInitialPreset)
             ui.adoptPreset(initialPreset, "");
         else if (!options.loadPresetPath.empty())
-            ui.adoptPreset(preset::load(options.loadPresetPath), options.loadPresetPath);
+            ui.adoptPreset(initialPreset, options.loadPresetPath);
         else if (options.usesRig())
         {
             GearLibrary library;

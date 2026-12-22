@@ -1,5 +1,6 @@
 #include "ChainArgs.h"
 
+#include <utility>
 #include <stdexcept>
 
 #include "PresetManager.h"
@@ -290,14 +291,18 @@ Rig resolveRig(const CliOptions& options, const GearLibrary& library)
     return resolved;
 }
 
-std::string buildChainFromOptions(const CliOptions& options, ModuleChain& chain)
+std::string buildChainFromOptions(const CliOptions& options, ModuleChain& chain,
+                                  Preset* sourcePreset)
 {
     if (!options.loadPresetPath.empty())
     {
-        const Preset loaded = preset::load(options.loadPresetPath);
+        Preset loaded = preset::load(options.loadPresetPath);
         preset::apply(loaded, chain);
-        return "preset carregado de " + options.loadPresetPath + " (\"" + loaded.name + "\")";
+        auto message = "preset carregado de " + options.loadPresetPath + " (\"" + loaded.name + "\")";
+        if (sourcePreset) *sourcePreset = std::move(loaded);
+        return message;
     }
+    if (sourcePreset) *sourcePreset = {};
 
     if (options.usesRig())
     {

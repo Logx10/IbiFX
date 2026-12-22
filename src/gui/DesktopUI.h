@@ -3,13 +3,21 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <future>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "GearLibrary.h"
+#include "MicBlend.h"
+#include "NamDiagnostics.h"
+#ifdef __APPLE__
+#include "SceneMidi.h"
+#endif
 #include "LiveEngine.h"
 
 struct SDL_Window;
@@ -17,6 +25,7 @@ struct SDL_Renderer;
 struct SDL_Texture;
 struct ImFont;
 struct GearSkin;
+class NamModel;
 
 // DesktopUI — a mesma pedaleira da PedalboardUI, desenhada com Dear ImGui
 // numa janela SDL em vez de caracteres de terminal (Fase 12, AI_GUIDELINES
@@ -42,9 +51,8 @@ struct GearSkin;
 // O NAVEGADOR DE EQUIPAMENTOS (painel da direita)
 // Mostra a GearLibrary por categoria e subtipo. Arrastar um equipamento
 // insere a receita na posição escolhida da cadeia linear; nenhuma categoria
-// possui posição privilegiada. Mudanças estruturais continuam usando o
-// caminho seguro de parar/aplicar/religar, enquanto knobs e bypass seguem
-// pela fila de comandos.
+// possui posição privilegiada. Mudanças estruturais preparam outra cadeia
+// e atualizam os painéis após a rampa. Knobs e bypass seguem pelas filas.
 class DesktopUI
 {
 public:
@@ -84,10 +92,9 @@ private:
     // parâmetros da cadeia.
     void captureTargets();
 
-    // Repõe, só para os parâmetros de um módulo, os valores padrão — usado
-    // depois de um resetModule(), que some para o padrão do lado do áudio
-    // sem a interface saber quando o comando foi de fato aplicado.
-    void captureModuleTargets(std::size_t moduleIndex, std::size_t firstFlatIndex);
+    // A UI só antecipa um alvo depois que a fila aceitar o pedido.
+    void requestParameter(std::size_t module, std::size_t parameter, std::size_t flat, float value);
+    void reportCommand(bool accepted);
 
     // Posição, na lista achatada m_targets, do primeiro parâmetro de um
     // módulo — soma o parameterCount() de todos os módulos anteriores.
@@ -98,6 +105,7 @@ private:
     // Cabeçalho operacional persistente: troca de workspace, afinador,
     // estado do dispositivo e níveis. É apresentação sobre snapshots já
     // publicados pelo engine; não participa do callback de áudio.
+    void drawPerformance();
     void drawWorkspaceHeader();
 
     // Os dois espaços de trabalho são deliberadamente separados. A
@@ -118,19 +126,11 @@ private:
     // presets da janela.
     void refreshPresetList();
 
-    // Troca a cadeia INTEIRA pela do preset. Para o motor antes, porque
-    // preset::apply() chama ModuleChain::clear()+add() — realocar o vetor
-    // de módulos com a thread de áudio percorrendo ele é o tipo de corrida
-    // que ModuleChain.h documenta como proibido. Parar/trocar/religar é o
-    // caminho seguro já existente (LiveEngine::stop()/start()), ao custo de
-    // um corte breve no som durante a troca — aceitável para uma ação
-    // deliberada como esta, bem diferente de girar um knob.
+    // A lista de presets permite substituir uma solicitação pendente.
+    // Edições com índices só partem de uma montagem confirmada.
     void loadPreset(const std::string& path);
-
-    // O caminho comum de loadPreset() e das edições estruturais: aplica o
-    // preset, religa e recaptura os alvos dos knobs. Devolve false (com a
-    // mensagem em error) se algo falhar.
-    bool replaceChain(const Preset& preset, std::string& error);
+    void replaceChain(Preset preset, std::function<void()> afterEdit, std::string path = {});
+    void finishChange(RigTransition::Result result);
 
     // Reconstrói o agrupamento visual. chainItems novos têm precedência;
     // presets antigos tentam converter o Rig legado; o fallback é um item
@@ -148,6 +148,8 @@ private:
 
     // Painel da direita: abas de categoria, filtro por character e a lista
     // de equipamentos.
+    void recallScene(std::size_t index);
+    void drawScenes();
     void drawGearBrowser();
     void drawGearCategory(GearCategory category, const char* label, bool defaultOpen);
 
@@ -231,8 +233,7 @@ private:
     // audio/*.wav, para o seletor de backing track.
     void refreshBackingTrackList();
 
-    // Troca o arquivo da backing track. Para o motor antes, pelo mesmo
-    // motivo de replaceChain(): BackingTrackPlayer::load() substitui o
+    // Troca o arquivo da backing track. Para o motor porque load() substitui o
     // vetor de amostras que a thread de áudio está lendo.
     void loadBackingTrack(const std::string& path);
 
@@ -244,6 +245,7 @@ private:
     // Apaga do disco o .wav de um cabinet (pelo id do catálogo), tira esse
     // cabinet do rig se for o atual e relê irs/. A pasta do gabinete some
     // junto quando fica vazia.
+    void removeIrFile(const std::string& path, const std::string& label);
     void deleteImpulseResponse(const std::string& cabinetId);
 
     // Abre o seletor de arquivos do sistema. Ele é assíncrono e o SDL pode
@@ -255,6 +257,17 @@ private:
     void openNamModelDialog(std::size_t itemIndex);
     static void onNamModelChosen(void* userdata, const char* const* files, int filter);
     void loadNamModel(const std::string& path, std::size_t itemIndex);
+    // Seletor do oversampling do item e a troca, que reconstrói o rig.
+    void drawOversampling(std::size_t itemIndex);
+    // Segundo microfone de um cabinet: escolha da IR, medida de fase e
+    // botão Alinhar. A medida roda numa thread de fundo, a partir dos
+    // arquivos, como o custo do NAM.
+    void drawSecondMicrophone(std::size_t itemIndex);
+    void setSecondMicrophone(std::size_t itemIndex, const std::string& path);
+    void setItemOversampling(std::size_t itemIndex, int factor);
+    // Resumo e estado do modelo que toca, mais o custo medido numa instância
+    // própria, em segundo plano.
+    void drawNamDiagnostics(const NamModel& nam);
 
     // Para as gravações em andamento, para os arquivos serem escritos antes
     // de a janela fechar.
@@ -297,11 +310,34 @@ private:
 
     bool m_quit = false;
 
-    // Guardados para que loadPreset() consiga religar o motor com a mesma
-    // configuração depois de pará-lo — mesmo padrão de PedalboardUI.
+    // Configuração para a partida e a recuperação do dispositivo.
     AudioDevice::Mode m_mode = AudioDevice::Mode::Null;
     double m_sampleRate = 48000.0;
     int m_blockSize = 128;
+    int m_fadeMs = 20;
+
+    // Medição do custo do modelo NAM selecionado. Uma medição por vez: a nova
+    // só começa quando a anterior termina, para a UI nunca esperar um future.
+    struct NamCost
+    {
+        std::string key; // caminho, taxa e bloco medidos
+        std::string wanted; // o que a tela pede agora
+        std::future<namdiag::Report> pending;
+        std::vector<std::string> lines;
+        std::string error;
+    };
+    NamCost m_namCost;
+    struct MicReport
+    {
+        std::string key; // arquivos, taxa e controles medidos
+        std::string wanted;
+        std::future<micblend::Report> pending;
+        std::optional<micblend::Report> report;
+        std::string error;
+    };
+    MicReport m_micReport;
+    int m_rigGeneration = 0;
+    std::function<void()> m_afterEdit;
     std::string m_audioStartError;
 
     // presets/*.ibifxpreset encontrados em disco, recarregado após salvar.
@@ -314,6 +350,12 @@ private:
 
     // Resultado da última ação de preset (carregado/salvo/erro), mostrado
     // na própria janela até a próxima ação substituir.
+    std::size_t m_sceneEdit = 0;
+    SceneBank m_scenes{};
+    std::optional<std::size_t> m_lastScene;
+#ifdef __APPLE__
+    SceneMidi m_sceneMidi;
+#endif
     std::string m_presetMessage;
 
     // Nome do preset carregado por último (Preset::name, não o nome do
@@ -390,6 +432,8 @@ private:
     std::string m_pendingIrPath;
     std::mutex m_pendingNamMutex;
     std::string m_pendingNamPath;
+    int m_namDialogGeneration = 0;
+    int m_pendingNamGeneration = 0;
     std::size_t m_namDialogItem = kNoSelection;
     std::size_t m_pendingNamItem = kNoSelection;
 

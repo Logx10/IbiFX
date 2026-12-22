@@ -24,6 +24,7 @@
 #include "GainProcessor.h"
 #include "GearLibrary.h"
 #include "ModuleChain.h"
+#include "NamDiagnostics.h"
 #include "PedalboardChain.h"
 #include "Preset.h"
 #include "PresetManager.h"
@@ -374,6 +375,8 @@ void printUsage(const char* program)
               << "  " << program << " --tuner [segundos]       afinador (padrao 60s)\n"
               << "  " << program << " --devices                testa o dispositivo sem hardware\n"
               << "  " << program << " --list-gear [pasta-irs]  lista pedais, amplis, cabinets e rack\n"
+              << "  " << program << " --nam-info arquivo.nam [taxa] [bloco]  confere um modelo NAM e\n"
+              << "                          mede o custo dele (padrao 48000 Hz, bloco 128)\n"
               << "  " << program << " --inspect-audio entrada.wav pasta-nova [flags da cadeia]\n"
               << "  " << program << " --ui [opcoes]            pedaleira interativa no terminal\n"
               << "  " << program << " --ui-demo [opcoes]       a pedaleira sem placa de som\n"
@@ -551,10 +554,13 @@ int runLive(double seconds, int blockSize, bool toggleDrive, const CliOptions& o
 
         if (toggleDrive)
         {
-            driveDesligado = !driveDesligado;
-            engine.setBypassed(driveIndex, driveDesligado);
-
-            std::cout << "  drive " << (driveDesligado ? "em bypass" : "ligado") << "  ";
+            if (engine.setBypassed(driveIndex, !driveDesligado))
+            {
+                driveDesligado = !driveDesligado;
+                std::cout << "  drive " << (driveDesligado ? "em bypass" : "ligado") << "  ";
+            }
+            else
+                std::cout << "  fila cheia, bypass recusado  ";
         }
         else
         {
@@ -860,6 +866,15 @@ int main(int argc, char** argv)
             return runTuner(seconds);
         }
 
+        if (argc >= 3 && argc <= 5 && std::string(argv[1]) == "--nam-info")
+        {
+            const double rate = argc >= 4 ? std::stod(argv[3]) : 48000.0;
+            const int block = argc >= 5 ? std::stoi(argv[4]) : 128;
+            for (const std::string& line : namdiag::describe(namdiag::analyzeFile(argv[2], rate, block)))
+                std::cout << line << "\n";
+            return 0;
+        }
+
         if (argc >= 2 && std::string(argv[1]) == "--list-gear")
         {
             const std::string irsDirectory = (argc >= 3) ? argv[2] : "irs";
@@ -903,7 +918,8 @@ int main(int argc, char** argv)
             ModuleChain chain;
 
             // Preset, rig ou flags — ver a precedência em ChainArgs.h.
-            std::cout << buildChainFromOptions(settings, chain) << "\n\n";
+            Preset source;
+            std::cout << buildChainFromOptions(settings, chain, &source) << "\n\n";
 
             std::cout << "cadeia: ";
             for (std::size_t i = 0; i < chain.size(); ++i)
@@ -923,7 +939,11 @@ int main(int argc, char** argv)
             if (!settings.savePresetPath.empty())
             {
                 const std::string presetName = std::filesystem::path(argv[2]).stem().string();
-                preset::save(preset::capture(presetName, chain), settings.savePresetPath);
+                auto captured = preset::capture(presetName, chain);
+                captured.scenes = std::move(source.scenes);
+                captured.chainItems = std::move(source.chainItems);
+                captured.rig = std::move(source.rig);
+                preset::save(captured, settings.savePresetPath);
 
                 std::cout << "preset salvo em " << settings.savePresetPath << "\n\n";
             }

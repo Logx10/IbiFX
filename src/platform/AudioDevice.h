@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CallbackMonitor.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -129,6 +131,9 @@ public:
     // abriu mas não está rodando.
     std::size_t processedBlocks() const;
 
+    // Consulta da janela e dos acumulados na thread de controle.
+    CallbackStats callbackStats() const;
+
     // MEDIÇÃO DE CARGA REAL
     //
     // O §51 do AI_GUIDELINES pede para medir, não adivinhar, quando
@@ -139,9 +144,8 @@ public:
     // O ORÇAMENTO de um bloco é o tempo real que ele representa: com
     // blockSize=128 e sampleRate=48000, chegam 128/48000 s ≈ 2,67 ms de
     // áudio por vez, e o callback precisa devolver o bloco processado antes
-    // que esse tempo passe. Ultrapassar o orçamento é o que causa o estalo
-    // de um underrun — o driver pede o próximo bloco e ele ainda não está
-    // pronto.
+    // que esse tempo passe. Exceder esse prazo aumenta o risco de estalo.
+    // Só o backend poderia confirmar que houve um underrun.
 
     // Duração do callback mais recente, em microssegundos.
     std::uint64_t lastCallbackMicros() const;
@@ -149,7 +153,7 @@ public:
     // Maior duração observada desde o start(), em microssegundos.
     //
     // O pico importa mais que a média: um callback que estoura o orçamento
-    // uma vez a cada mil já produz um estalo audível, mesmo que a média
+    // uma vez a cada mil pode produzir um estalo audível, mesmo que a média
     // pareça tranquila.
     std::uint64_t maxCallbackMicros() const;
 

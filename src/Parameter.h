@@ -77,6 +77,7 @@ public:
     // Valor atual, sempre dentro da faixa.
     float value() const;
 
+    // Ambos os setters ignoram NaN e infinitos para manter o último alvo válido.
     // Define o valor, ajustando para a borda mais próxima se estiver fora.
     void setValue(float newValue);
 

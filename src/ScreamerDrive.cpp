@@ -28,7 +28,7 @@ const char* ScreamerDrive::name() const
 void ScreamerDrive::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = sampleRate > 0.0 ? sampleRate : 48000.0;
-    const double oversampledRate = rate * Oversampler::kFactor;
+    const double oversampledRate = rate * m_oversampler.factor();
     m_feedbackCoefficient = static_cast<float>(-std::expm1(-1.0 / (oversampledRate * kR1 * kCapacitor)));
     m_drive.prepare(rate, kDefaultRampSeconds, m_parameters[0].value());
     reset();

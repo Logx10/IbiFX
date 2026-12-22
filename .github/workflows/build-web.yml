@@ -1,0 +1,79 @@
+name: Build web
+
+# Monta o pacote estático da web e prova, antes de publicar, que:
+# - o WASM, o catálogo e a interface vêm do mesmo build (verify-dist);
+# - o motor nativo responde ao mesmo contrato e soa igual ao WASM
+#   (engine-contract e engine-parity, com ibifx_native_engine).
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  # A mesma versão usada na validação local (docs/webassembly.md).
+  EMSDK_VERSION: 7.0.3
+
+jobs:
+  web:
+    # macOS: é onde o motor nativo e a paridade foram validados. O build
+    # Linux do motor nativo ainda não foi exercitado.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build native engine
+        run: |
+          cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release -DIBIFX_BUILD_DESKTOP=OFF
+          cmake --build build-native --target ibifx_native_engine --parallel 3
+
+      - name: Build and test WASM
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DIBIFX_BUILD_DESKTOP=OFF
+          cmake --build build-wasm --parallel 3
+          ctest --test-dir build-wasm --output-on-failure
+
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Test web and native parity
+        working-directory: apps/web
+        env:
+          IBIFX_WASM_DIR: build-wasm/web
+          IBIFX_NATIVE_ENGINE: ${{ github.workspace }}/build-native/ibifx_native_engine
+        run: npm test
+
+      - name: Build static site
+        working-directory: apps/web
+        env:
+          IBIFX_WASM_DIR: build-wasm/web
+        run: npm run build
+
+      - name: Verify static site
+        working-directory: apps/web
+        run: npm run verify:dist
+
+      - name: Upload static site
+        uses: actions/upload-artifact@v7
+        with:
+          name: IbiFX-Web
+          path: apps/web/dist
+          if-no-files-found: error

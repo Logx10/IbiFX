@@ -77,6 +77,13 @@ public:
     // Nome curto do módulo, para exibição e depuração.
     virtual const char* name() const = 0;
 
+    // Atraso fixo declarado na taxa do motor. Exclui ecos e a resposta da IR.
+    virtual std::size_t latencySamples() const { return 0; }
+
+    // Janela mínima de silêncio para encerrar a cauda. Zero indica que
+    // o módulo usa bypass comum, sem realimentação audível a preservar.
+    virtual double tailSilenceSeconds() const { return 0; }
+
     // Avisa o módulo do sample rate e do tamanho de bloco que virão, dando a
     // ele a chance de alocar o que precisar. Chamada do domínio de controle,
     // nunca da thread de áudio. Pode ser chamada mais de uma vez.
@@ -86,8 +93,36 @@ public:
     // de preset ou dar stop, para que o som anterior não continue ressoando.
     virtual void reset();
 
+    // Após receber todos os alvos da cena, módulos com rampas ajustáveis
+    // podem adotar a duração escolhida. Os demais mantêm o tempo próprio.
+    virtual void startSceneRamp(int /*samples*/) {}
+
+    // Fator de oversampling (ver Oversampler.h): 1 desligado, 2, 4 ou 8. Zero
+    // indica um módulo sem curva sobreamostrada.
+    virtual int oversampling() const { return 0; }
+
+    // Escolhe o fator. Domínio de controle: os filtros internos só mudam de
+    // taxa no próximo prepare(), e quem troca o modo prepara o módulo antes
+    // de processar. Devolve false se o módulo não sobreamostra ou se o fator
+    // não existe.
+    virtual bool setOversampling(int /*factor*/) { return false; }
+
     // Processa o buffer no lugar.
     virtual void process(std::vector<float>& buffer) = 0;
+
+    // EFEITOS ESTÉREO (Marco 15)
+    // Um módulo estéreo recebe L e R juntos e pode deixá-los diferentes
+    // (chorus com LFOs opostos, delay pingue-pongue, reverb largo). Fora de
+    // um trecho paralelo, ele abre o estéreo da cadeia: os módulos seguintes
+    // rodam com estado próprio por canal, como depois de um Merge.
+    //
+    // process() continua existindo para a saída mono e para os caminhos
+    // paralelos (que são mono até o Merge): ali o módulo entrega a versão
+    // mono do mesmo efeito, o que um ouvinte numa caixa só escutaria. Por
+    // isso nenhum efeito estéreo pode cancelar na soma: é o critério de
+    // aceite do marco.
+    virtual bool isStereo() const { return false; }
+    virtual void processStereo(std::vector<float>& left, std::vector<float>& right);
 
     // Quantidade de parâmetros expostos pelo módulo.
     std::size_t parameterCount() const;

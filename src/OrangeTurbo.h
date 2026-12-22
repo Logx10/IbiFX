@@ -1,10 +1,10 @@
 #pragma once
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
-class OrangeTurbo : public AudioModule
+class OrangeTurbo : public OversampledModule
 {
 public:
     OrangeTurbo();
@@ -45,7 +45,6 @@ private:
 
     double m_rate = 48000.0;
     double m_feedbackGain = 0.0;
-    Oversampler m_oversampler;
     SmoothedValue m_distortion, m_tone, m_mode, m_level;
     Rc m_input, m_booster, m_modeOneInput, m_modeTwoBright, m_modeTwoCoupling;
     Rc m_feedbackBass, m_feedbackDiodes, m_feedbackCap, m_coupling, m_outputTreble;

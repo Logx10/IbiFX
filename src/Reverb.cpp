@@ -61,7 +61,7 @@ void Reverb::prepare(double sampleRate, int /*blockSize*/)
     for (int i = 0; i < kCombCount; ++i)
     {
         const auto length = static_cast<std::size_t>(
-            std::max(1, static_cast<int>(std::lround(kCombLengthsAt44100[i] * ratio))));
+            std::max(1, static_cast<int>(std::lround((kCombLengthsAt44100[i] + m_spread) * ratio))));
 
         m_combs[i].buffer.assign(length, 0.0f);
         m_combs[i].writePosition = 0;
@@ -71,7 +71,7 @@ void Reverb::prepare(double sampleRate, int /*blockSize*/)
     for (int i = 0; i < kAllpassCount; ++i)
     {
         const auto length = static_cast<std::size_t>(
-            std::max(1, static_cast<int>(std::lround(kAllpassLengthsAt44100[i] * ratio))));
+            std::max(1, static_cast<int>(std::lround((kAllpassLengthsAt44100[i] + m_spread) * ratio))));
 
         m_allpasses[i].buffer.assign(length, 0.0f);
         m_allpasses[i].writePosition = 0;
@@ -184,4 +184,9 @@ float Reverb::processWetSample(float dry) noexcept
     }
 
     return wet;
+}
+
+void Reverb::setSpread(int samplesAt44100)
+{
+    m_spread = std::max(0, samplesAt44100);
 }

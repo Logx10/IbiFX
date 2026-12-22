@@ -9,6 +9,8 @@
 // A infra de verificação vive em test_helpers.h.
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -332,11 +334,22 @@ void testPresetManagerRoundTripsThroughDisk()
 
     ModuleChain chain;
     buildSampleChain(chain);
-    const Preset original = preset::capture("Disco", chain);
-
+    Preset original = preset::capture("Disco", chain);
+    for (std::size_t i = 0; i < original.scenes.size(); ++i)
+    {
+        original.scenes[i] = scene::capture(chain);
+        original.scenes[i]->midiProgram = static_cast<int>(i);
+    }
     preset::save(original, path.string());
+    original.scenes[2]->midiProgram = 1;
+    bool rejected = false;
+    try { preset::save(original, path.string()); }
+    catch (const std::runtime_error&) { rejected = true; }
+    check(rejected, "erro de validacao antes de sobrescrever o arquivo");
     const Preset loaded = preset::load(path.string());
 
+    check(loaded.scenes[2] && loaded.scenes[2]->midiProgram == 2 && loaded.scenes[3],
+          "as cenas salvas continuam intactas apos tentativa invalida");
     check(loaded.name == "Disco", "nome sobreviveu ao disco");
     check(loaded.modules.size() == 3, "3 modulos sobreviveram ao disco");
 
@@ -368,6 +381,166 @@ void testLoadMissingFileThrows()
     check(lancou, "load de arquivo inexistente lanca");
 }
 
+// A linha "format" separa arquivos atuais dos antigos. Só os antigos passam
+// pelas migrações deduzidas da estrutura, e um formato futuro é recusado.
+void testFormatVersions()
+{
+    std::cout << "versao do formato\n";
+
+    Preset original;
+    original.name = "Atual";
+    original.modules.push_back({"Gain", false, {{"gain", 2.0f}}, {}});
+    const std::string text = preset::serialize(original);
+    check(text.find("format 4\n") == text.find('\n') + 1, "format 4 logo depois do nome");
+    check(preset::deserialize(text).sourceFormat == 4, "arquivo atual lido como formato 4");
+    check(preset::deserialize("preset Antigo\nmodule Gain 0\nparam gain 2\n").sourceFormat == 1,
+          "sem a linha, formato 1");
+
+    // Um Gain sozinho no item do Clean Boost era a receita antiga: o formato
+    // 1 converte, o formato 2 confia no que foi gravado.
+    const std::string boost = "item stomp.clean-boost 1\nmodule Gain 0\nparam gain 2\n";
+    check(preset::deserialize("preset A\n" + boost).modules[0].type == "CleanBoost", "formato 1 migra o boost antigo");
+    check(preset::deserialize("preset A\nformat 2\n" + boost).modules[0].type == "Gain", "formato 2 nao migra");
+
+    for (const std::string bad : {"format 5\n", "format 0\n", "format x\n", "format 2\nformat 2\n", "format 2 extra\n"})
+    {
+        std::string message;
+        try { preset::deserialize("preset A\n" + bad); }
+        catch (const std::runtime_error& error) { message = error.what(); }
+        check(!message.empty(), "recusa '" + bad.substr(0, bad.size() - 1) + "'");
+        if (bad == "format 5\n") check(message.find("atualize o IbiFX") != std::string::npos, "formato futuro pede atualizacao");
+    }
+}
+
+// "loop N" na linha do amp: os N itens seguintes estão no loop dele.
+void testLoopItemsRoundTrip()
+{
+    std::cout << "loop de efeitos no arquivo\n";
+
+    const std::string text = "preset Loop\nformat 4\nitem amp.brit-800 7 loop 2\nitem rack.digital-delay 1\n"
+                             "item stomp.clean-boost 1\nitem cab.factory.brit-4x12 1\n";
+    const Preset loaded = preset::deserialize(text);
+    check(loaded.chainItems.size() == 4 && loaded.chainItems[0].loopItems == 2
+          && loaded.chainItems[1].loopItems == 0, "loop lido no item do amp");
+    check(preset::serialize(loaded) == text, "loop sobrevive ao round trip");
+
+    for (const std::string bad : {"format 2\nitem amp.brit-800 7 loop 3\nitem rack.hall 1\n",
+                                  "format 2\nitem amp.brit-800 7 loop 2\nitem rack.hall 1 loop 1\nitem rack.room 1\n",
+                                  "format 2\nitem amp.brit-800 7 loop 0\nitem rack.hall 1\n",
+                                  "format 2\nitem amp.brit-800 7 laco 1\nitem rack.hall 1\n",
+                                  "item amp.brit-800 7 loop 1\nitem rack.hall 1\n"})
+    {
+        bool rejected = false;
+        try { preset::deserialize("preset A\n" + bad); }
+        catch (const std::runtime_error&) { rejected = true; }
+        check(rejected, "recusa loop malformado ou no formato 1");
+    }
+}
+
+// Arquivos ao lado do preset, ou em pastas acima dele, viram caminhos
+// relativos. A pasta inteira pode mudar de lugar sem perder IRs.
+void testRelativePathsTravelWithThePreset()
+{
+    std::cout << "caminhos relativos acompanham o preset\n";
+
+    namespace fs = std::filesystem;
+    const fs::path root = tempPath("pasta");
+    fs::remove_all(root);
+    fs::create_directories(root / "presets" / "meus");
+    fs::create_directories(root / "irs" / "Casa");
+    WavFile ir;
+    ir.sampleRate = 48000.0;
+    ir.channels = {{1.0f, 0.25f}};
+    wav::write((root / "irs" / "Casa" / "Sala.wav").string(), ir);
+
+    Preset original;
+    original.name = "Portatil";
+    original.modules.push_back({"Cabinet", false, {{"mix", 1.0f}}, (root / "irs" / "Casa" / "Sala.wav").string()});
+    original.modules.push_back({"Cabinet", false, {{"mix", 1.0f}}, "/nao/existe/Longe.wav"});
+    const fs::path path = root / "presets" / "meus" / "portatil.ibifxpreset";
+    preset::save(original, path.string());
+    const Preset onDisk = preset::deserialize([&] {
+        std::ifstream in(path);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    }());
+    check(onDisk.modules[0].irPath == "irs/Casa/Sala.wav", "IR acima do preset vira caminho relativo");
+    check(onDisk.modules[1].irPath == "/nao/existe/Longe.wav", "caminho ausente fica como estava");
+
+    const fs::path moved = tempPath("pasta-movida");
+    fs::remove_all(moved);
+    fs::rename(root, moved);
+    const Preset loaded = preset::load((moved / "presets" / "meus" / "portatil.ibifxpreset").string());
+    check(fs::equivalent(loaded.modules[0].irPath, moved / "irs" / "Casa" / "Sala.wav"),
+          "a IR e encontrada depois de mover a pasta");
+
+    ModuleChain chain;
+    bool strict = false;
+    try { preset::apply(loaded, chain); }
+    catch (const std::runtime_error&) { strict = true; }
+    check(strict, "sem lista de ausentes, arquivo ausente e erro");
+    std::vector<std::string> missing;
+    preset::apply(loaded, chain, &missing);
+    check(missing == std::vector<std::string>{"/nao/existe/Longe.wav"}, "o ausente e listado");
+    const auto& absent = static_cast<const Cabinet&>(chain.moduleAt(1));
+    check(absent.impulseResponseMissing() && absent.irPath() == "/nao/existe/Longe.wav", "o gabinete guarda o caminho");
+    check(!static_cast<const Cabinet&>(chain.moduleAt(0)).impulseResponseMissing(), "a IR presente carrega");
+    std::vector<float> block(64, 0.5f);
+    chain.prepare(48000, 64);
+    auto copy = preset::cloneModule(chain.moduleAt(1));
+    copy->prepare(48000, 64);
+    copy->process(block);
+    check(block.front() == 0.5f && block.back() == 0.5f, "gabinete ausente passa o sinal direto");
+    check(static_cast<const Cabinet&>(*copy).impulseResponseMissing(), "a copia do canal direito continua ausente");
+    fs::remove_all(moved);
+}
+
+// O fator de oversampling vai e volta pelo arquivo, chega ao módulo antes
+// do prepare() e passa para a cópia do lado direito do estéreo.
+void testOversamplingTravelsWithTheModule()
+{
+    std::cout << "oversampling por modulo no arquivo\n";
+
+    Preset original;
+    original.name = "Modos";
+    original.modules.push_back({"SoftClipper", false, {{"drive", 4.0f}}, {}});
+    original.modules.back().oversampling = 8;
+    original.modules.push_back({"SoftClipper", false, {{"drive", 4.0f}}, {}});
+    original.modules.push_back({"SoftClipper", false, {{"drive", 4.0f}}, {}});
+    original.modules.back().oversampling = 1;
+
+    const std::string text = preset::serialize(original);
+    check(text.find("oversampling 8\n") != std::string::npos && text.find("oversampling 1\n") != std::string::npos
+          && text.find("oversampling 4") == std::string::npos, "so os modos fora do padrao vao para o arquivo");
+
+    const Preset loaded = preset::deserialize(text);
+    check(loaded.modules[0].oversampling == 8 && loaded.modules[1].oversampling == 0
+          && loaded.modules[2].oversampling == 1, "modos lidos de volta");
+
+    ModuleChain chain;
+    chain.prepare(48000.0, 64);
+    preset::apply(loaded, chain);
+    check(chain.moduleAt(0).oversampling() == 8 && chain.moduleAt(1).oversampling() == 4
+          && chain.moduleAt(2).oversampling() == 1, "modos aplicados aos modulos");
+    check(chain.moduleAt(0).latencySamples() == 31 && chain.moduleAt(2).latencySamples() == 0,
+          "1x nao atrasa, 8x atrasa como 4x");
+    check(chain.latencySamples() == 62, "cadeia soma 31 + 31 + 0");
+
+    const Preset captured = preset::capture("Modos", chain);
+    check(captured.modules[0].oversampling == 8 && captured.modules[1].oversampling == 0
+          && captured.modules[2].oversampling == 1, "capture le os modos");
+    check(preset::cloneModule(chain.moduleAt(0))->oversampling() == 8, "a copia estereo mantem o modo");
+
+    const auto rejected = [](const std::string& body) {
+        try { ModuleChain target; preset::apply(preset::deserialize("preset A\nformat 3\n" + body), target); }
+        catch (const std::runtime_error&) { return true; }
+        return false;
+    };
+    check(rejected("module SoftClipper 0\noversampling 3\n"), "recusa fator 3");
+    check(rejected("module SoftClipper 0\noversampling 2 extra\n"), "recusa campo a mais");
+    check(rejected("oversampling 2\nmodule SoftClipper 0\n"), "recusa oversampling antes do modulo");
+    check(rejected("module Delay 0\noversampling 2\n"), "recusa oversampling em modulo sem curva");
+}
+
 int main()
 {
     std::cout << "\n=== testes do Preset ===\n\n";
@@ -382,6 +555,10 @@ int main()
     testDeserializeThrowsOnMalformedText();
     testPresetManagerRoundTripsThroughDisk();
     testLoadMissingFileThrows();
+    testFormatVersions();
+    testLoopItemsRoundTrip();
+    testOversamplingTravelsWithTheModule();
+    testRelativePathsTravelWithThePreset();
 
     return reportResults();
 }

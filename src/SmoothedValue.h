@@ -63,6 +63,7 @@ public:
     // Define o destino. A rampa recomeça a partir do valor atual, o que
     // torna seguro mudar o alvo no meio de uma rampa em andamento.
     void setTarget(float newTarget);
+    void setTarget(float newTarget, int samples);
 
     // Salta para o valor, descartando qualquer rampa em andamento. Usado no
     // reset(), onde não há som anterior para proteger de descontinuidade.

@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstddef>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <thread>
@@ -22,6 +23,7 @@
 #include "CommandQueue.h"
 #include "GainProcessor.h"
 #include "ModuleChain.h"
+#include "Preset.h"
 #include "test_helpers.h"
 
 // ---------------------------------------------------------------------
@@ -461,6 +463,146 @@ void testMidiCommandsUseASeparateQueue()
     checkClose(chain.moduleAt(0).parameterAt(0).value(), 5.0f, "o comando do MIDI foi aplicado por ultimo e venceu");
 }
 
+void testCommandsCannotCrossStructuralEdits()
+{
+    ModuleChain chain;
+    chain.add(std::make_unique<GainProcessor>());
+    const Command bypass{Command::Type::SetBypass, 0, 0, 1};
+    const Command gain{Command::Type::SetParameter, 0, 0, 6};
+    auto enqueue = [&] {
+        check(chain.pushCommand(bypass) && chain.pushMidiCommand(gain), "comandos aceitos");
+    };
+    enqueue();
+    Preset next;
+    Preset::ModuleState state;
+    state.type = "Gain";
+    state.parameters = {{"gain", 2}};
+    next.modules = {state, state};
+    preset::apply(next, chain);
+    chain.prepare(48000, 128);
+    chain.reset();
+    std::vector<float> block(128, 0.125f);
+    chain.process(block);
+    check(!chain.isBypassed(0), "bypass anterior nao atingiu o novo preset");
+    checkClose(chain.moduleAt(0).parameterAt(0).value(), 2, "MIDI antigo descartado");
+    checkClose(block.back(), 0.5f, "primeiro bloco do novo preset");
+    enqueue();
+    chain.move(0, 1);
+    check(!chain.pendingCommandCount() && !chain.pendingMidiCommandCount(), "move invalida indices");
+    enqueue();
+    chain.remove(0);
+    check(!chain.pendingCommandCount() && !chain.pendingMidiCommandCount(), "remove invalida indices");
+}
+
+void testBypassAtBlockBoundary()
+{
+    ModuleChain chain;
+    chain.add(std::make_unique<GainProcessor>());
+    chain.add(std::make_unique<GainProcessor>());
+    std::vector<float> buffer(32, 0.1f);
+    const Command toggle{Command::Type::ToggleBypass, 0, 0, 0, 2};
+    const Command on{Command::Type::SetBypass, 0, 0, 0, 2};
+    check(chain.pushCommand(toggle) && chain.pushCommand(toggle), "dois cliques aceitos");
+    chain.process(buffer);
+    check(!chain.isBypassed(0) && !chain.isBypassed(1), "dois cliques se anulam");
+
+    // Enche a fila sem depender da capacidade concreta.
+    while (chain.pushCommand(on)) {}
+    check(!chain.pushCommand(toggle), "fila cheia rejeita o grupo inteiro");
+    const auto capacity = chain.pendingCommandCount();
+    chain.process(buffer);
+    for (std::size_t i = 1; i < capacity; ++i)
+        chain.pushCommand(on);
+    check(chain.pushCommand(toggle), "uma vaga basta para o grupo");
+    check(!chain.isBypassed(0) && !chain.isBypassed(1), "estado publicado ainda e o anterior");
+    chain.process(buffer);
+    check(chain.isBypassed(0) && chain.isBypassed(1), "grupo inteiro alterado no mesmo bloco");
+
+    chain.pushCommand(toggle);
+    chain.pushMidiCommand({Command::Type::SetBypass, 0, 0, 1, 2});
+    chain.process(buffer);
+    check(chain.isBypassed(0) && chain.isBypassed(1), "MIDI aplicado depois da UI");
+    chain.pushCommand({Command::Type::ToggleBypass, 1, 0, 0, 2});
+    chain.process(buffer);
+    check(chain.isBypassed(1), "grupo fora da cadeia nao aplica parcialmente");
+    const Command bad{Command::Type::SetBypass, 0, 0, std::numeric_limits<float>::quiet_NaN()};
+    check(!chain.pushCommand(bad) && !chain.pushMidiCommand(bad), "NaN recusado nas duas filas");
+}
+
+void testRecipeBatch()
+{
+    ModuleChain chain;
+    chain.add(std::make_unique<GainProcessor>());
+    chain.add(std::make_unique<GainProcessor>());
+    const Command recipe[] = {{Command::Type::SetParameter, 0, 0, 2},
+                              {Command::Type::SetParameter, 1, 0, 3}};
+    const Command noChange{Command::Type::SetParameter, 0, 0, 1};
+    while (chain.pushCommand(noChange)) {}
+    const auto capacity = chain.pendingCommandCount();
+    std::vector<float> block(32, 0.1f);
+    chain.process(block);
+    for (std::size_t i = 1; i < capacity; ++i)
+        chain.pushCommand(noChange);
+    check(!chain.pushParameterBatch(recipe), "uma vaga nao basta para dois ajustes");
+    chain.process(block);
+    checkClose(block.back(), 0.1f, "recusa sem ajuste parcial");
+    check(chain.pushParameterBatch(recipe), "lote aceito depois de liberar a fila");
+    chain.process(block);
+    checkClose(block.back(), 0.6f, "dois ganhos aplicados juntos");
+    const Command bad[] = {noChange, {Command::Type::SetParameter, 99, 0, 2}};
+    check(!chain.pushParameterBatch(bad) && !chain.pendingCommandCount(), "lote invalido rejeitado");
+}
+
+void testConcurrentBypassPublication()
+{
+    ModuleChain chain;
+    chain.add(std::make_unique<GainProcessor>());
+    chain.add(std::make_unique<GainProcessor>());
+    chain.prepare(48000, 128);
+    std::atomic<bool> midiDone{false};
+    std::atomic<bool> uiDone{false};
+    bool consistent = true;
+    std::thread audio([&] {
+        std::vector<float> block(128);
+        do
+        {
+            block.assign(block.size() == 128 ? 32 : 128, 0.1f);
+            chain.process(block);
+            if (chain.isBypassed(0) != chain.isBypassed(1) || !std::isfinite(block.back()))
+                consistent = false;
+        } while (!uiDone.load() || !midiDone.load() ||
+                 chain.pendingCommandCount() || chain.pendingMidiCommandCount());
+    });
+    std::thread midi([&] {
+        for (int i = 0; i < 12000; ++i)
+        {
+            const Command message = i % 3 == 0
+                ? Command{Command::Type::SetBypass, 0, 0, float(i % 2), 2}
+                : Command{Command::Type::SetParameterNormalized, 1, 0, float(i % 128) / 127};
+            while (!chain.pushMidiCommand(message)) std::this_thread::yield();
+        }
+        midiDone.store(true);
+    });
+    // Só o produtor de teste repete comandos recusados. A leitura simula
+    // a UI consultando o LED enquanto o áudio publica o estado efetivo.
+    for (int i = 0; i < 12000; ++i)
+    {
+        const Command message = i % 2 == 0
+            ? Command{Command::Type::ToggleBypass, 0, 0, 0, 2}
+            : Command{Command::Type::SetParameter, 0, 0, float(i % 8)};
+        while (!chain.pushCommand(message)) std::this_thread::yield();
+        (void)chain.isBypassed(0);
+        (void)chain.moduleAt(1).parameterAt(0).value();
+    }
+    uiDone.store(true);
+    midi.join();
+    audio.join();
+    check(consistent, "UI e MIDI concorrentes mantem o grupo coeso durante o processamento");
+    checkClose(chain.moduleAt(0).parameterAt(0).value(), 7, "ultimo ajuste da UI aplicado");
+    checkClose(chain.moduleAt(1).parameterAt(0).normalized(), float(11999 % 128) / 127,
+               "ultimo ajuste MIDI aplicado");
+}
+
 int main()
 {
     std::cout << "\n=== testes da CommandQueue e de concorrencia ===\n\n";
@@ -478,6 +620,10 @@ int main()
     testCommandWithInvalidIndexIsIgnored();
     testCommandReachesTheRightModule();
     testSetParameterNormalizedUsesNormalizedRange();
+    testCommandsCannotCrossStructuralEdits();
+    testBypassAtBlockBoundary();
+    testRecipeBatch();
+    testConcurrentBypassPublication();
     testMidiCommandsUseASeparateQueue();
 
     return reportResults();

@@ -25,6 +25,11 @@ void GainProcessor::prepare(double sampleRate, int /*blockSize*/)
     m_smoothedGain.prepare(sampleRate, kDefaultRampSeconds, m_parameters[0].value());
 }
 
+void GainProcessor::startSceneRamp(int samples)
+{
+    m_smoothedGain.setTarget(gain(), samples);
+}
+
 void GainProcessor::reset()
 {
     m_smoothedGain.snapTo(m_parameters[0].value());

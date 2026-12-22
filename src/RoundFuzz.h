@@ -2,11 +2,11 @@
 
 #include "AudioModule.h"
 #include "CircuitMath.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Fuzz Face de germânio com os dois transistores acoplados por realimentação.
-class RoundFuzz : public AudioModule
+class RoundFuzz : public OversampledModule
 {
 public:
     RoundFuzz();
@@ -37,7 +37,6 @@ private:
     static void addTransistor(const Voltages& nodes, Voltages& residual, Matrix& matrix,
                               std::size_t base, std::size_t collector, std::size_t emitter);
 
-    Oversampler m_oversampler;
     SmoothedValue m_fuzz, m_bias, m_level;
     Voltages m_nodes{};
     double m_inputCapResistance = 0.0;

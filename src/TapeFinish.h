@@ -1,11 +1,11 @@
 #pragma once
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Acabamento de fita. Suaviza picos e colore a resposta após a saturação.
-class TapeFinish : public AudioModule
+class TapeFinish : public OversampledModule
 {
 public:
     TapeFinish();
@@ -15,7 +15,6 @@ public:
     void process(std::vector<float>& buffer) override;
 
 private:
-    Oversampler m_oversampler;
     SmoothedValue m_drive;
     SmoothedValue m_color;
     SmoothedValue m_output;

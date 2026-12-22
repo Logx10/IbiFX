@@ -42,8 +42,8 @@ DesktopUI / PedalboardUI
   os comandos no começo do bloco, sem bloqueio e sem alocação.
 - MIDI usa outra fila SPSC, porque cada fila admite um único produtor.
 - Picos e estados do transporte são publicados com atômicos e lidos pela UI.
-- Trocar preset, rig ou backing track é estrutural: a interface para o
-  dispositivo, altera os dados no domínio de controle e religa o áudio.
+- A troca de rig ou preset usa um preparador e uma rampa de 10 a 30 ms.
+  A troca de backing track ainda para e religa o dispositivo.
 
 Há uma separação de dependência, mas `DesktopUI` ainda acumula apresentação e
 orquestração: desenho, catálogo, arquivos, presets, construção de rig e ciclo
@@ -226,16 +226,10 @@ Não precisa conhecer equipamentos nem layouts. Ele continua responsável por:
 - fila de comandos de parâmetros/bypass/reset;
 - medidores e serviços de prática/gravação.
 
-A primeira versão da edição estrutural reutiliza o fluxo atual:
-
-```text
-validar nova cadeia -> parar dispositivo -> aplicar preset -> preparar/religar
--> reconstruir o snapshot/índices da UI
-```
-
-Não serão adicionados comandos estruturais à fila SPSC nesta migração. Uma
-troca de cadeia sem corte de áudio exigiria double buffering ou troca atômica
-de grafo e permanece uma evolução separada.
+O desktop usa [troca de rig](preset-transitions.md) com o dispositivo ativo.
+O preparador monta e valida a nova cadeia. O controle publica o ponteiro
+e aguarda a confirmação da rampa para atualizar o layout e destruir a
+montagem anterior. Cada cadeia conserva suas próprias filas SPSC.
 
 #### Interface, CLI e templates
 
@@ -365,7 +359,7 @@ devem ganhar contratos próprios de aplicação/áudio e testes próprios.
 | Agulha, scrub e loop A/B | Sim, o transporte já expõe os dados. | Não. |
 | Mostrar gravação em andamento | Sim para estado e tempo. | Resumo ao vivo exige uma fonte de dados nova e segura. |
 | Reordenar qualquer equipamento sem regras | Parcial. | Exige rever `Rig`/`GearLibrary`; pode continuar com cadeia linear. |
-| Troca estrutural sem corte de áudio | Não. | Exige estratégia de troca de cadeia no motor. |
+| Troca estrutural sem reiniciar o áudio | Sim, no desktop. | RigTransition prepara a cadeia e mistura os dois rigs. |
 | Rotas paralelas e wet/dry/wet | Não. | Exige grafo/roteamento no motor. |
 | Mixer de múltiplos cabs/microfones | Não. | Exige múltiplos caminhos e mistura no motor. |
 | Looper com camadas/overdub | Não. | Exige modelo e processamento de looper. |
@@ -491,6 +485,47 @@ React + Tauri permanece uma alternativa válida para maior liberdade visual e
 reuso de componentes com a web. Antes de qualquer migração, o protótipo da
 ponte deve demonstrar que comandos, snapshots, lifecycle e single-producer
 funcionam sem levar IPC ou sincronização bloqueante ao callback.
+
+## Paridade antes de substituir o ImGui
+
+O Marco 16 pede paridade antes de trocar a interface. O motor já tem
+paridade: o mesmo rig soa igual no WASM e no `ibifx_native_engine`, com erro
+abaixo de −93 dB, e os dois respondem ao mesmo contrato (veja
+[Distribuição web](web-distribution.md)). As telas quase têm: a coluna
+React abaixo vale para o [IbiFX Studio](studio.md); no navegador, afinador,
+Prática, gravação e custo por módulo não existem (o WASM não tem essas
+ferramentas).
+
+| Recurso | Desktop (ImGui) | React (Studio) |
+| --- | --- | --- |
+| Montar a cadeia, rotas e loop do amp | sim | sim |
+| Presets com cenas | sim | sim, com navegador: busca, favoritos, recentes e filtro por timbre |
+| NAM e IR do usuário | pastas `models/` e `irs/`, com importar, excluir e reler | arquivo escolhido a cada sessão |
+| Segundo microfone | combo, medida de fase e **Alinhar** | **Carregar mic B**, sem medida de fase |
+| Oversampling e política de bypass | sim | sim |
+| Diagnóstico do modelo NAM | não | sim |
+| Solo por módulo ou caminho | sim | por caminho (Split e Caminho) |
+| Medir o custo de cada módulo | sim | sim, no painel DSP |
+| Afinador e metrônomo | sim | sim |
+| Aba de Prática: faixa, trecho A–B, repetir | sim | sim, mais loop de DI e captador |
+| Gravar DI e sessão | sim | sim, em `~/Music/IbiFX` |
+| MIDI (receber e trocar cena por program change) | sim | sim (CoreMIDI no Studio, Web MIDI no navegador) |
+| Modo ao vivo (cenas grandes e pedais, sem editar) | não | sim |
+| Caudas na troca de preset | sim | não; trocar a cadeia com o áudio ligado remonta o rig na hora |
+| Arte dos equipamentos | skins de imagem, com painel vetorial de reserva | imagens por equipamento |
+
+Nenhuma das duas escolhe o dispositivo de áudio: o desktop abre o padrão do
+sistema e a web usa o `getUserMedia` padrão.
+
+Por isso o ImGui continua. O host desktop da interface React é o
+[IbiFX Studio](studio.md): um executável C++ que abre o `dist` no WebView do
+sistema e usa o mesmo `NativeHost` do `ibifx_native_engine`. Para substituir
+o ImGui faltam:
+
+1. as linhas que ainda diferem: pastas de NAM e IR, medida de fase do mic B,
+   solo de um módulo isolado e caudas na troca;
+2. o Studio no Windows e um instalador para cada sistema;
+3. a mesma validação com guitarra e interface reais nas duas telas.
 
 ## Regras de aceite para qualquer direção
 

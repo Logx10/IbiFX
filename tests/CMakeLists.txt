@@ -104,8 +104,29 @@ add_executable(test_command_queue
 target_compile_options(test_command_queue PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_command_queue PRIVATE ibifx_core Threads::Threads)
 
-# Este e o unico teste que liga na camada de plataforma. Ele usa o backend
-# nulo do miniaudio, entao roda sem placa de som e sem permissao de microfone.
+add_executable(test_scenes test_scenes.cpp)
+target_compile_options(test_scenes PRIVATE ${IBIFX_WARNINGS})
+target_compile_definitions(test_scenes PRIVATE
+    IBIFX_NAM_TEST_MODEL="${nam_core_SOURCE_DIR}/example_models/lstm.nam"
+    IBIFX_TEST_CABINET="${CMAKE_SOURCE_DIR}/irs/Factory/Brit 4x12.wav")
+target_link_libraries(test_scenes PRIVATE ibifx_core Threads::Threads)
+if(APPLE)
+    target_sources(test_scenes PRIVATE ../src/gui/SceneMidi.cpp)
+    target_link_libraries(test_scenes PRIVATE "-framework CoreMIDI" "-framework CoreFoundation")
+endif()
+
+add_executable(test_bypass test_bypass.cpp)
+target_compile_options(test_bypass PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_bypass PRIVATE ibifx_core)
+
+# Esses testes de plataforma usam o backend nulo, sem microfone.
+add_executable(test_rig_transition test_rig_transition.cpp)
+target_compile_options(test_rig_transition PRIVATE ${IBIFX_WARNINGS})
+target_compile_definitions(test_rig_transition PRIVATE
+    IBIFX_NAM_TEST_MODEL="${nam_core_SOURCE_DIR}/example_models/lstm.nam"
+    IBIFX_TEST_CABINET="${CMAKE_SOURCE_DIR}/irs/Factory/Brit 4x12.wav")
+target_link_libraries(test_rig_transition PRIVATE ibifx_platform Threads::Threads)
+
 add_executable(test_live_engine
     test_live_engine.cpp
 )
@@ -250,6 +271,18 @@ add_executable(test_ir_loader
 target_compile_options(test_ir_loader PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_ir_loader PRIVATE ibifx_core)
 
+add_executable(test_stereo_effects
+    test_stereo_effects.cpp
+)
+target_compile_options(test_stereo_effects PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_stereo_effects PRIVATE ibifx_core)
+
+add_executable(test_pitch_shifter
+    test_pitch_shifter.cpp
+)
+target_compile_options(test_pitch_shifter PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_pitch_shifter PRIVATE ibifx_core)
+
 add_executable(test_chorus
     test_chorus.cpp
 )
@@ -318,6 +351,13 @@ target_compile_options(test_factory_presets PRIVATE ${IBIFX_WARNINGS})
 target_compile_definitions(test_factory_presets PRIVATE IBIFX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(test_factory_presets PRIVATE ibifx_core)
 
+add_executable(test_latency_alignment
+    test_latency_alignment.cpp
+)
+
+target_compile_options(test_latency_alignment PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_latency_alignment PRIVATE ibifx_core)
+
 add_executable(test_oversampler
     test_oversampler.cpp
 )
@@ -331,6 +371,13 @@ add_executable(test_resampler
 
 target_compile_options(test_resampler PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_resampler PRIVATE ibifx_core)
+
+add_executable(test_dual_mic_cabinet
+    test_dual_mic_cabinet.cpp
+    test_helpers.h
+)
+target_compile_options(test_dual_mic_cabinet PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_dual_mic_cabinet PRIVATE ibifx_core)
 
 add_executable(test_cabinet
     test_cabinet.cpp
@@ -349,8 +396,14 @@ target_link_libraries(test_preset PRIVATE ibifx_core)
 add_executable(test_nam_model test_nam_model.cpp)
 target_compile_options(test_nam_model PRIVATE ${IBIFX_WARNINGS})
 target_compile_definitions(test_nam_model PRIVATE
-    IBIFX_NAM_TEST_MODEL="${nam_core_SOURCE_DIR}/example_models/lstm.nam")
-target_link_libraries(test_nam_model PRIVATE ibifx_core)
+    IBIFX_NAM_TEST_MODEL="${nam_core_SOURCE_DIR}/example_models/lstm.nam"
+    IBIFX_NAM_EXAMPLES="${nam_core_SOURCE_DIR}/example_models")
+# O core NAM direto, para comparar a saída do adaptador com a do core oficial.
+target_link_libraries(test_nam_model PRIVATE ibifx_core ibifx_nam_dsp)
+
+add_executable(test_stream_resampler test_stream_resampler.cpp)
+target_compile_options(test_stream_resampler PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_stream_resampler PRIVATE ibifx_core)
 
 add_executable(test_midi_mapping
     test_midi_mapping.cpp
@@ -442,6 +495,24 @@ add_test(NAME wav_file COMMAND test_wav_file)
 add_test(NAME offline COMMAND test_offline)
 add_test(NAME audio_graph COMMAND test_audio_graph)
 add_test(NAME command_queue COMMAND test_command_queue)
+# O build C++ continua independente de Node. Quando disponível, exercite
+# o adaptador TypeScript contra o binário real, com dispositivo nulo.
+find_program(IBIFX_NODE node)
+if(IBIFX_NODE)
+    execute_process(COMMAND "${IBIFX_NODE}" -p "process.versions.node" OUTPUT_VARIABLE IBIFX_NODE_VERSION
+                    OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(IBIFX_NODE_VERSION VERSION_GREATER_EQUAL "22.12.0")
+        add_test(NAME native_engine_contract COMMAND "${IBIFX_NODE}" --experimental-strip-types --test
+                 "${CMAKE_SOURCE_DIR}/tests/engine-contract.test.mjs")
+        set_tests_properties(native_engine_contract PROPERTIES ENVIRONMENT
+            "IBIFX_NATIVE_ONLY=1;IBIFX_NATIVE_ENGINE=$<TARGET_FILE:ibifx_native_engine>")
+    endif()
+endif()
+
+add_test(NAME preset_bridge COMMAND test_preset_bridge)
+add_test(NAME scenes COMMAND test_scenes)
+add_test(NAME bypass COMMAND test_bypass)
+add_test(NAME rig_transition COMMAND test_rig_transition)
 add_test(NAME live_engine COMMAND test_live_engine)
 add_test(NAME high_pass_filter COMMAND test_high_pass_filter)
 add_test(NAME pickup_simulator COMMAND test_pickup_simulator)
@@ -458,6 +529,8 @@ add_test(NAME tuner COMMAND test_tuner)
 add_test(NAME convolution_engine COMMAND test_convolution_engine)
 add_test(NAME ir_loader COMMAND test_ir_loader)
 add_test(NAME chorus COMMAND test_chorus)
+add_test(NAME pitch_shifter COMMAND test_pitch_shifter)
+add_test(NAME stereo_effects COMMAND test_stereo_effects)
 add_test(NAME rotovibe COMMAND test_rotovibe)
 add_test(NAME graphic_eq COMMAND test_graphic_eq)
 add_test(NAME fft COMMAND test_fft)
@@ -468,10 +541,13 @@ add_test(NAME phaser COMMAND test_phaser)
 add_test(NAME wah COMMAND test_wah)
 add_test(NAME factory_presets COMMAND test_factory_presets)
 add_test(NAME oversampler COMMAND test_oversampler)
+add_test(NAME latency_alignment COMMAND test_latency_alignment)
 add_test(NAME resampler COMMAND test_resampler)
 add_test(NAME cabinet COMMAND test_cabinet)
+add_test(NAME dual_mic_cabinet COMMAND test_dual_mic_cabinet)
 add_test(NAME preset COMMAND test_preset)
 add_test(NAME nam_model COMMAND test_nam_model)
+add_test(NAME stream_resampler COMMAND test_stream_resampler)
 add_test(NAME midi_mapping COMMAND test_midi_mapping)
 add_test(NAME master_transport COMMAND test_master_transport)
 add_test(NAME metronome COMMAND test_metronome)

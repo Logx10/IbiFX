@@ -43,17 +43,6 @@ void SoftClipper::process(std::vector<float>& buffer)
         const float driveValue = m_smoothedDrive.nextValue();
         const auto curve = [driveValue](float x) { return std::tanh(driveValue * x); };
 
-        sample = m_oversampling ? m_oversampler.process(sample, curve) : curve(sample);
+        sample = m_oversampler.process(sample, curve);
     }
-}
-
-void SoftClipper::setOversampling(bool enabled)
-{
-    m_oversampling = enabled;
-    m_oversampler.reset();
-}
-
-bool SoftClipper::oversampling() const
-{
-    return m_oversampling;
 }

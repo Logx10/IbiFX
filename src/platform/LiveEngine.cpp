@@ -1,30 +1,53 @@
 #include "LiveEngine.h"
 
+#include "AudioSample.h"
+
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <utility>
+
+LiveEngine::~LiveEngine()
+{
+    // A thread do dispositivo ainda pode estar usando os demais membros.
+    // Pare antes que os destrutores dos buffers e da cadeia sejam chamados.
+    stop();
+}
 
 ModuleChain& LiveEngine::chain()
 {
-    return m_chain;
+    return m_rigs.chain();
 }
 
 const ModuleChain& LiveEngine::chain() const
 {
-    return m_chain;
+    return m_rigs.chain();
+}
+
+void LiveEngine::requestRig(RigTransition::Request request)
+{
+    if (!isRunning()) throw std::logic_error("o dispositivo de audio esta parado");
+    m_rigs.request(std::move(request));
 }
 
 bool LiveEngine::start(AudioDevice::Mode mode, double sampleRate, int blockSize)
 {
-    // O buffer é dimensionado com folga porque o driver pode entregar blocos
-    // maiores que o pedido. Reservar mais do que o esperado custa alguns
-    // kilobytes e evita a única coisa que não podemos fazer no callback.
-    const std::size_t reserve = static_cast<std::size_t>(blockSize) * 8;
-    m_monoBuffer.reserve(reserve);
-    m_monoBuffer.assign(reserve, 0.0f);
-    m_stereoBuffer.reserve(reserve);
-    m_stereoBuffer.assign(reserve, 0.0f);
-    m_dryBuffer.reserve(reserve);
-    m_dryBuffer.assign(reserve, 0.0f);
+    // O teste em AudioDevice::start seria tarde demais. O prepare abaixo
+    // já estaria substituindo buffers que o callback anterior ainda usa.
+    m_startError.clear();
+    if (isRunning())
+    {
+        m_startError = "o motor ja esta rodando";
+        return false;
+    }
+    if (!std::isfinite(sampleRate) || sampleRate <= 0 || blockSize <= 0)
+    {
+        m_startError = "sample rate ou tamanho de bloco invalido";
+        return false;
+    }
+
+    reserveBuffers(blockSize);
+    m_offlineFrames = 0;
 
     // PREPARA ANTES DE LIGAR
     // Assim que o dispositivo liga, a thread de áudio começa a chamar
@@ -60,14 +83,58 @@ bool LiveEngine::start(AudioDevice::Mode mode, double sampleRate, int blockSize)
         }
     }
 
+    chain().setRealtimeActive(true);
+    return true;
+}
+
+void LiveEngine::reserveBuffers(int blockSize)
+{
+    // O buffer é dimensionado com folga porque o driver pode entregar blocos
+    // maiores que o pedido. Reservar mais do que o esperado custa alguns
+    // kilobytes e evita a única coisa que não podemos fazer no callback.
+    const std::size_t reserve = static_cast<std::size_t>(blockSize) * 8;
+    m_maxFrames = reserve;
+    m_monoBuffer.reserve(reserve);
+    m_monoBuffer.assign(reserve, 0.0f);
+    m_stereoBuffer.reserve(reserve);
+    m_stereoBuffer.assign(reserve, 0.0f);
+    m_dryBuffer.reserve(reserve);
+    m_dryBuffer.assign(reserve, 0.0f);
+}
+
+bool LiveEngine::prepareOffline(double sampleRate, int blockSize)
+{
+    m_startError.clear();
+    if (isRunning())
+    {
+        m_startError = "o motor ja esta rodando";
+        return false;
+    }
+    if (!std::isfinite(sampleRate) || sampleRate <= 0 || blockSize <= 0)
+    {
+        m_startError = "sample rate ou tamanho de bloco invalido";
+        return false;
+    }
+    reserveBuffers(blockSize);
+    prepareAll(sampleRate, blockSize);
+    m_offlineFrames = static_cast<std::size_t>(blockSize);
+    // Como no callback: edições estruturais diretas passam a ser recusadas.
+    chain().setRealtimeActive(true);
+    return true;
+}
+
+bool LiveEngine::renderOffline(const float* input, float* output, std::size_t frames, std::size_t channels)
+{
+    if (isRunning() || m_offlineFrames == 0 || frames == 0 || frames > m_offlineFrames || channels == 0)
+        return false;
+    processBlock(output, input, frames, channels);
     return true;
 }
 
 void LiveEngine::prepareAll(double sampleRate, int blockSize)
 {
     m_pickupSimulator.prepare(sampleRate);
-    m_chain.prepare(sampleRate, blockSize);
-    m_chain.reset();
+    m_rigs.prepare(sampleRate, blockSize, m_maxFrames);
     m_reampRecorder.prepare(sampleRate);
     m_practiceSession.prepare(sampleRate);
     m_diLooper.prepare(sampleRate);
@@ -127,6 +194,7 @@ DiLooper& LiveEngine::diLooper()
 void LiveEngine::stop()
 {
     m_device.stop();
+    m_rigs.stop();
 }
 
 bool LiveEngine::isRunning() const
@@ -142,7 +210,7 @@ bool LiveEngine::setParameter(std::size_t moduleIndex, std::size_t parameterInde
     command.parameterIndex = parameterIndex;
     command.value = value;
 
-    return m_chain.pushCommand(command);
+    return chain().pushCommand(command);
 }
 
 bool LiveEngine::setBypassed(std::size_t moduleIndex, bool bypassed)
@@ -152,7 +220,18 @@ bool LiveEngine::setBypassed(std::size_t moduleIndex, bool bypassed)
     command.moduleIndex = moduleIndex;
     command.value = bypassed ? 1.0f : 0.0f;
 
-    return m_chain.pushCommand(command);
+    return chain().pushCommand(command);
+}
+
+bool LiveEngine::toggleBypass(std::size_t firstModule, std::size_t moduleCount)
+{
+    if (firstModule >= chain().size() || !moduleCount || moduleCount > chain().size() - firstModule)
+        return false;
+    Command command;
+    command.type = Command::Type::ToggleBypass;
+    command.moduleIndex = firstModule;
+    command.moduleCount = moduleCount;
+    return chain().pushCommand(command);
 }
 
 bool LiveEngine::resetModule(std::size_t moduleIndex)
@@ -161,7 +240,7 @@ bool LiveEngine::resetModule(std::size_t moduleIndex)
     command.type = Command::Type::Reset;
     command.moduleIndex = moduleIndex;
 
-    return m_chain.pushCommand(command);
+    return chain().pushCommand(command);
 }
 
 float LiveEngine::inputPeak() const
@@ -196,7 +275,7 @@ std::string LiveEngine::captureDeviceName() const
 
 std::string LiveEngine::lastError() const
 {
-    return m_device.lastError();
+    return m_startError.empty() ? m_device.lastError() : m_startError;
 }
 
 std::size_t LiveEngine::processedBlocks() const
@@ -242,7 +321,7 @@ void LiveEngine::processBlock(float* output,
     // Se o driver pedir mais do que reservamos, processamos o que cabe e
     // silenciamos o resto. Redimensionar aqui seria alocar na thread de
     // áudio — o remédio seria pior que a doença.
-    const std::size_t frames = std::min(frameCount, m_monoBuffer.capacity());
+    const std::size_t frames = std::min(frameCount, m_maxFrames);
 
     m_monoBuffer.resize(frames);
 
@@ -265,7 +344,7 @@ void LiveEngine::processBlock(float* output,
     {
         for (std::size_t frame = 0; frame < frames; ++frame)
         {
-            m_monoBuffer[frame] = input[frame * channelCount];
+            m_monoBuffer[frame] = cleanAudioSample(input[frame * channelCount]);
         }
     }
     else
@@ -320,19 +399,23 @@ void LiveEngine::processBlock(float* output,
     if (stereoOutput)
     {
         m_stereoBuffer.resize(frames);
-        m_chain.processStereo(m_monoBuffer, m_stereoBuffer);
+        m_rigs.process(m_monoBuffer, &m_stereoBuffer);
         // Prática e reamp continuam mono. Guardamos a diferença estéreo
         // para somá-la de volta depois da backing track e do clique.
         for (std::size_t frame = 0; frame < frames; ++frame)
         {
-            const float left = m_monoBuffer[frame];
-            const float right = m_stereoBuffer[frame];
+            const float left = cleanAudioSample(m_monoBuffer[frame]);
+            const float right = cleanAudioSample(m_stereoBuffer[frame]);
             m_monoBuffer[frame] = 0.5f * (left + right);
             m_stereoBuffer[frame] = right - left;
         }
     }
     else
-        m_chain.process(m_monoBuffer);
+    {
+        m_rigs.process(m_monoBuffer, nullptr);
+        for (float& sample : m_monoBuffer)
+            sample = cleanAudioSample(sample);
+    }
 
     // Fase 18: alimenta as duas tracks (seca e processada) do reamp, se
     // alguém estiver gravando. pushBlock() não faz nada e não bloqueia se
@@ -384,7 +467,7 @@ void LiveEngine::processBlock(float* output,
 
         for (std::size_t channel = 0; channel < channelCount; ++channel)
         {
-            output[frame * channelCount + channel] = mid + (channel % 2 == 0 ? -side : side);
+            output[frame * channelCount + channel] = cleanAudioSample(mid + (channel % 2 == 0 ? -side : side));
         }
     }
 

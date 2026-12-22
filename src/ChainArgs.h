@@ -73,7 +73,10 @@ CliOptions parseSettings(int argc, char** argv, int first);
 // Ids de rig podem vir curtos ("brit-800") ou completos ("amp.brit-800").
 // Devolve uma linha curta dizendo de onde a cadeia veio, para o frontend
 // mostrar. Lança se o preset, um id ou uma IR não existirem.
-std::string buildChainFromOptions(const CliOptions& options, ModuleChain& chain);
+// Com --preset, sourcePreset recebe o mesmo arquivo que originou o áudio,
+// incluindo cenas e agrupamento visual. Para outras origens fica vazio.
+std::string buildChainFromOptions(const CliOptions& options, ModuleChain& chain,
+                                  Preset* sourcePreset = nullptr);
 
 // O rig das opções com os ids já resolvidos para a forma completa. Lança
 // se algum não existir em library.

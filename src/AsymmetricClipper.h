@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // AsymmetricClipper — a mesma curva do SoftClipper, deslocada do centro.
@@ -74,7 +74,7 @@
 // em ±1: o transiente de um passa-alta pode passar da faixa por uma fração
 // de milésimo, e a garantia do módulo é exata. setDcBlocker(false) existe
 // para os testes que conferem a curva pura, como o setOversampling(false).
-class AsymmetricClipper : public AudioModule
+class AsymmetricClipper : public OversampledModule
 {
 public:
     AsymmetricClipper();
@@ -97,11 +97,6 @@ public:
 
     void process(std::vector<float>& buffer) override;
 
-    // Liga/desliga o oversampling 4× (ver Oversampler.h) — ligado por
-    // padrão. Desligar serve aos testes que conferem a curva amostra a
-    // amostra: ligado, a saída sai filtrada e ~32 amostras atrasada.
-    void setOversampling(bool enabled);
-    bool oversampling() const;
 
     // Liga/desliga o capacitor de saída (ver "O CAPACITOR DE SAÍDA" acima)
     // — ligado por padrão. Desligar serve aos testes de curva pura.
@@ -112,8 +107,6 @@ private:
     SmoothedValue m_smoothedDrive;
     SmoothedValue m_smoothedBias;
 
-    Oversampler m_oversampler;
-    bool m_oversampling = true;
 
     double m_sampleRate = 44100.0;
 

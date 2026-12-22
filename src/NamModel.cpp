@@ -7,40 +7,31 @@
 #include <stdexcept>
 #include <utility>
 
-#include "get_dsp.h"
-#include "container.h"
-#include "convnet.h"
-#include "linear.h"
-#include "lstm.h"
-#include "sequential.h"
-#include "wavenet/model.h"
+#include "AudioSample.h"
+#include "NamFile.h"
+#include "StreamResampler.h"
+#include "dsp.h"
 
 namespace
 {
-// Cada arquitetura é registrada por um inicializador estático no core.
-// Quando ele entra como biblioteca estática, o linker só inclui um .o se
-// houver referência explícita. Estas referências também cobrem linkers que
-// descartam objetos cuja única função seria o registro estático.
-void ensureNamArchitectures()
+// Saída bruta do modelo acima disto é defeito do modelo, não sinal: +24 dBFS.
+constexpr float kOutputLimit = 16.0f;
+
+const namfile::Summary& emptySummary()
 {
-    auto& registry = nam::ConfigParserRegistry::instance();
-    const auto add = [&registry](const char* name, nam::ConfigParserFunction parser) {
-        if (!registry.has(name))
-            registry.registerParser(name, std::move(parser));
-    };
-    add("LSTM", nam::lstm::create_config);
-    add("WaveNet", nam::wavenet::create_config);
-    add("ConvNet", nam::convnet::create_config);
-    add("Linear", nam::linear::create_config);
-    add("Sequential", nam::sequential::create_config);
-    add("SlimmableContainer", nam::container::create_config);
+    static const namfile::Summary summary;
+    return summary;
 }
 }
 
 struct NamModel::Impl
 {
     std::unique_ptr<nam::DSP> dsp;
+    namfile::Summary summary;
     std::vector<float> output;
+    RateAdapter adapter;
+    double processingRate = 0.0;
+    bool resample = false;
     bool prepared = false;
 };
 
@@ -62,12 +53,33 @@ const std::string& NamModel::modelPath() const
     return m_modelPath;
 }
 
+const namfile::Summary& NamModel::summary() const
+{
+    return m_impl ? m_impl->summary : emptySummary();
+}
+
+double NamModel::processingRate() const
+{
+    return m_impl ? m_impl->processingRate : 0.0;
+}
+
+bool NamModel::resampled() const
+{
+    return m_impl && m_impl->resample;
+}
+
+std::size_t NamModel::latencySamples() const
+{
+    return m_impl && m_impl->resample ? static_cast<std::size_t>(m_impl->adapter.latencySamples()) : 0u;
+}
+
 void NamModel::loadModel(const std::string& path)
 {
     if (path.empty())
     {
         m_impl.reset();
         m_modelPath.clear();
+        m_missing = false;
         return;
     }
 
@@ -77,51 +89,80 @@ void NamModel::loadModel(const std::string& path)
     if (extension != ".nam")
         throw std::runtime_error("o modelo NAM precisa ser um arquivo .nam: " + path);
 
-    // O carregamento pode ser custoso. Desabilitamos o prewarm inicial e
-    // fazemos Reset/prewarm uma vez, em prepare(), com a taxa real do motor.
-    nam::DspLoadOptions options;
-    options.prewarm = false;
     auto next = std::make_unique<Impl>();
-    ensureNamArchitectures();
-    next->dsp = nam::get_dsp(std::filesystem::path(path), options);
-    if (!next->dsp || next->dsp->NumInputChannels() != 1 || next->dsp->NumOutputChannels() != 1)
-        throw std::runtime_error("o IbiFX aceita modelos NAM mono (1 entrada, 1 saida): " + path);
-
-    if (m_sampleRate > 0.0)
+    try
     {
-        const double expected = next->dsp->GetExpectedSampleRate();
-        if (expected > 0.0 && std::abs(expected - m_sampleRate) > 0.5
-            && !next->dsp->SupportsArbitrarySampleRate())
-            throw std::runtime_error("modelo NAM gravado a " + std::to_string(expected)
-                                     + " Hz; configure o audio em " + std::to_string(expected) + " Hz");
-        next->output.resize(static_cast<std::size_t>(m_blockSize));
-        next->dsp->Reset(m_sampleRate, m_blockSize);
-        next->prepared = true;
+        const nlohmann::json model = namfile::read(path);
+        next->summary = namfile::validate(model);
+        next->dsp = namfile::build(model);
     }
+    catch (const namfile::Error& error)
+    {
+        throw std::runtime_error(std::string(error.what()) + " (" + path + ")");
+    }
+    install(std::move(next), path);
+}
 
+void NamModel::loadModelText(std::string_view text, const std::string& label)
+{
+    auto next = std::make_unique<Impl>();
+    const nlohmann::json model = namfile::parse(text);
+    next->summary = namfile::validate(model);
+    next->dsp = namfile::build(model);
+    install(std::move(next), label);
+}
+
+void NamModel::install(std::unique_ptr<Impl> next, const std::string& label)
+{
+    if (!next->dsp || next->dsp->NumInputChannels() != 1 || next->dsp->NumOutputChannels() != 1)
+        throw std::runtime_error("o IbiFX aceita modelos NAM mono (1 entrada, 1 saída): " + label);
+    // Prepara antes de trocar: uma falha deixa o modelo anterior intacto.
+    if (m_sampleRate > 0.0)
+        configure(*next, m_sampleRate, m_blockSize);
     m_impl = std::move(next);
+    m_modelPath = label;
+    m_missing = false;
+}
+
+void NamModel::markModelMissing(const std::string& path)
+{
+    m_impl.reset();
     m_modelPath = path;
+    m_missing = true;
+}
+
+void NamModel::configure(Impl& impl, double sampleRate, int blockSize)
+{
+    const double modelRate = impl.dsp->GetExpectedSampleRate();
+    impl.resample = modelRate > 0.0 && std::abs(modelRate - sampleRate) > 0.5
+                    && !impl.dsp->SupportsArbitrarySampleRate();
+    if (impl.resample)
+    {
+        impl.adapter.prepare(sampleRate, modelRate, blockSize);
+        const int modelBlock = impl.adapter.maxModelBlock();
+        impl.output.assign(static_cast<std::size_t>(modelBlock), 0.0f);
+        impl.dsp->Reset(modelRate, modelBlock);
+        impl.processingRate = modelRate;
+    }
+    else
+    {
+        impl.output.assign(static_cast<std::size_t>(blockSize), 0.0f);
+        impl.dsp->Reset(sampleRate, blockSize);
+        impl.processingRate = sampleRate;
+    }
+    impl.prepared = true;
 }
 
 void NamModel::prepare(double sampleRate, int blockSize)
 {
-    if (sampleRate <= 0.0 || blockSize <= 0)
+    if (!std::isfinite(sampleRate) || sampleRate <= 0.0 || blockSize <= 0)
         throw std::invalid_argument("NamModel::prepare precisa de taxa e bloco positivos");
 
     if (m_impl)
-    {
-        const double expected = m_impl->dsp->GetExpectedSampleRate();
-        if (expected > 0.0 && std::abs(expected - sampleRate) > 0.5
-            && !m_impl->dsp->SupportsArbitrarySampleRate())
-            throw std::runtime_error("modelo NAM gravado a " + std::to_string(expected)
-                                     + " Hz; configure o audio em " + std::to_string(expected) + " Hz");
-        m_impl->output.resize(static_cast<std::size_t>(blockSize));
-        m_impl->dsp->Reset(sampleRate, blockSize);
-        m_impl->prepared = true;
-    }
-
+        configure(*m_impl, sampleRate, blockSize);
     m_sampleRate = sampleRate;
     m_blockSize = blockSize;
+    m_corrected.store(0, std::memory_order_relaxed);
 }
 
 void NamModel::reset()
@@ -136,22 +177,44 @@ void NamModel::process(std::vector<float>& buffer)
     if (!m_impl || !m_impl->prepared || buffer.empty())
         return;
 
+    Impl& impl = *m_impl;
     const float inputGain = std::pow(10.0f, m_parameters[0].value() / 20.0f);
     const float outputGain = std::pow(10.0f, m_parameters[1].value() / 20.0f);
+    std::uint64_t corrected = 0;
+
+    // Roda o modelo sobre count amostras, no lugar, e corrige a saída bruta.
+    const auto runModel = [&impl, &corrected](float* data, int count) {
+        float* input[] = {data};
+        float* output[] = {impl.output.data()};
+        impl.dsp->process(input, output, count);
+        for (int i = 0; i < count; ++i)
+        {
+            float y = impl.output[static_cast<std::size_t>(i)];
+            if (!std::isfinite(y) || std::abs(y) > kOutputLimit)
+            {
+                y = std::isfinite(y) ? std::clamp(y, -kOutputLimit, kOutputLimit) : 0.0f;
+                ++corrected;
+            }
+            data[i] = y;
+        }
+    };
 
     for (std::size_t offset = 0; offset < buffer.size(); offset += static_cast<std::size_t>(m_blockSize))
     {
         const int frames = static_cast<int>(std::min(buffer.size() - offset,
                                                       static_cast<std::size_t>(m_blockSize)));
-        float* input[] = {buffer.data() + offset};
-        float* output[] = {m_impl->output.data()};
+        float* block = buffer.data() + offset;
+        for (int i = 0; i < frames; ++i)
+            block[i] = cleanAudioSample(block[i] * inputGain);
+
+        if (impl.resample)
+            impl.adapter.process(block, frames, runModel);
+        else
+            runModel(block, frames);
 
         for (int i = 0; i < frames; ++i)
-            input[0][i] *= inputGain;
-
-        m_impl->dsp->process(input, output, frames);
-
-        for (int i = 0; i < frames; ++i)
-            input[0][i] = output[0][i] * outputGain;
+            block[i] = cleanAudioSample(block[i] * outputGain);
     }
+    if (corrected > 0)
+        m_corrected.fetch_add(corrected, std::memory_order_relaxed);
 }

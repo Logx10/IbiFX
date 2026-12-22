@@ -41,11 +41,11 @@ public:
     // parâmetro. Substitui qualquer mapeamento anterior do mesmo CC.
     void mapControlChangeToParameter(int ccNumber, std::size_t moduleIndex, std::size_t parameterIndex);
 
-    // Liga um Control Change ao bypass de um módulo. Convenção comum de
+    // Liga um Control Change ao bypass de um módulo ou grupo contíguo. Convenção comum de
     // pedaleira MIDI: valor >= 64 liga o bypass, abaixo disso desliga —
     // meio curso de um pedal de expressão ou de um switch físico enviando
     // 0/127. Substitui qualquer mapeamento anterior do mesmo CC.
-    void mapControlChangeToBypass(int ccNumber, std::size_t moduleIndex);
+    void mapControlChangeToBypass(int ccNumber, std::size_t moduleIndex, std::size_t moduleCount = 1);
 
     // Desfaz o mapeamento desse número de CC, se houver algum.
     void unmapControlChange(int ccNumber);
@@ -70,6 +70,7 @@ private:
     {
         TargetKind kind;
         std::size_t moduleIndex;
+        std::size_t moduleCount = 1;
         std::size_t parameterIndex = 0;
     };
 

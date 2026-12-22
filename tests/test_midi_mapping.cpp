@@ -81,6 +81,10 @@ void testControlChangeMapsToBypass()
     check(ligado->moduleIndex == 3, "modulo e o mapeado");
     checkClose(ligado->value, 1.0f, "valor alto liga bypass (1.0)");
 
+    check(ligado->moduleCount == 1, "mapeamento antigo preserva um modulo");
+    mapping.mapControlChangeToBypass(64, 3, 5);
+    check(mapping.translate(controlChange(0, 64, 127))->moduleCount == 5, "CC cobre a receita completa");
+
     const auto desligado = mapping.translate(controlChange(0, 64, 10));
     check(desligado.has_value(), "comando gerado (valor baixo)");
     checkClose(desligado->value, 0.0f, "valor baixo desliga bypass (0.0)");

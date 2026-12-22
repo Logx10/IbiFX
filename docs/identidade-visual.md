@@ -1,7 +1,7 @@
 # Identidade visual
 
 Como a identidade da marca ibiFX ("Vintage × Modular × Preciso × Boutique")
-aparece na interface desktop.
+aparece na interface desktop (ImGui) e na interface React do Studio e da web.
 
 ## Logo
 
@@ -54,3 +54,23 @@ do catálogo do IbiFX. A lista está em `assets-equipamentos.md`.
 - Os quatro traços inclinados (`drawBrandStripes()`) no canto do editor de
   equipamento.
 - O swoosh não é desenhado pela interface; aparece só no logo.
+
+## Interface React (Studio e web)
+
+A mesma paleta vale em `apps/web/src/styles.css` e `gear/gear.css`:
+
+- As variáveis ficam no `:root`: `--ivory`, `--charcoal`, `--warm-gray`,
+  `--gold` e `--display` (Unbounded).
+- Os fundos e bordas formam uma escala que vai do carvão ao cinza quente; os
+  textos, do cinza quente ao marfim. Os antigos tons verde-oliva saíram.
+- O dourado vintage é o acento: seleção, aba ativa, títulos, botão de áudio.
+- Cores com função própria continuam: verde de ligado, vermelho de gravação
+  e de clip, e as cores dos caminhos da cadeia (dourado, cobre e azul aço,
+  em tons envelhecidos). O fio principal da cadeia é cinza quente.
+- Rótulos em pílula, em caixa alta: abas da biblioteca (na fonte do
+  sistema, para caberem as cinco), e na Unbounded "No rig", "+ Loop", o
+  timbre no navegador de presets e a etiqueta **L·R** dos efeitos estéreo.
+- Títulos de seção (Biblioteca, nomes de rota, afinador, prática, presets)
+  na Unbounded.
+- As quatro listras inclinadas em dourado ao lado do logo, e uma linha
+  dourada fina sob o cabeçalho.

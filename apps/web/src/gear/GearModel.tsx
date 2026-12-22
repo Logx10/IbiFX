@@ -1,4 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import { dragValue } from './workspace';
 import { gearImage, parameterKey, parameterText, type GearAsset, type GearParameter } from './catalog';
 
 type Props = { gear: GearAsset; values: Record<string, number>; powered: boolean; bypassed?: boolean; grille?: boolean;
@@ -10,7 +12,19 @@ function position(center: number[], width: number): CSSProperties {
 
 // Só o objeto físico. A moldura e as ações pertencem ao editor que o contém.
 export function GearModel({ gear, values, powered, bypassed, grille = true, disabled, onParameter, onPower }: Props) {
+  const drag = useRef<{ pointer: number; y: number; x: number; value: number } | null>(null);
+  const [tip, setTip] = useState<{ control: GearParameter; left: number; top: number }>();
+  function showValue(target: HTMLElement, control: GearParameter) {
+    const rect = target.getBoundingClientRect();
+    setTip({ control, left: Math.max(90, Math.min(window.innerWidth - 90, rect.left + rect.width / 2)),
+      top: rect.top > 86 ? rect.top - 8 : rect.bottom + 80 });
+  }
   return <div className="gear-art" data-bypassed={bypassed} style={{ aspectRatio: `${gear.W} / ${gear.H}` }}>
+    {tip && values[parameterKey(tip.control)] !== undefined && createPortal(
+      <div className="gear-value" style={{ left: tip.left, top: tip.top }} aria-hidden="true">
+        {tip.control.label} <strong>{parameterText(tip.control, values[parameterKey(tip.control)])}</strong>
+        {tip.control.type !== 'switch' && !disabled && <small>Shift · ajuste fino<br />Duplo clique · restaurar</small>}
+      </div>, document.body)}
     <img className="gear-body" src={gearImage(gear, !grille && gear.category === 'Gabinetes' ? 'open' : 'body')} alt={gear.name} draggable={false} />
     {[...gear.controls, ...gear.decorations ?? []].filter((control) => control.center && control.width).map((control) => {
       const key = parameterKey(control);
@@ -27,7 +41,40 @@ export function GearModel({ gear, values, powered, bypassed, grille = true, disa
       } else if (control.type === 'treadle') {
         image = gearImage(gear, ratio < 1 / 3 ? 'tread-heel' : ratio > 2 / 3 ? 'tread-toe' : 'tread-mid'); rotation = 0;
       }
-      return <label key={key} className="gear-piece gear-control" style={position(center, control.width!)} title={control.decorative ? `${control.label}: ilustrativo` : `${control.label}: ${parameterText(control, value)}`}>
+      const relative = !disabled && !control.decorative && control.type !== 'switch';
+      return <label key={key} className="gear-piece gear-control" style={position(center, control.width!)}
+        data-relative={relative}
+        onPointerEnter={(event) => { if (!control.decorative && !drag.current) showValue(event.currentTarget, control); }}
+        onPointerLeave={() => { if (!drag.current) setTip(undefined); }}
+        onFocus={(event) => showValue(event.currentTarget, control)}
+        onBlur={() => setTip(undefined)}
+        onPointerDown={(event) => {
+          if (!relative || !event.isPrimary || event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.querySelector('input')?.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, value };
+          showValue(event.currentTarget, control);
+        }}
+        onPointerMove={(event) => {
+          const gesture = drag.current;
+          if (!relative || !gesture || gesture.pointer !== event.pointerId) return;
+          const dx = event.clientX - gesture.x, dy = gesture.y - event.clientY;
+          gesture.x = event.clientX; gesture.y = event.clientY;
+          gesture.value = dragValue(gesture.value, control.min, control.max, Math.abs(dy) >= Math.abs(dx) ? dy : dx, event.shiftKey);
+          onParameter(control, gesture.value);
+        }}
+        onPointerUp={(event) => {
+          if (drag.current?.pointer !== event.pointerId) return;
+          drag.current = null;
+          if (event.pointerType !== 'mouse' || !event.currentTarget.matches(':hover')) setTip(undefined);
+        }}
+        onLostPointerCapture={(event) => {
+          if (drag.current?.pointer === event.pointerId) { drag.current = null; setTip(undefined); }
+        }}
+        onClick={(event) => { if (relative) event.preventDefault(); }}
+        onDoubleClick={() => { if (relative) onParameter(control, control.value); }}
+        title={control.decorative ? `${control.label}: ilustrativo` : undefined}>
         <img src={image} alt="" draggable={false} style={{ transform: `rotate(${rotation}deg)` }} />
         {!control.decorative && <input type="range" aria-label={`${gear.name} — ${control.label}`} aria-valuetext={parameterText(control, value)}
           min={control.min} max={control.max} step={control.type === 'switch' ? 1 : 'any'} disabled={disabled} value={value}

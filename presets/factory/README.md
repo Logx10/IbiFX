@@ -1,7 +1,10 @@
 # Presets de fábrica
 
-Os seis arquivos `.ibifxpreset` daqui aparecem automaticamente na lista de
-presets do desktop. São **interpretações para uma Stratocaster de três single
+O preset **Quatro Cenas** abre em Clean. Use as teclas **1 a 4** para
+alternar entre Clean, Crunch, High Gain e Solo. O [guia de cenas](../../docs/scenes.md)
+explica como editar as variações e acionar a troca por MIDI.
+
+Os seis primeiros presets da lista do desktop são **interpretações para uma Stratocaster de três single
 coils** e para tocar em fones, com ganho moderado e cabinet sempre ativo.
 Não reproduzem uma gravação de estúdio nem incluem todos os instrumentos e
 camadas de guitarra de cada faixa.
@@ -20,6 +23,11 @@ de partida. Troque pelo seu cabinet preferido depois de carregar o preset.
 O Noise Gate foi deixado de fora para não esconder palhetadas leves; se o
 ruído dos single coils incomodar, adicione o pedal e regule o threshold a
 partir de `0.005`.
+
+Os arquivos atuais estão no formato 1, sem a linha `format`. Eles abrem
+com as migrações de equipamentos, e os parâmetros que as receitas ganharam
+depois ficam no valor padrão. Também abrem na web, em **Abrir**. Regenerá-los
+grava o formato 4 com os valores atuais das receitas.
 
 Para recriar os arquivos após alterar receitas ou parâmetros:
 

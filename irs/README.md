@@ -34,6 +34,15 @@ genéricos criados por `tools/generate_factory_irs.py`, não capturas de
 um gabinete ou microfone real. Você pode substituir o cabinet do preset
 por uma IR sua para chegar mais perto do timbre desejado.
 
+## Dois microfones
+
+Um cabinet pode somar uma segunda IR, o mic B: no desktop, pelo combo
+**Mic B**, que lista as outras IRs desta pasta; na web, por **Carregar mic
+B**. Duas posições do mesmo gabinete, como `SM57 On-Axis.wav` e
+`Ribbon Room.wav` acima, formam um par. A soma pode cancelar frequências;
+veja [Gabinete com dois microfones](../docs/dual-mic-cabinet.md) para a
+medida de fase e o alinhamento.
+
 ## Exemplo: Celestion Cenzo Townshend Mix
 
 A Celestion disponibiliza esse mix para [download no site oficial](https://www.celestionplus.com/free-download/).

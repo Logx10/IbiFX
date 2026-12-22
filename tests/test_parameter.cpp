@@ -5,6 +5,7 @@
 // A infra de verificação vive em test_helpers.h.
 
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -243,6 +244,29 @@ void testEmptyIdThrows()
     check(lancou, "id vazio lanca invalid_argument");
 }
 
+void testNonFiniteValues()
+{
+    Parameter p("gain", "Gain", -8, 8, 2);
+    const float infinity = std::numeric_limits<float>::infinity();
+    for (float value : {infinity, -infinity, std::numeric_limits<float>::quiet_NaN()})
+    {
+        p.setValue(value);
+        checkClose(p.value(), 2, "entrada invalida preserva o ultimo valor");
+        p.setNormalized(value);
+        checkClose(p.value(), 2, "entrada normalizada invalida preserva o ultimo valor");
+        for (int field = 0; field < 3; ++field)
+        {
+            try
+            {
+                Parameter bad("x", "X", field == 0 ? value : 0, field == 1 ? value : 1,
+                              field == 2 ? value : 0);
+                check(false, "faixa ou padrao nao finito deveria falhar");
+            }
+            catch (const std::invalid_argument&) {}
+        }
+    }
+}
+
 int main()
 {
     std::cout << "\n=== testes do Parameter ===\n\n";
@@ -261,6 +285,7 @@ int main()
     testDefaultIsClampedToRange();
     testZeroWidthRange();
     testInvertedRangeThrows();
+    testNonFiniteValues();
     testEmptyIdThrows();
 
     return reportResults();

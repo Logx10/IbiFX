@@ -3,209 +3,67 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
-#include "json.hpp"
-#include "GearLibrary.h"
-#include "ModuleChain.h"
+#include "AudioSample.h"
+#include "RigBindings.h"
 
 namespace
 {
-using Json = nlohmann::json;
 std::array<char, 512> lastError{};
-constexpr std::size_t maxItems = 16;
 
-std::string controlKey(const GearControl& control)
+RigBindings::Json readRig()
 {
-    return std::to_string(control.moduleOffset) + ":" + control.parameterId;
+    std::ifstream file("/rig.json");
+    if (!file) throw std::runtime_error("Nenhuma cadeia foi fornecida");
+    return RigBindings::Json::parse(file);
 }
-
-// O catálogo nativo continua sendo a fonte das receitas. As quatro entradas
-// abaixo só dão nomes estáveis aos arquivos que o frontend disponibiliza no FS.
-const std::vector<GearModel>& models()
-{
-    static const auto result = [] {
-        auto entries = GearLibrary().models();
-        for (auto& model : entries)
-            for (auto& module : model.modules)
-                if (module.type == "NamModel") module.modelPath = "/model.nam";
-        for (const auto& [id, name, path] : std::array<std::array<const char*, 3>, 4>{{
-                 {"cab.factory.brit-4x12", "Brit 4×12", "/brit.wav"},
-                 {"cab.factory.open-1x12", "Open 1×12", "/open.wav"},
-                 {"visual.v30-4x12", "V30 4×12", "/cabinet.wav"},
-                 {"visual.studio-2x12", "Studio 2×12", "/cabinet.wav"}}})
-        {
-            GearModel model;
-            model.id = id;
-            model.name = name;
-            model.category = GearCategory::Cabinet;
-            Preset::ModuleState module;
-            module.type = "Cabinet";
-            module.irPath = path;
-            module.parameters = {{"mix", 1.0f}};
-            model.modules = {module};
-            model.controls = {{"Mix", 0, "mix", 0.0f, 1.0f, {}}};
-            entries.push_back(std::move(model));
-        }
-        return entries;
-    }();
-    return result;
-}
-
-const GearModel& requireModel(const std::string& id)
-{
-    for (const auto& model : models())
-        if (model.id == id && model.category != GearCategory::Routing) return model;
-    throw std::runtime_error("Equipamento desconhecido: " + id);
-}
-
-Json controlsJson(const GearModel& model, ModuleChain& chain, std::size_t first)
-{
-    Json controls = Json::array();
-    for (const auto& control : model.controls)
-    {
-        const auto* parameter = chain.moduleAt(first + control.moduleOffset).findParameter(control.parameterId);
-        if (!parameter) throw std::runtime_error("Controle inexistente: " + model.id + "/" + controlKey(control));
-        controls.push_back({{"key", controlKey(control)}, {"module", control.moduleOffset},
-                            {"id", control.parameterId}, {"label", control.label},
-                            {"min", control.minValue}, {"max", control.maxValue},
-                            {"value", parameter->value()}, {"choices", control.choices}});
-    }
-    return controls;
-}
-
-struct ParameterBinding
-{
-    Parameter* parameter;
-    float minimum, maximum;
-};
-
-struct ItemBinding
-{
-    std::size_t first, count;
-    std::vector<ParameterBinding> controls;
-};
 
 struct WebEngine
 {
     WebEngine(double sampleRate, int maxFrames)
-        : samples(static_cast<std::size_t>(maxFrames), 0.0f), capacity(maxFrames)
+        : rig(chain, readRig()), snapshotJson(rig.layout().dump()),
+          samples(static_cast<std::size_t>(maxFrames)), right(samples.size()), work(samples.size()),
+          workRight(samples.size())
     {
-        std::ifstream file("/rig.json");
-        if (!file) throw std::runtime_error("Nenhuma cadeia foi fornecida");
-        const Json config = Json::parse(file);
-        const auto& items = config.at("items");
-        if (!items.is_array() || items.size() > maxItems)
-            throw std::runtime_error("A cadeia deve ter no máximo 16 equipamentos");
-
-        Preset preset;
-        Preset::ModuleState highPass, input, output, limiter;
-        highPass.type = "HighPass";
-        highPass.parameters = {{"frequency", 100.0f}};
-        input.type = output.type = "Gain";
-        input.parameters = {{"gain", std::pow(10.0f, -12.0f / 20.0f)}};
-        output.parameters = {{"gain", std::pow(10.0f, -6.0f / 20.0f)}};
-        limiter.type = "Limiter";
-        preset.modules = {highPass, input};
-        std::set<std::string> instances;
-        for (const auto& item : items)
-        {
-            const auto instance = item.at("instanceId").get<std::string>();
-            if (instance.empty() || instance.size() > 128 || !instances.insert(instance).second)
-                throw std::runtime_error("Identidade de equipamento inválida ou repetida");
-            const auto& model = requireModel(item.at("gearId").get<std::string>());
-            bindings.push_back({preset.modules.size(), model.modules.size(), {}});
-            for (auto module : model.modules)
-            {
-                if (item.contains("filePath"))
-                {
-                    if (module.type == "Cabinet") module.irPath = item.at("filePath").get<std::string>();
-                    if (module.type == "NamModel") module.modelPath = item.at("filePath").get<std::string>();
-                }
-                module.bypassed = item.value("bypassed", false);
-                preset.modules.push_back(std::move(module));
-            }
-        }
-        const auto outputIndex = preset.modules.size();
-        preset.modules.push_back(output);
-        preset.modules.push_back(limiter);
-        preset::apply(preset, chain);
-        inputGain = chain.moduleAt(1).findParameter("gain");
-        outputGain = chain.moduleAt(outputIndex).findParameter("gain");
-        lowCut = chain.moduleAt(0).findParameter("frequency");
-
-        Json snapshot = Json::array();
-        for (std::size_t i = 0; i < items.size(); ++i)
-        {
-            const auto& item = items[i];
-            const auto& model = requireModel(item.at("gearId").get<std::string>());
-            const auto values = item.value("values", Json::object());
-            if (!values.is_object()) throw std::runtime_error("Valores de controle inválidos");
-            std::set<std::string> allowed;
-            for (const auto& control : model.controls)
-            {
-                const auto key = controlKey(control);
-                allowed.insert(key);
-                auto* parameter = chain.moduleAt(bindings[i].first + control.moduleOffset).findParameter(control.parameterId);
-                if (!parameter) throw std::runtime_error("Controle inexistente: " + key);
-                if (values.contains(key))
-                {
-                    const auto value = values.at(key).get<float>();
-                    if (!std::isfinite(value) || value < control.minValue || value > control.maxValue)
-                        throw std::runtime_error("Valor fora da faixa: " + model.id + "/" + key);
-                    parameter->setValue(value);
-                }
-                bindings[i].controls.push_back({parameter, control.minValue, control.maxValue});
-            }
-            for (const auto& [key, value] : values.items())
-                if (!allowed.contains(key)) throw std::runtime_error("Controle desconhecido: " + key);
-            snapshot.push_back({{"instanceId", item.at("instanceId")}, {"gearId", model.id},
-                                {"bypassed", item.value("bypassed", false)},
-                                {"controls", controlsJson(model, chain, bindings[i].first)}});
-        }
-        snapshotJson = snapshot.dump();
         chain.prepare(sampleRate, maxFrames);
     }
 
     ModuleChain chain;
-    std::vector<float> samples;
-    int capacity;
-    Parameter *inputGain = nullptr, *outputGain = nullptr, *lowCut = nullptr;
-    std::vector<ItemBinding> bindings;
+    RigBindings rig;
     std::string snapshotJson;
+    std::string scenesJson;
+    // O worklet mantém views de tamanho fixo sobre samples (entrada e L)
+    // e right (R). work e workRight só mudam de tamanho dentro da reserva.
+    std::vector<float> samples, right, work, workRight;
+    float inputPeak = 0, outputPeak = 0;
 };
 }
 
-// Construção, arquivos e JSON pertencem à inicialização. Durante o áudio os
-// bindings já apontam para parâmetros estáveis. Mensagens e process() rodam
-// serializados no mesmo AudioWorklet; nada reconstrói a cadeia em reprodução.
 extern "C"
 {
 const char* ibifx_last_error() noexcept { return lastError.data(); }
 
 const char* ibifx_catalog_json() noexcept
 {
+    try { return RigBindings::catalog().c_str(); }
+    catch (const std::exception& error)
+    {
+        std::snprintf(lastError.data(), lastError.size(), "%s", error.what());
+        return nullptr;
+    }
+}
+
+// Versão, formato de preset e hash do catálogo deste binário.
+const char* ibifx_build_info() noexcept
+{
+    static std::string text;
     try
     {
-        static const std::string catalog = [] {
-            Json result = Json::array();
-            for (const auto& model : models())
-            {
-                if (model.category == GearCategory::Routing) continue;
-                Preset preset;
-                preset.modules = model.modules;
-                for (auto& module : preset.modules) { module.irPath.clear(); module.modelPath.clear(); }
-                ModuleChain chain;
-                preset::apply(preset, chain);
-                const std::string required = model.id == "amp.nam" ? "nam" : model.id.starts_with("visual.") ? "ir" : "";
-                result.push_back({{"id", model.id}, {"requires", required}, {"controls", controlsJson(model, chain, 0)}});
-            }
-            return result.dump();
-        }();
-        return catalog.c_str();
+        if (text.empty()) text = RigBindings::buildInfo().dump();
+        return text.c_str();
     }
     catch (const std::exception& error)
     {
@@ -233,43 +91,137 @@ WebEngine* ibifx_create(double sampleRate, int maxFrames) noexcept
 const char* ibifx_snapshot_json(WebEngine* engine) noexcept { return engine ? engine->snapshotJson.c_str() : nullptr; }
 void ibifx_destroy(WebEngine* engine) noexcept { delete engine; }
 float* ibifx_buffer(WebEngine* engine) noexcept { return engine ? engine->samples.data() : nullptr; }
+float* ibifx_right_buffer(WebEngine* engine) noexcept { return engine ? engine->right.data() : nullptr; }
+
+int ibifx_latency_samples(const WebEngine* engine) noexcept
+{
+    return engine ? static_cast<int>(engine->chain.latencySamples()) : -1;
+}
 
 int ibifx_process(WebEngine* engine, int frames) noexcept
 {
-    if (!engine || frames < 1 || frames > engine->capacity) return 0;
-    engine->samples.resize(static_cast<std::size_t>(frames)); // capacidade fixa
-    engine->chain.process(engine->samples);
+    if (!engine || frames < 1 || static_cast<std::size_t>(frames) > engine->samples.size()) return 0;
+    const auto count = static_cast<std::size_t>(frames);
+    engine->work.resize(count);
+    float inputPeak = engine->inputPeak;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const float sample = cleanAudioSample(engine->samples[i]);
+        engine->work[i] = sample;
+        inputPeak = std::max(inputPeak, std::abs(sample));
+    }
+    engine->inputPeak = inputPeak;
+    try
+    {
+        // Sem Split, R é uma cópia de L. Depois de um Merge, os módulos
+        // seguintes processam cada canal com estado próprio.
+        engine->chain.processStereo(engine->work, engine->workRight);
+    }
+    catch (...)
+    {
+        std::fill_n(engine->samples.begin(), count, 0.0f);
+        std::fill_n(engine->right.begin(), count, 0.0f);
+        return 0;
+    }
+    float outputPeak = engine->outputPeak;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const float left = cleanAudioSample(engine->work[i]);
+        const float right = cleanAudioSample(engine->workRight[i]);
+        engine->samples[i] = left;
+        engine->right[i] = right;
+        outputPeak = std::max({outputPeak, std::abs(left), std::abs(right)});
+    }
+    engine->outputPeak = outputPeak;
     return 1;
+}
+
+// O consumidor e process() rodam no mesmo worklet. Cada leitura inicia
+// uma nova janela de picos sem transportar as amostras para a UI.
+float ibifx_take_peak(WebEngine* engine, int output) noexcept
+{
+    if (!engine) return 0;
+    auto& peak = output ? engine->outputPeak : engine->inputPeak;
+    const float percent = std::min(100.f, peak * 100.f);
+    peak = 0;
+    return percent;
 }
 
 int ibifx_set_parameter(WebEngine* engine, int item, int control, float value) noexcept
 {
-    if (!engine || item < 0 || static_cast<std::size_t>(item) >= engine->bindings.size() || control < 0 || !std::isfinite(value)) return 0;
-    const auto& controls = engine->bindings[item].controls;
-    if (static_cast<std::size_t>(control) >= controls.size()) return 0;
-    const auto& binding = controls[control];
-    binding.parameter->setValue(std::clamp(value, binding.minimum, binding.maximum));
-    return 1;
+    return engine && engine->rig.parameter(item, control, value);
 }
 
 int ibifx_set_bypassed(WebEngine* engine, int item, int bypassed) noexcept
 {
-    if (!engine || item < 0 || static_cast<std::size_t>(item) >= engine->bindings.size()) return 0;
-    const auto& binding = engine->bindings[item];
-    for (std::size_t i = 0; i < binding.count; ++i) engine->chain.setBypassed(binding.first + i, bypassed != 0);
-    return 1;
+    return engine && engine->rig.bypass(item, bypassed != 0);
 }
 
-void ibifx_set_gain_db(WebEngine* engine, float value) noexcept
+int ibifx_set_solo(WebEngine* engine, int item, int on) noexcept
 {
-    if (engine && std::isfinite(value)) engine->inputGain->setValue(std::pow(10.0f, std::clamp(value, -24.0f, 12.0f) / 20.0f));
+    return engine && engine->rig.solo(item, on != 0);
 }
-void ibifx_set_output_db(WebEngine* engine, float value) noexcept
+
+int ibifx_is_solo(const WebEngine* engine, int item) noexcept
 {
-    if (engine && std::isfinite(value)) engine->outputGain->setValue(std::pow(10.0f, std::clamp(value, -24.0f, 12.0f) / 20.0f));
+    return engine && engine->rig.soloed(item);
 }
-void ibifx_set_low_cut_hz(WebEngine* engine, float value) noexcept
+
+int ibifx_set_bypass_policy(WebEngine* engine, int mode, int seconds) noexcept
 {
-    if (engine && std::isfinite(value)) engine->lowCut->setValue(std::clamp(value, 20.0f, 250.0f));
+    return engine && engine->rig.policy(mode, seconds);
+}
+
+int ibifx_set_gain_db(WebEngine* engine, float value) noexcept
+{
+    return engine && engine->rig.master(0, value);
+}
+int ibifx_set_low_cut_hz(WebEngine* engine, float value) noexcept
+{
+    return engine && engine->rig.master(1, value);
+}
+int ibifx_set_output_db(WebEngine* engine, float value) noexcept
+{
+    return engine && engine->rig.master(2, value);
+}
+
+int ibifx_save_scene(WebEngine* engine, int index, int ms) noexcept
+{
+    return engine && engine->rig.saveScene(index, ms);
+}
+int ibifx_set_scene(WebEngine* engine, int index) noexcept
+{
+    return engine && engine->rig.setScene(index);
+}
+unsigned ibifx_scene_mask(const WebEngine* engine) noexcept
+{
+    return engine ? engine->rig.sceneMask() : 0;
+}
+// Cenas salvas, para gravar o preset. Chamada do domínio de controle.
+const char* ibifx_scenes_json(WebEngine* engine) noexcept
+{
+    if (!engine) return nullptr;
+    try
+    {
+        engine->scenesJson = engine->rig.scenesJson().dump();
+        return engine->scenesJson.c_str();
+    }
+    catch (...) { return nullptr; }
+}
+float ibifx_master_value(const WebEngine* engine, int index) noexcept
+{
+    return engine ? engine->rig.masterValue(index) : 0;
+}
+float ibifx_parameter_value(const WebEngine* engine, int item, int control) noexcept
+{
+    return engine ? engine->rig.value(item, control) : 0;
+}
+int ibifx_is_bypassed(const WebEngine* engine, int item) noexcept
+{
+    return engine && engine->rig.bypassed(item);
+}
+int ibifx_pending(const WebEngine* engine) noexcept
+{
+    return engine ? static_cast<int>(engine->chain.pendingCommandCount()) : 0;
 }
 }

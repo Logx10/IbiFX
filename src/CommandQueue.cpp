@@ -15,6 +15,17 @@ CommandQueue::CommandQueue(std::size_t capacity)
     m_slots.resize(capacity + 1);
 }
 
+void CommandQueue::reserve(std::size_t minimum)
+{
+    if (minimum <= capacity()) return;
+    std::vector<Command> larger(minimum + 1);
+    std::size_t count = 0;
+    while (pop(larger[count])) ++count;
+    m_slots.swap(larger);
+    m_readIndex.store(0);
+    m_writeIndex.store(count);
+}
+
 bool CommandQueue::push(const Command& command)
 {
     const std::size_t write = m_writeIndex.load(std::memory_order_relaxed);
@@ -37,6 +48,22 @@ bool CommandQueue::push(const Command& command)
     return true;
 }
 
+bool CommandQueue::pushBatch(std::span<const Command> commands)
+{
+    // Só este produtor ocupa vagas. Durante a cópia o consumidor pode
+    // liberar mais, mas nunca avançará além do índice publicado.
+    if (commands.size() > capacity() - size())
+        return false;
+    auto write = m_writeIndex.load(std::memory_order_relaxed);
+    for (const auto& command : commands)
+    {
+        m_slots[write] = command;
+        write = (write + 1) % m_slots.size();
+    }
+    m_writeIndex.store(write, std::memory_order_release);
+    return true;
+}
+
 bool CommandQueue::pop(Command& outCommand)
 {
     const std::size_t read = m_readIndex.load(std::memory_order_relaxed);
@@ -53,6 +80,11 @@ bool CommandQueue::pop(Command& outCommand)
     m_readIndex.store((read + 1) % m_slots.size(), std::memory_order_release);
 
     return true;
+}
+
+void CommandQueue::discardPending()
+{
+    m_readIndex.store(m_writeIndex.load(std::memory_order_acquire), std::memory_order_release);
 }
 
 bool CommandQueue::empty() const

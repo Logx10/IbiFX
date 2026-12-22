@@ -93,10 +93,13 @@ public:
 
     const char* name() const override;
 
+    double tailSilenceSeconds() const override;
+
     // Aloca o buffer circular para o maior atraso possível neste sample rate.
     void prepare(double sampleRate, int blockSize) override;
 
-    // Zera o conteúdo do buffer e a posição de escrita, silenciando o eco.
+    // Invalida o histórico e volta ao início, silenciando o eco.
+    void startSceneRamp(int samples) override;
     void reset() override;
 
     // Aplica o eco a todas as amostras do buffer.
@@ -120,6 +123,7 @@ public:
 private:
     std::vector<float> m_circular;
     std::size_t m_writePosition = 0;
+    std::size_t m_validSamples = 0;
     double m_sampleRate = 0.0;
 
     SmoothedValue m_smoothedFeedback;

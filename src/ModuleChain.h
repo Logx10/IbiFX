@@ -1,13 +1,18 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <span>
 #include <vector>
 
 #include "AudioModule.h"
+#include "Bypass.h"
 #include "CommandQueue.h"
+#include "FixedDelay.h"
+#include "SmoothedValue.h"
 
+struct Scene;
 class ParallelMarker;
 
 // ModuleChain — uma cadeia linear de módulos, montada em tempo de execução.
@@ -52,10 +57,10 @@ class ParallelMarker;
 // antes de tocar em qualquer amostra. Ninguém espera por ninguém, e a
 // estrutura só muda em um ponto conhecido do ciclo.
 //
-// Isso cobre ajustar parâmetro, ligar bypass e resetar — o que basta para
-// tocar. Trocar a montagem da cadeia com o áudio rodando exigirá construir a
-// cadeia nova fora e trocá-la por ponteiro atômico, e isso fica para quando
-// houver um dispositivo de áudio de verdade do outro lado.
+// Isso cobre ajustar parâmetro, ligar bypass e resetar. O LiveEngine usa
+// RigTransition para preparar outra montagem e misturar as duas em uma
+// transição, sem mover a cadeia que está em uso.
+//
 // CAMINHOS PARALELOS
 // A fila aceita marcadores (ParallelMarker.h) que abrem um trecho de
 // caminhos paralelos — vários amps, cada um com a sua caixa:
@@ -67,13 +72,25 @@ class ParallelMarker;
 // num acumulador, com o volume e a fase do marcador que o abriu. Depois do
 // Merge a fila segue com a soma. A lista continua plana: índices, presets e
 // MIDI não sabem que existem caminhos.
-// processStereo() mantém as somas L/R separadas depois do Merge. Os módulos
-// posteriores usam estado independente por canal. Um novo Split reduz L/R
-// a mono antes de abrir outros caminhos.
+// processStereo() mantém as somas L/R separadas depois do Merge, ou depois de
+// um efeito estéreo (AudioModule::isStereo) fora de um trecho paralelo. Os
+// módulos posteriores usam estado independente por canal. Um novo Split
+// reduz L/R a mono antes de abrir outros caminhos; dentro dele, um efeito
+// estéreo usa a sua saída mono.
 //
 // Estrutura malformada não quebra o áudio: Branch ou Merge sem um Split
 // aberto são ignorados, um Split dentro de outro trecho é tratado como
 // Branch (não há aninhamento), e um trecho sem Merge fecha no fim da fila.
+//
+// LATÊNCIA DECLARADA
+// Cada caminho de um trecho paralelo é atrasado até igualar o caminho mais
+// longo do trecho, antes da soma: um amp sobreamostrado e um caminho limpo
+// chegam juntos ao Merge. Um módulo com latência em bypass passa o sinal
+// seco atrasado pelo mesmo valor, inclusive durante a rampa do bypass. Assim
+// a latência da cadeia não muda com bypass, mudo ou solo, e o alinhamento
+// é calculado uma vez, no domínio de controle. Só entra o que cada módulo
+// declara em latencySamples(): o tempo de voo de uma IR, ecos e outros
+// atrasos acústicos ficam como estão. Ver docs/latency-compensation.md.
 class ModuleChain
 {
 public:
@@ -86,7 +103,7 @@ public:
         virtual void observe(std::size_t position, std::span<const float> samples) = 0;
     };
 
-    ModuleChain() = default;
+    ModuleChain() { m_output.snapTo(1.0f); }
 
     // NEM COPIÁVEL NEM MOVÍVEL, DE PROPÓSITO
     // A fila de comandos contém índices atômicos que a thread de áudio pode
@@ -104,6 +121,10 @@ public:
     ModuleChain(ModuleChain&&) = delete;
     ModuleChain& operator=(ModuleChain&&) = delete;
 
+    // O dono chama no domínio de controle ao iniciar e depois de parar
+    // o dispositivo. Impede edições que invalidariam referências em uso.
+    void setRealtimeActive(bool active);
+
     // Acrescenta um módulo ao fim da cadeia e assume a posse dele.
     void add(std::unique_ptr<AudioModule> module);
 
@@ -116,8 +137,16 @@ public:
     // Esvazia a cadeia, destruindo todos os módulos.
     void clear();
 
+    // Troca a posse de duas montagens paradas. Antes de tocar de novo,
+    // prepare() deve dimensionar os buffers para o dispositivo de destino.
+    void swapModules(ModuleChain& other);
+
     // Quantidade de módulos na cadeia.
     std::size_t size() const;
+    // Atraso declarado da entrada à saída. Soma a série e usa o caminho
+    // mais longo de cada trecho, contando módulos em bypass e caminhos
+    // mudos. Muda só com a estrutura ou com prepare().
+    std::size_t latencySamples() const;
 
     // Verdadeiro quando a cadeia não tem módulo nenhum.
     bool empty() const;
@@ -128,28 +157,56 @@ public:
     AudioModule& moduleAt(std::size_t index);
     const AudioModule& moduleAt(std::size_t index) const;
 
-    // Liga ou desliga o bypass de uma posição.
+    // Ajuste direto só com acesso exclusivo. Ao vivo, use a fila.
     void setBypassed(std::size_t index, bool bypassed);
 
-    // Informa se a posição está em bypass.
+    // Estado efetivo publicado pelo áudio, sem antecipar comandos na fila.
     bool isBypassed(std::size_t index) const;
+
+    // Política de sessão. A thread de áudio lê uma cópia por bloco.
+    void setBypassSettings(BypassSettings settings);
+    BypassSettings bypassSettings() const { return m_settings.load(std::memory_order_relaxed); }
+
+    // Uso exclusivo do áudio na transição entre presets. A rampa atenua
+    // a entrada do primeiro efeito com cauda. Depois só roda o trecho final.
+    struct TailRoute
+    {
+        std::size_t first = 0;
+        bool stereo = false;
+        double silenceSeconds = 0;
+    };
+    TailRoute tailRoute();
+    void processTail(std::vector<float>& left, std::vector<float>* right,
+                     const TailRoute& route, std::span<const float> gains = {});
 
     // Repassa o sample rate e o tamanho de bloco a todos os módulos, dando a
     // cada um a chance de alocar o que precisar. Deve ser chamada antes do
     // primeiro process(), e de novo sempre que o dispositivo de áudio mudar.
-    void prepare(double sampleRate, int blockSize);
+    // maxFrames reserva a folga do driver também nos caminhos paralelos.
+    void prepare(double sampleRate, int blockSize, std::size_t maxFrames = 0);
 
     // Descarta o estado acumulado de todos os módulos, inclusive os que estão
     // em bypass — um eco parado não deve ressurgir ao religar o módulo.
     void reset();
 
+    // Controle. Valida e publica todos os alvos ou recusa a cena inteira.
+    bool pushScene(const Scene& snapshot);
+    bool isSolo(std::size_t index) const;
+    float outputDb() const { return m_outputDb.load(std::memory_order_relaxed); }
+    void setInitialOutput(float db);
+
     // Deposita um comando para ser aplicado no próximo bloco.
     //
     // Chamada do domínio de controle (UI). Devolve false se a fila estiver
-    // cheia, sem bloquear — bloquear aqui poderia travar quem chama, e a
-    // decisão do que fazer (tentar de novo, descartar, avisar) é de quem
-    // chama.
+    // cheia ou o valor não for finito. Cabe ao produtor tratar a recusa.
     bool pushCommand(const Command& command);
+
+    // Restaura uma receita completa na mesma fronteira de bloco.
+    bool pushParameterBatch(std::span<const Command> commands);
+
+    // Parâmetros e bypass na mesma fronteira de bloco. Serve a um
+    // equipamento cujos módulos não são contíguos, como um amp com loop.
+    bool pushCommandBatch(std::span<const Command> commands);
 
     // Comandos pendentes da UI, ainda não aplicados.
     std::size_t pendingCommandCount() const;
@@ -192,22 +249,59 @@ private:
     struct Slot
     {
         std::unique_ptr<AudioModule> module;
-        bool bypassed = false;
+        // O vetor só move slots com o áudio parado. Durante a reprodução
+        // todos os acessos a este campo passam pela mesma atomic_ref.
+        alignas(std::atomic_ref<bool>::required_alignment) mutable bool bypassed = false;
+
+        bool isBypassed() const
+        {
+            return std::atomic_ref<bool>(bypassed).load(std::memory_order_relaxed);
+        }
+
+        void setBypassed(bool value)
+        {
+            std::atomic_ref<bool>(bypassed).store(value, std::memory_order_relaxed);
+        }
 
         // Não-nulo se o módulo é um marcador de caminhos paralelos.
         // Descoberto uma vez, no add(), para o process() não precisar de
         // dynamic_cast a cada bloco.
         ParallelMarker* marker = nullptr;
         std::unique_ptr<AudioModule> rightModule;
+        BypassState bypass;
+        // Num marcador que abre caminho: o atraso que falta até o caminho
+        // mais longo do trecho.
+        FixedDelay laneDelay{};
+        // Num módulo com latência: o sinal seco do bypass, por canal.
+        FixedDelay dryLeft{}, dryRight{};
     };
+
+    // Recalcula atrasos e latência depois de mudar estrutura ou taxa.
+    void updateAlignment();
+    std::atomic<std::size_t> m_latency{0};
 
     // Fecha o caminho em andamento: soma buffer em m_laneSum com o volume
     // do marcador que o abriu (ou nada, se ele estiver em bypass).
-    void finishLane(const std::vector<float>& buffer, bool stereo);
-    void processImpl(std::vector<float>& buffer, std::vector<float>* right, Observer* observer);
+    void finishLane(std::vector<float>& buffer, bool stereo);
+    void processImpl(std::vector<float>& buffer, std::vector<float>* right, Observer* observer,
+                     const TailRoute* route = nullptr, std::span<const float> gains = {});
+    void renderSlot(Slot& slot, std::vector<float>& left, std::vector<float>* right, BypassSettings settings);
+    void renderBypass(Slot& slot, std::vector<float>& left, std::vector<float>* right);
+    bool sectionHasSolo(std::size_t first) const;
+    std::atomic<float> m_outputDb{0};
+    SmoothedValue m_output;
+    void consumeCommands();
+
+    double m_sampleRate = 0;
+    std::atomic<BypassSettings> m_settings{BypassSettings{}};
+    std::vector<float> m_effectLeft, m_effectRight;
 
     // Aplica um comando à cadeia. Chamada só de dentro do process().
     void applyCommand(const Command& command);
+
+    void requireStopped() const;
+    void discardPendingCommands();
+    bool m_realtimeActive = false; // acessado apenas pelo controle
 
     std::vector<Slot> m_slots;
 
@@ -222,8 +316,11 @@ private:
     // O caminho em andamento dentro de um process(): o marcador que o
     // abriu, e se ele está mudo (marcador em bypass).
     ParallelMarker* m_openLane = nullptr;
+    Slot* m_openLaneSlot = nullptr;
     bool m_openLaneMuted = false;
 
+    // Rascunho exclusivo do produtor de controle, reservado antes do áudio.
+    std::vector<Command> m_sceneBatch;
     CommandQueue m_commands;
     CommandQueue m_midiCommands;
 };

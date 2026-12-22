@@ -49,8 +49,9 @@ não foram aplicados ou executados.
   Restaurar controles repõe os valores do catálogo e a vista inicial.
 - `gear.css` organiza editor central, biblioteca lateral e cadeia inferior.
   A aplicação ocupa `100dvh`, sem rolagem vertical na página ou nos painéis.
-  Biblioteca e parâmetros usam paginação; a cadeia usa React Flow com zoom e
-  enquadramento. O botão Controles abre uma
+  Biblioteca e parâmetros usam paginação. A cadeia é um quadro fixo, como uma
+  pedaleira: sem zoom e sem rolar com o mouse; ela encolhe para caber no
+  painel (até 55%, depois rola na horizontal). O botão Controles abre uma
   faixa de edição dentro da área fixa; não desloca a cadeia ou o transporte.
   Em telas estreitas, Biblioteca abre sobre o editor e pode ser fechada.
 - `useElementSize.ts` observa as áreas disponíveis com ResizeObserver. A arte
@@ -59,21 +60,34 @@ não foram aplicados ou executados.
   desconectada ao desmontar o componente.
 
 As imagens grandes só são requisitadas ao exibir o equipamento correspondente.
-As miniaturas usam carregamento tardio. `@xyflow/react` organiza a cadeia.
+As miniaturas usam carregamento tardio. `chainLayout.ts` calcula onde fica
+cada bloco e cada ponto de inserção; `ChainCanvas.tsx` desenha os blocos e
+as linhas (SVG em degrau, uma cor por caminho: A dourado, B laranja, C azul).
+Split, Caminho e Merge são pontos pequenos na linha. A barra à esquerda
+divide em caminhos, soma um caminho, move e remove.
 O arraste da biblioteca usa Pointer Events e uma miniatura que acompanha o
 ponteiro; ao soltar dentro da cadeia, a coordenada da tela é convertida para
-o espaço do React Flow. Isso determina a posição de inserção. Arrastar um nó
-reordena o mesmo array de instâncias que será enviado ao motor, preservando
-valores, bypass e arquivos. As setas oferecem a mesma ação pelo teclado.
-As licenças MIT do React Flow e do seu núcleo estão em `public/licenses`.
+a do quadro (descontando a escala). Isso determina a posição de inserção.
+Arrastar um bloco da cadeia mostra uma barra no ponto de entrada; um clique
+sem mover só seleciona. A cadeia e os botões não viram seleção de texto.
+Arrastar reordena o mesmo array de instâncias que será enviado ao motor,
+preservando valores, bypass e arquivos. As setas oferecem a mesma ação pelo
+teclado.
 
 ## Relação com o áudio
 
-Os 36 equipamentos podem ser adicionados à cadeia linear e processados pelo
-WASM real. A seleção de um card da coleção permite exploração visual; o botão
-**+** ou o arraste para a cadeia cria uma instância com identidade própria.
-Selecionar um pedal da cadeia abre a pedaleira completa. Duas ocorrências do
-mesmo modelo preservam valores, bypass e arquivos independentes.
+Os 36 equipamentos podem ser adicionados à cadeia e processados pelo WASM
+real. Um cartão da coleção abre a prévia visual. **Adicionar ao rig** ou o
+arraste para a cadeia cria uma instância com identidade própria. Na edição
+de um equipamento do rig, **Duplicar** copia seus ajustes para o fim da
+cadeia. Selecionar um pedal abre a pedaleira completa com posição, caminho e
+bypass de cada ocorrência. Duas ocorrências do mesmo modelo preservam
+valores, bypass e arquivos independentes.
+
+O módulo `workspace.ts` concentra a busca, paginação por seleção, localização
+na cadeia, cópia de instâncias e escala de arraste. Os [fluxos de uso do
+editor](usabilidade-amplitube.md) incluem a leitura de valores sobre a arte
+e o retorno ao rig depois de explorar a biblioteca.
 
 Adição, remoção e reordenação ficam disponíveis com o áudio parado. Parâmetros
 e bypass funcionam durante a reprodução. Há um limite de 16 equipamentos.

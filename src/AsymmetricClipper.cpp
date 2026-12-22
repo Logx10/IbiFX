@@ -92,7 +92,7 @@ void AsymmetricClipper::process(std::vector<float>& buffer)
             return (std::tanh(driveValue * (x + biasValue)) - centerOutput) / normalization;
         };
 
-        sample = m_oversampling ? m_oversampler.process(sample, curve) : curve(sample);
+        sample = m_oversampler.process(sample, curve);
 
         // O capacitor de saída remove o DC dinâmico que a assimetria gera
         // tocando — na taxa do motor, porque DC não tem o que serrilhar. O
@@ -109,16 +109,6 @@ void AsymmetricClipper::process(std::vector<float>& buffer)
     }
 }
 
-void AsymmetricClipper::setOversampling(bool enabled)
-{
-    m_oversampling = enabled;
-    m_oversampler.reset();
-}
-
-bool AsymmetricClipper::oversampling() const
-{
-    return m_oversampling;
-}
 
 void AsymmetricClipper::setDcBlocker(bool enabled)
 {

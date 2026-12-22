@@ -22,7 +22,7 @@ void testSilenceStaysSilent()
     std::vector<float> buffer = {0.0f, 0.0f, 0.0f};
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
     preamp.setDrive(3.0f);
     preamp.process(buffer);
@@ -41,7 +41,7 @@ void testOutputNeverLeavesRange()
     std::vector<float> buffer = {50.0f, -50.0f, 1000.0f, -1000.0f};
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
     preamp.setDrive(5.0f);
     preamp.process(buffer);
@@ -65,7 +65,7 @@ void testCascadeDiffersFromSingleStage()
     std::vector<float> buffer = {entrada};
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
     preamp.setDrive(drive);
     preamp.process(buffer);
@@ -92,14 +92,14 @@ void testLouderSignalIsRelativelyMoreCompressed()
     std::vector<float> forte = {0.5f};
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
     preamp.setDrive(1.0f);
 
     preamp.process(fraco);
 
     Preamp outroPreamp;  // instancia nova: nenhum estado de rampa compartilhado
-    outroPreamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    outroPreamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     outroPreamp.setInterstageFilter(false);
     outroPreamp.setDrive(1.0f);
     outroPreamp.process(forte);
@@ -121,13 +121,13 @@ void testHigherDriveSaturatesMore()
     std::vector<float> forte = {0.3f};
 
     Preamp preampSuave;
-    preampSuave.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preampSuave.setOversampling(1);  // curva pura, sem o atraso do filtro
     preampSuave.setInterstageFilter(false);
     preampSuave.setDrive(0.5f);
     preampSuave.process(suave);
 
     Preamp preampForte;
-    preampForte.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preampForte.setOversampling(1);  // curva pura, sem o atraso do filtro
     preampForte.setInterstageFilter(false);
     preampForte.setDrive(3.0f);
     preampForte.process(forte);
@@ -141,7 +141,7 @@ void testParameterRoundTrip()
     std::cout << "setter e getter\n";
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
 
     checkClose(preamp.drive(), 1.0f, "drive padrao e 1.0");
@@ -158,7 +158,7 @@ void testEmptyBufferDoesNotCrash()
     std::vector<float> buffer;
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
     preamp.process(buffer);
 
@@ -269,7 +269,7 @@ void testZeroBiasMatchesTheOldSymmetricCascade()
     std::vector<float> buffer = {entrada};
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
     preamp.setDrive(drive);
     preamp.process(buffer);
@@ -297,7 +297,7 @@ void testBiasMakesHalfCyclesAsymmetric()
         std::vector<float> buffer = {entrada};
 
         Preamp preamp;
-        preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+        preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
         preamp.setInterstageFilter(false);
         preamp.setDrive(1.0f);
         preamp.setBias(0.2f);
@@ -322,7 +322,7 @@ void testOutputStaysInRangeWithMaxBias()
     std::vector<float> buffer = {50.0f, -50.0f, 1000.0f, -1000.0f};
 
     Preamp preamp;
-    preamp.setOversampling(false);  // curva pura, sem o atraso do filtro
+    preamp.setOversampling(1);  // curva pura, sem o atraso do filtro
     preamp.setInterstageFilter(false);
     preamp.setDrive(5.0f);
     preamp.setBias(0.3f);

@@ -82,7 +82,13 @@ void testBlockBoundaries(const GearLibrary& library, const GearModel& amp)
     // Bypass da receita inteira: impede que um amp multi-módulo fique
     // parcialmente ligado por erro na seleção dos índices.
     for (std::size_t m = 0; m < one.size(); ++m) one.setBypassed(m, true);
-    check(render(one, source, 1) == source, amp.id + " bypass integral preserva entrada");
+    one.reset();
+    // O bypass mantém a latência declarada: sai a entrada, atrasada por ela.
+    std::vector<float> delayed(source.size(), 0.0f);
+    const std::size_t latency = one.latencySamples();
+    std::copy(source.begin(), source.end() - static_cast<std::ptrdiff_t>(latency),
+              delayed.begin() + static_cast<std::ptrdiff_t>(latency));
+    check(render(one, source, 1) == delayed, amp.id + " bypass integral preserva entrada atrasada");
 }
 
 void testMasterChangesPowerDrive(const GearLibrary& library)

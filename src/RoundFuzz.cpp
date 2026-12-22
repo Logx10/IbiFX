@@ -57,7 +57,7 @@ const char* RoundFuzz::name() const
 void RoundFuzz::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
-    const double internalRate = rate * Oversampler::kFactor;
+    const double internalRate = rate * m_oversampler.factor();
     // Equivalentes de Euler implícito para os três capacitores do circuito.
     m_inputCapResistance = 1.0 / (internalRate * 2.2e-6);
     m_bypassCapConductance = internalRate * 20e-6;

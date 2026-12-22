@@ -155,11 +155,18 @@ No terminal, `--nam` seleciona o mesmo ampli para uso ao vivo ou offline:
 ```
 
 O preset guarda o caminho do `.nam`, mas não incorpora o arquivo. Se ele for
-movido ou removido, será preciso escolhê-lo novamente. Modelos sem suporte a
-conversão interna de taxa exigem que a taxa do áudio corresponda à taxa em
-que foram treinados; o IbiFX informa o conflito em vez de tocar em taxa
-incorreta. O desktop usa 48 kHz; no processamento offline, a taxa vem do WAV
-de entrada. O motor é preparado fora da thread de áudio. A primeira configuração
+movido ou removido, será preciso escolhê-lo novamente. O arquivo é conferido
+antes de chegar ao core: um `.nam` malformado é recusado com o motivo, e o
+modelo anterior continua tocando. Um modelo treinado numa taxa diferente da
+do áudio roda na taxa dele, com conversão na entrada e na saída e atraso
+declarado. `--nam-info` confere um arquivo e mede o custo dele:
+
+```sh
+./build/ibifx --nam-info /caminho/para/captura.nam 44100 128
+```
+
+Veja [Modelos NAM](docs/nam.md). O motor é preparado fora da thread de
+áudio. A primeira configuração
 do CMake baixa o core e o Eigen; o código do core usa a licença MIT
 ([texto incluído](third_party/NEURAL_AMP_MODELER_CORE_LICENSE)). Os avisos de
 licença do Eigen e do JSON também estão em `third_party/`.
@@ -192,11 +199,20 @@ use Major e Jubilee em duas pistas mono que recebem a mesma DI. O preset Dual
 entrega os dois caminhos em L/R na mesma pista estéreo; o controle Ø dessa
 pista inverte os dois lados juntos.
 
+### Cenas no desktop
+
+Abra **Biblioteca → Presets → Quatro Cenas** e use as teclas **1 a 4**
+para alternar entre Clean, Crunch, High Gain e Solo. Em **Biblioteca → Cenas**,
+escolha **Gravar em**, capture o som atual e salve o preset. As cenas
+compartilham os equipamentos e seus arquivos de NAM e IR.
+O [guia de cenas](docs/scenes.md) detalha as rampas e o controle por MIDI.
+
 ### Mixer de amps e cabinets
 
 No desktop, insira **Split** na cadeia e coloque um amp e um cabinet em cada
 caminho. O painel **Mixer L/R**, abaixo da cadeia, ajusta **Nível**,
-**Pan L/R**, **Ø 180°** (inversão de polaridade) e **Mudo** para cada caminho.
+**Pan L/R**, **Ø 180°** (inversão de polaridade), **Mudo** e **Solo** para cada
+caminho. O solo vale dentro do trecho entre Split e Merge. Mudo tem prioridade.
 Pan central mantém o som nos dois lados; L ou R envia o caminho só para o
 respectivo canal. Os controles também ficam no painel de cada marcador.
 Para combinar dois microfones do mesmo amp, coloque o amp antes do Split e
@@ -268,7 +284,7 @@ Output 1,00. Comece pelo padrão para um acabamento discreto.
 ```
 
 O efeito usa uma aproximação do acabamento de fita em gravação. A saturação
-é sobreamostrada em 4× e a cor é aplicada depois dela. Os fenômenos analógicos
+é sobreamostrada, em 4× por padrão, e a cor é aplicada depois dela. Os fenômenos analógicos
 que inspiram o efeito são descritos no [estudo de modelagem de fita](https://dafx.de/paper-archive/2019/DAFx2019_paper_3.pdf).
 
 ### Por que o filtro vem antes da distorção
@@ -528,6 +544,17 @@ Cada pacote contém o programa de terminal (`ibifx`), a interface gráfica
 a interface gráfica é um executável de linha de comando; os pacotes não são
 assinados nem notarizados.
 
+Na interface desktop, abra **Biblioteca → Presets** para escolher o rig
+e ajustar o **Crossfade** entre 10 e 30 ms. O padrão é 20 ms. A troca
+prepara os módulos em outra thread e mantém o dispositivo ligado. O botão
+**DSP** mostra o custo do processamento. Consulte [trocas de rig](docs/preset-transitions.md)
+e [medições](docs/dsp-benchmarks.md).
+
+No desktop e na web, abra **DSP → Bypass** para escolher Hard, Smooth ou
+Trails. O padrão Trails mantém as repetições de delay e a reverberação ao
+desligar o efeito. No desktop, **Caudas na troca de preset** é uma opção
+separada. Veja [bypass e caudas](docs/bypass.md).
+
 Na interface desktop, o seletor **Captador** ao lado dos medidores de entrada e
 saída aplica **Single → Humbucker** ou **Humbucker → Single** antes da cadeia de
 efeitos. **Original** desliga a conversão. O ajuste é global e não ocupa um
@@ -783,6 +810,14 @@ operacional: ele contém caminhos absolutos daquela máquina.
 
 ## Documentação
 
+- [Evolução do motor DSP](docs/plano-evolucao-dsp.md) e [progresso da implementação](docs/implementation-progress.md).
+- [Segurança de áudio em tempo real](docs/realtime-safety.md) e [medições do DSP](docs/dsp-benchmarks.md).
+- [Oversampling por módulo](docs/oversampling.md), [compensação de latência](docs/latency-compensation.md),
+  [gabinete com dois microfones](docs/dual-mic-cabinet.md), [modelos NAM](docs/nam.md) e
+  [distribuição web](docs/web-distribution.md).
+- [IbiFX Studio](docs/studio.md) — a interface React numa janela nativa, com o áudio em C++.
+- [Transposição](docs/transposicao.md) — afinar meio tom abaixo ou somar uma oitava, com medições.
+- [Efeitos estéreo](docs/efeitos-estereo.md) — chorus, ping-pong e hall que não cancelam em mono.
 - [Interface React e WebAssembly](docs/webassembly.md) — como compilar o áudio,
   executar a primeira tela React e estudar a ligação entre os controles e o DSP;
 - [Equipamentos Blender](docs/equipamentos-blender.md) — coleção visual de pedais, amps e gabinetes,

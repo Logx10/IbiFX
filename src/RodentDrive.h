@@ -3,11 +3,11 @@
 #include <array>
 
 #include "AudioModule.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
 // Estágio de ganho com realimentação do RAT2 LM308, seguido pelos diodos.
-class RodentDrive : public AudioModule
+class RodentDrive : public OversampledModule
 {
 public:
     RodentDrive();
@@ -20,7 +20,6 @@ private:
     void updateFeedback(float position);
     float processOversampled(float input);
 
-    Oversampler m_oversampler;
     SmoothedValue m_distortion;
     double m_inputCoefficient = 0.0;
     double m_inputLow = 0.0;

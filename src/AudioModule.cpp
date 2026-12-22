@@ -1,5 +1,7 @@
 #include "AudioModule.h"
 
+#include <algorithm>
+
 #include <stdexcept>
 
 void AudioModule::prepare(double, int)
@@ -72,4 +74,14 @@ void AudioModule::resetParameters()
     {
         parameter.reset();
     }
+}
+
+void AudioModule::processStereo(std::vector<float>& left, std::vector<float>& right)
+{
+    // Um módulo mono num par de canais: processa L e copia para R. A cadeia
+    // não chama isto (ela usa uma cópia do módulo por canal); serve a quem
+    // usar um módulo avulso.
+    // Copia só o que cabe: a thread de áudio não pode realocar R.
+    process(left);
+    std::copy_n(left.begin(), std::min(left.size(), right.size()), right.begin());
 }

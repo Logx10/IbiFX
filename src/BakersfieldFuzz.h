@@ -2,10 +2,10 @@
 
 #include "AudioModule.h"
 #include "CircuitMath.h"
-#include "Oversampler.h"
+#include "OversampledModule.h"
 #include "SmoothedValue.h"
 
-class BakersfieldFuzz : public AudioModule
+class BakersfieldFuzz : public OversampledModule
 {
 public:
     static constexpr float kDefaultVolume = 0.75f;
@@ -21,7 +21,6 @@ private:
     void updateDepth(float position);
     float processSample(float input);
 
-    Oversampler m_oversampler;
     SmoothedValue m_depth, m_volume;
     circuit::Matrix m_linear{};
     circuit::Voltages m_nodes{};
