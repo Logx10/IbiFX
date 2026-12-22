@@ -152,6 +152,15 @@
 .chain-rail i { width: 22px; height: 1px; margin: 3px 0; background: #3a3a37; }
 .chain-rail .chain-remove { color: #e08a7c; }
 .chain-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+/* Em telas baixas (1366x768 tem ~160 px para a cadeia) a coluna de sete
+ * itens passava da altura e cortava o Remover. Em duas colunas ela cabe. */
+@media (max-height: 820px) {
+  .chain-panel { grid-template-columns: 78px minmax(0, 1fr); }
+  .chain-rail { display: grid; grid-template-columns: repeat(2, 32px); justify-content: center; align-content: start; gap: 5px; padding: 6px 0; }
+  .chain-rail .chain-count, .chain-rail i, .chain-rail .chain-remove { grid-column: 1 / -1; justify-self: center; }
+  .chain-rail .chain-remove { width: 69px; }
+  .chain-rail i { width: 60px; margin: 0; }
+}
 .chain-view { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; overflow-x: auto; overflow-y: hidden; border: 1px solid transparent; }
 .chain-view[data-drag-over='true'] { border-color: var(--gold); background: #1e2020; }
 .chain-view[data-dragging='true'], .chain-view[data-dragging='true'] * { cursor: grabbing !important; }
