@@ -233,7 +233,9 @@ int main()
         set(strip, "comp_makeup", 20.0f);
         set(strip, "comp_threshold", -60.0f);
         strip.prepare(kSampleRate, kBlock);
-        auto signal = sine(100.0, 0.1, 48000);
+        // Um múltiplo de kBlock: o laço abaixo lê blocos inteiros, e 48000 não
+        // é múltiplo de 256 (o último bloco lia 128 amostras além do fim).
+        auto signal = sine(100.0, 0.1, 48128);
         std::vector<float> block;
         float maxStep = 0.0f, prev = 0.0f;
         for (std::size_t start = 0; start < signal.size(); start += kBlock)
