@@ -11,19 +11,39 @@ const familyCharacter: Record<string, Character> = { Clean: 'Limpo', Crunch: 'Cr
 // lookup acha o equipamento pelo id (na tela, o catálogo; nos testes, uma tabela).
 export type GearLookup = (id: string) => { name: string; family: string; category: string } | undefined;
 
+// Pedal de drive ligado diz mais que o amp limpo por baixo dele.
+const driveCharacter: Record<string, Character> = { Overdrive: 'Crunch', 'Distorção': 'High gain', Distortion: 'High gain', Fuzz: 'High gain' };
+const rank: Character[] = ['Limpo', 'Crunch', 'High gain'];
+
 export function describePreset(name: string, text: string, lookup: GearLookup): PresetInfo {
-  const items: string[] = [];
+  const items: { id: string; modules: number }[] = [];
+  const bypassed: boolean[] = [];
   const scenes: string[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const item = /^item\s+(\S+)/.exec(line);
-    if (item) items.push(item[1]);
+    const item = /^item\s+(\S+)(?:\s+(\d+))?/.exec(line);
+    if (item) items.push({ id: item[1], modules: Number(item[2] ?? 1) });
+    const module = /^module\s+\S+\s+(\d)/.exec(line);
+    if (module) bypassed.push(module[1] === '1');
     const scene = /^scene\s.*"(.*)"\s*$/.exec(line);
     if (scene) scenes.push(scene[1]);
   }
-  const amp = items.map(lookup).find((gear) => gear?.category === 'Amplificadores');
+  // Um equipamento está ligado se algum dos seus módulos não está em bypass.
+  let first = 0;
+  const active = items.map((item) => {
+    const on = item.modules === 0 || bypassed.length < first + item.modules
+      || bypassed.slice(first, first + item.modules).some((off) => !off);
+    first += item.modules;
+    return on;
+  });
+  const gear = items.map((item) => lookup(item.id));
+  const amp = gear.find((entry) => entry?.category === 'Amplificadores');
   const found = new Set<Character>();
-  const family = amp && familyCharacter[amp.family];
-  if (family) found.add(family);
+  let level = amp ? familyCharacter[amp.family] : undefined;
+  for (const [i, entry] of gear.entries()) {
+    const drive = entry && active[i] ? driveCharacter[entry.family] : undefined;
+    if (drive && (!level || rank.indexOf(drive) > rank.indexOf(level))) level = drive;
+  }
+  if (level) found.add(level);
   // O nome diz mais que o amp: "Clean" num amp de high gain ainda é limpo.
   if (/\bclean\b|limpo/i.test(name)) found.add('Limpo');
   if (/\bcrunch\b/i.test(name)) found.add('Crunch');

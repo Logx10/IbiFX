@@ -158,7 +158,13 @@ async function exercise(engine, tick) {
       assert.ok(stats.overBudget >= 0 && stats.p95Ms >= 0);
       assert.equal(stats.failedBlocks, null);
     } else assert.equal(stats.failedBlocks, 0);
-    assert.deepEqual(session.readLevels(), { input: 0, output: 0 });
+    const levels = session.readLevels();
+    assert.deepEqual([levels.input, levels.output], [0, 0]);
+    // Loudness da saída: em silêncio, tudo no piso (abaixo de -70 LUFS).
+    if (levels.loudness) assert.ok(Object.values(levels.loudness).every((value) => Number.isFinite(value) && value < -70));
+    const bands = await session.readSpectrum();
+    assert.ok(Array.isArray(bands) && bands.length === 60 && bands.every(Number.isFinite));
+    session.resetLoudness();
     assert.equal(await session.saveScene(3), true);
     const scenes = await session.getScenes();
     assert.deepEqual(scenes.map((scene) => scene.index), [0, 3]);

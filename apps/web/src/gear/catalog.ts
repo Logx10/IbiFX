@@ -1,8 +1,11 @@
 import pedals from '../../../../assets/gear/serie-01/catalogo.json';
 import amplifiers from '../../../../assets/gear/serie-02/catalogo.json';
+import studio from '../../../../assets/gear/serie-03/catalogo.json';
+import mixing from '../../../../assets/gear/serie-04/catalogo.json';
 import engineCatalog from '../../public/audio/gear-catalog.json';
 import type { RigItem } from '../audio/rig';
 import type { LoopRules } from '../audio/routes';
+import type { RigRules } from '../audio/routing';
 import aliases from './visual-bindings.json';
 
 export type GearParameter = {
@@ -19,13 +22,19 @@ export type GearParameter = {
   travel?: number;
   asset?: string | string[];
   decorative?: boolean;
+  // Chave do controle na arte (PNG e GLB), quando difere da do motor.
+  visualKey?: string;
 };
 
 export type GearAsset = {
   id: string;
   name: string;
   family: string;
-  series: 'serie-01' | 'serie-02';
+  series: 'serie-01' | 'serie-02' | 'serie-03' | 'serie-04';
+  stereo?: boolean;
+  meter?: number[];
+  probe?: { index: number; parameters: string[] };
+  legacyOf?: string;
   category: 'Pedais' | 'Amplificadores' | 'Gabinetes' | 'Rack';
   requiresFile?: string;
   decorations?: GearParameter[];
@@ -38,6 +47,14 @@ export type GearAsset = {
   footWidth?: number;
   rockerCenter?: number[];
   unlitLeds: number[][];
+  // Visores da Série 04, em frações do quadro [x, y, largura, altura]:
+  // screen (gráfico do EQ), meterRect (redução de ganho) e display (LUFS).
+  screen?: number[];
+  meterRect?: number[];
+  display?: number[];
+  meterRangeDb?: number[];
+  // Ponteiro do VU: pivô em frações do quadro e ângulos CSS em graus.
+  needle?: { pivot: number[]; radius: number; minDeg: number; restDeg: number };
 };
 
 const visualCatalog: GearAsset[] = [
@@ -48,7 +65,23 @@ const visualCatalog: GearAsset[] = [
     statusLed: gear.ledCenter, ledDiameter: gear.ledWidth,
     rockerCenter: gear.rockerCenter ?? undefined, unlitLeds: [],
   })),
+  ...studio.map((gear): GearAsset => ({
+    ...gear, series: 'serie-03', category: gear.kind === 'pedal' ? 'Pedais' : 'Rack',
+    probe: gear.meter ? { index: gear.index, parameters: gear.controls.map(parameterKey) } : undefined,
+  })),
+  // Série 04: os visores são do motor ao vivo, não do medidor offline da
+  // Série 03 (sem probe: os índices locais 0 a 2 não são os de lá).
+  ...mixing.map((gear): GearAsset => ({ ...gear, series: 'serie-04', category: 'Rack' })),
 ];
+
+// O motor ainda aceita este ID em presets antigos. Mantemos seu endereço
+// de áudio e reutilizamos a geometria e o mapa de controles do pedal atual.
+const oldScreamer = 'stomp.green-screamer-808-circuit';
+const screamer = visualCatalog.find((gear) => gear.id === 'stomp.green-screamer');
+if (screamer && engineCatalog.some((model) => model.id === oldScreamer)) {
+  visualCatalog.push({ ...screamer, id: oldScreamer, legacyOf: screamer.id });
+}
+
 // A arte fornece geometria. Receita, faixas e valores vêm do mesmo WASM usado
 // no áudio, exportados por prepare:audio; não confiamos nos padrões do ZIP.
 export const gearCatalog: GearAsset[] = visualCatalog.map((gear) => {
@@ -58,13 +91,13 @@ export const gearCatalog: GearAsset[] = visualCatalog.map((gear) => {
   const used = new Set<GearParameter>();
   const controls = model.controls.map((control) => {
     const key = `${control.module}:${control.id}`;
-    const visualKey = names[gear.id]?.[key] ?? key;
+    const visualKey = names[gear.legacyOf ?? gear.id]?.[key] ?? key;
     const visual = gear.controls.find((entry) => parameterKey(entry) === visualKey);
     if (visual) used.add(visual);
-    return { ...visual, ...control, type: control.choices.length ? 'switch' : visual?.type ?? 'knob',
+    return { ...visual, ...control, visualKey, type: control.choices.length ? 'switch' : visual?.type ?? 'knob',
       choices: control.choices.length ? control.choices : null };
   });
-  return { ...gear, requiresFile: model.requires, controls,
+  return { ...gear, requiresFile: model.requires, stereo: (model as EngineModel).stereo === true, controls,
     decorations: gear.controls.filter((control) => !used.has(control)).map((control) => ({ ...control, decorative: true })) };
 });
 
@@ -84,6 +117,17 @@ export const loopRules: LoopRules = {
   loopable: (gearId) => loopFlags.get(gearId)?.loopable === true,
 };
 
+// Amp e caixa são lugares fixos da cadeia (audio/routing.ts). Os amps
+// limpos de alto-falante aberto pedem a 1×12; os outros, a 4×12 fechada.
+const engineCategory = new Map(engineCatalog.map((entry) => [entry.id, (entry as EngineModel).category]));
+const openBackAmps = new Set(['amp.american-clean', 'amp.tweed-59']);
+export const rigRules: RigRules = {
+  ...loopRules,
+  kindOf: (gearId) => engineCategory.get(gearId) === 'Amp' ? 'amp' : engineCategory.get(gearId) === 'Cabinet' ? 'cab' : 'other',
+  cabFor: (ampId) => engineCategory.get(ampId) !== 'Amp' || ampId === 'amp.nam' ? undefined
+    : openBackAmps.has(ampId) ? 'cab.factory.open-1x12' : 'cab.factory.brit-4x12',
+};
+
 // Equipamentos com curva sobreamostrada aceitam o modo 1×, 2×, 4× ou 8×.
 const oversampled = new Set(engineCatalog.filter((entry) => (entry as { oversampling?: boolean }).oversampling)
   .map((entry) => entry.id));
@@ -91,12 +135,10 @@ export const acceptsOversampling = (gearId: string) => oversampled.has(gearId);
 export const oversamplingFactors = [1, 2, 4, 8] as const;
 export const defaultOversampling = 4;
 
-// Receitas do motor ainda sem arte (delays e reverbs de rack, variações de
-// pedal, EQs, transposição). Entram pela biblioteca como cards de texto ou
-// por presets, e ganham um editor simples.
+// Uma receita futura sem geometria ainda pode usar o editor simples.
 export type PlainAsset = { id: string; name: string; category: string; family: string; description: string; stereo: boolean; controls: GearParameter[] };
 const libraryCategory: Record<string, string> = { Stomp: 'Pedais', Rack: 'Rack', EQ: 'Rack', Amp: 'Amplificadores', Cabinet: 'Gabinetes' };
-const familyNames: Record<string, string> = { Pitch: 'Transposição', Modulation: 'Modulação', Dynamics: 'Dinâmica',
+const familyNames: Record<string, string> = { Mixing: 'Mixagem', Pitch: 'Transposição', Modulation: 'Modulação', Dynamics: 'Dinâmica',
   Distortion: 'Distorção', Utility: 'Utilitário', Ambience: 'Ambiência', Saturation: 'Saturação' };
 type EngineModel = { id: string; name?: string; category?: string; family?: string; description?: string; stereo?: boolean };
 export const plainCatalog: PlainAsset[] = engineCatalog
@@ -131,7 +173,7 @@ export function createRigItem(gearId: string, instanceId: string = crypto.random
 }
 export const gearCategories = ['Todos', 'Amplificadores', 'Gabinetes', 'Pedais', 'Rack'] as const;
 
-// Só as imagens entram no frontend. A cena Blender e os GLBs são fontes de arte.
+// PNGs entram no bundle. Os GLBs vão comprimidos para models/ (vite.config.ts) e a cena Blender fica fora.
 const images = import.meta.glob<string>('../../../../assets/gear/serie-*/*.*/**/*.png', {
   eager: true, query: '?url', import: 'default',
 });
@@ -140,8 +182,17 @@ const sharedImages = import.meta.glob<string>('../../../../assets/gear/serie-*/_
 });
 
 export function gearImage(gear: GearAsset, name: string, shared = false) {
-  const path = `../../../../assets/gear/${gear.series}/${shared ? '_shared' : gear.id}/${name.replace(/\.png$/, '')}.png`;
+  const path = `../../../../assets/gear/${gear.series}/${shared ? '_shared' : gear.legacyOf ?? gear.id}/${name.replace(/\.png$/, '')}.png`;
   return (shared ? sharedImages : images)[path];
+}
+
+// Modelo 3D comprimido, servido ao lado da página (veja vite.config.ts).
+export function gearModelUrl(gear: GearAsset) {
+  return `models/${gear.legacyOf ?? gear.id}.glb.gz`;
+}
+
+export function gearThumbnail(gear: GearAsset) {
+  return gearImage(gear, gear.series === 'serie-02' ? 'preview' : 'thumb');
 }
 
 export function parameterKey(control: GearParameter) {

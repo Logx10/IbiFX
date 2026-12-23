@@ -51,6 +51,8 @@
 #include "SpringReverb.h"
 #include "SoftClipper.h"
 #include "TapeFinish.h"
+#include "StudioEQ.h"
+#include "StudioDynamics.h"
 #include "ToneStack.h"
 #include "Wah.h"
 #include "YellowDrive.h"
@@ -107,6 +109,9 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "IronheartMaster") return std::make_unique<IronheartMaster>();
     if (type == "ToneStack") return std::make_unique<ToneStack>();
     if (type == "GraphicEQ") return std::make_unique<GraphicEQ>();
+    if (type == "StudioEQ") return std::make_unique<StudioEQ>();
+    if (type == "StudioCompressor") return std::make_unique<StudioCompressor>();
+    if (type == "Maximizer") return std::make_unique<Maximizer>();
     if (type == "PowerAmp") return std::make_unique<PowerAmp>();
     if (type == "Cabinet") return std::make_unique<Cabinet>();
     if (type == "NamModel") return std::make_unique<NamModel>();

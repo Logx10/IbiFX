@@ -696,3 +696,110 @@ passou para a receita nova do Green Screamer, no formato 4.
 Validação: 69/69 no CTest Release, ASan+UBSan e TSan; 7/7 WASM; 87/87
 testes Node com `IBIFX_NATIVE_ENGINE` (82 sem ele, mais 1 pulado);
 typecheck, build e `verify:dist`.
+
+## 23/12/2026 · Série 03, modo 3D e zoom do painel
+
+- Arte da Série 03 (`assets/gear/serie-03`): os 14 equipamentos que eram
+  cards de texto (Transpositor, Oitava Abaixo, delays e reverbs de rack, os
+  três estéreo, Tape Finish, Output Limiter, High Pass e Tone Stack), com
+  PNGs, GLBs e a cena Blender. Os racks e EQs trazem um visor ao vivo: um
+  worker com cópia isolada do DSP mede a resposta a cada ajuste, fora da
+  thread de áudio. O ID antigo `stomp.green-screamer-808-circuit` usa a arte
+  do Green Screamer e não aparece mais duplicado na biblioteca.
+- Modo 3D no editor: o rig inteiro com os GLBs das três séries, knobs que
+  giram e controlam o som. Ver [Modo 3D e zoom do painel](modo-3d.md).
+- Zoom do painel 2D até 400 %, mirando os controles, com pinça e arrasto, e
+  valores em texto embaixo de cada controle. Resolve os knobs pequenos do
+  Ironheart 120.
+
+Validação: 89/89 testes Node com `IBIFX_NATIVE_ENGINE` (inclui
+`web-models`), typecheck, build e `verify:dist` (78 MB + 35 MB de modelos
+3D). Conferido no Chrome: 2D com zoom e valores, 3D com o preset Quatro
+Cenas, ajuste de knob, bypass pelo acionador e build de produção. O IbiFX
+Studio nativo foi recompilado com o pacote novo, mas o 3D ainda não foi
+aberto nele.
+
+## 23/12/2026 · Cadeia no estilo rack de estúdio
+
+- Amp e caixa são lugares fixos (`audio/routing.ts`). Eles não se arrastam
+  e só trocam de modelo: arrastando outro da biblioteca para cima, pelas
+  setas ▲▼ ao lado do nome ou pelo botão "Trocar no rig" da prévia. Trocar
+  o amp troca a caixa junto enquanto ela for a do par (1×12 aberta para os
+  amps limpos, 4×12 para os outros).
+- Quatro roteamentos prontos na barra da cadeia: uma linha, dois amps, um
+  amp em duas caixas e duas cadeias inteiras. Na linha única, as setas "→"
+  antes do amp e antes da caixa dividem ali. Cada caminho nasce com cópias
+  do amp e da caixa do caminho A, e um caminho novo também.
+- Arrastar um pedal abre espaço ao vivo onde ele vai entrar e acende os fios
+  do destino. Soltar fora da cadeia tira o pedal, e o bloco mostra
+  "Remover" antes de soltar. Esc cancela.
+- Tirar o Split, ou o caminho B quando só há dois, volta à linha única com
+  o caminho A. Presets antigos com trechos paralelos sem amp continuam
+  tocando como antes, sem ganhar amp.
+
+Validação: 92/92 testes Node (3 novos para roteamentos, lugares fixos e
+troca de modelo), typecheck, build e `verify:dist`. Conferido no Chrome:
+divisão antes do amp, pedal da biblioteca no caminho B, arraste com espaço
+ao vivo, remoção ao soltar fora, amp sobre amp e ▲▼.
+
+## 23/12/2026 · Presets de fábrica novos e Studio EQ
+
+- Studio EQ (`eq.studio`, `src/StudioEQ.*`): EQ de canal de mesa portado do
+  EQ 7-Band do SoundCraft (licença MIT em `third_party/`). Low Cut, Low,
+  Low Mid, Mid e High Mid com frequência e Q, High, High Cut e Level, com
+  rampas de ~20 ms. Aparece na biblioteca em Rack, como card de texto.
+- Os sete presets por música foram trocados por oito novos, pesquisados e
+  com fontes em `presets/factory/README.md`: Texas Pride Blues, Numb Sky
+  Lead, Streets Dotted Eighth, Brown Phase Rock, Puppets Thrash Rhythm, Teen
+  Spirit Grunge, Sandman Dual Amp (dois amps em paralelo) e Gravity Smooth
+  Clean. Todos terminam com Studio EQ e Output Limiter. O Quatro Cenas fica.
+- O gerador confere cada parâmetro contra o módulo real e iguala o volume
+  dos oito pelo Output do amp.
+
+Validação: `test_studio_eq` novo, 70/70 no CTest (com `factory_presets`
+atualizado), 92/92 testes Node com o WASM recompilado.
+
+## 23/12/2026 · Pós-produção do SoundCraft: medidor, gráfico do EQ e dinâmica
+
+- `OutputAnalyzer` (`src/OutputAnalyzer.*`), portado do medidor do
+  SoundCraft: loudness BS.1770 (Momentary, Short-term e Integrated em LUFS,
+  com gate), true peak com interpolação 4x e espectro em 60 bandas de 1/6
+  de oitava. Roda na saída do app (LiveEngine) e do navegador (WASM).
+  O rodapé mostra Short-term, Integrated e true peak; clicar zera.
+- Gráfico do Studio EQ: curva calculada na tela com as mesmas fórmulas do
+  motor e o espectro ao vivo por baixo. Os pontos arrastam frequência e
+  ganho; a roda do mouse e Alt+setas mudam o Q; setas no teclado também.
+- Studio Compressor (`rack.studio-compressor`) e Maximizer
+  (`rack.maximizer`), em `src/StudioDynamics.*`, portados da dinâmica do
+  SoundCraft: detecção estéreo ligada, compressão paralela e limitador
+  com 1,5 ms de antecipação.
+- Os oito presets agora terminam com Studio EQ → Studio Compressor →
+  Maximizer e saem todos em -18 LUFS.
+
+Validação: `test_studio_dynamics` novo (compressor, maximizer, LUFS, true
+peak e espectro), 71/71 no CTest, 94/94 testes Node (curva da tela contra o
+som do WASM, medidor no WASM e no contrato nativo), typecheck, build e
+`verify:dist`. No Chrome: gráfico, arraste do Mid e os editores novos, sem
+erros no console. O espectro e o LUFS com áudio ao vivo não foram vistos no
+navegador (pede microfone); estão cobertos pelos testes.
+
+## 23/12/2026 · Série 04: arte dos racks de pós-produção
+
+- `assets/gear/serie-04/`: Studio EQ (3U), Studio Compressor e Maximizer
+  (1U, L·R), com PNGs, GLBs, catálogo e a cena Blender. A base do
+  compressor sem ponteiro e o ponteiro em SVG vieram dos extras do pacote.
+- O gráfico do Studio EQ (curva arrastável e espectro ao vivo) passou a ser
+  desenhado no visor da arte (`screen`), sobre a grade pintada nela.
+- O ponteiro do VU do compressor e a barra de redução do Maximizer andam
+  com a redução de ganho real do motor: `takeGainReductionDb()` guarda o
+  maior valor entre duas leituras, e os medidores (`meters`) trazem
+  `reduction` por item, no app e no WASM. O visor de saída do Maximizer
+  mostra o LUFS de curto prazo e o true peak.
+- 3D: os GLBs entram no palco como os da Série 03; os visores ficam
+  apagados no 3D por enquanto.
+
+Validação: 71/71 no CTest, 95/95 testes Node (vínculos da arte com o motor,
+redução de ganho no WASM e raízes dos GLBs), typecheck, build e
+`verify:dist`. No Chrome: EQ com gráfico no visor e arraste girando os
+knobs da arte, ponteiro do compressor e barra/visor do Maximizer com
+leituras simuladas, 3D com os três racks, sem erros no console.

@@ -1,3 +1,5 @@
+#include <array>
+#include "StudioDynamics.h"
 #include "NativeHost.h"
 
 #include "LiveEngine.h"
@@ -409,8 +411,35 @@ struct NativeHost::Session
             return *index;
         }
         if (type == "meters")
+        {
+            const auto loud = live.analyzer().loudness();
+            // Redução de ganho dos compressores e limitadores de estúdio, por item.
+            Json reduction = Json::object();
+            for (std::size_t i = 0; i < rig->layout().size(); ++i)
+            {
+                float most = -1.0f;
+                for (const auto& [first, count] : rig->moduleRanges(i))
+                    for (std::size_t m = first; m < first + count; ++m)
+                        most = std::max(most, takeGainReductionDb(live.chain().moduleAt(m)));
+                if (most >= 0) reduction[rig->layout()[i].at("instanceId").get<std::string>()] = most;
+            }
             return {{"input", std::min(100.f, live.inputPeak() * 100)},
-                    {"output", std::min(100.f, live.outputPeak() * 100)}};
+                    {"output", std::min(100.f, live.outputPeak() * 100)},
+                    {"reduction", reduction},
+                    {"loudness", {{"momentary", loud.momentary}, {"shortTerm", loud.shortTerm},
+                                  {"integrated", loud.integrated}, {"truePeak", loud.truePeakDb}}}};
+        }
+        if (type == "spectrum")
+        {
+            std::array<float, OutputAnalyzer::kBands> bands{};
+            if (!live.analyzer().spectrum(bands)) return nullptr;
+            return Json(std::vector<float>(bands.begin(), bands.end()));
+        }
+        if (type == "resetLoudness")
+        {
+            live.analyzer().requestReset();
+            return true;
+        }
         if (type == "stats")
         {
             const auto stats = live.callbackStats();

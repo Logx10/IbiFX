@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "AudioSample.h"
+#include "OutputAnalyzer.h"
+#include "StudioDynamics.h"
 #include "RigBindings.h"
 
 namespace
@@ -29,6 +31,7 @@ struct WebEngine
           workRight(samples.size())
     {
         chain.prepare(sampleRate, maxFrames);
+        analyzer.prepare(sampleRate);
     }
 
     ModuleChain chain;
@@ -39,6 +42,8 @@ struct WebEngine
     // e right (R). work e workRight só mudam de tamanho dentro da reserva.
     std::vector<float> samples, right, work, workRight;
     float inputPeak = 0, outputPeak = 0;
+    OutputAnalyzer analyzer;
+    std::array<float, OutputAnalyzer::kBands> bands{};
 };
 }
 
@@ -133,8 +138,50 @@ int ibifx_process(WebEngine* engine, int frames) noexcept
         outputPeak = std::max({outputPeak, std::abs(left), std::abs(right)});
     }
     engine->outputPeak = outputPeak;
+    engine->analyzer.process(engine->samples.data(), engine->right.data(), count);
     return 1;
 }
+
+// Loudness da saída: 0 momentary, 1 short-term, 2 integrated (LUFS), 3 true peak (dBTP).
+float ibifx_loudness(const WebEngine* engine, int which) noexcept
+{
+    if (!engine) return OutputAnalyzer::kFloorDb;
+    const auto loudness = engine->analyzer.loudness();
+    switch (which)
+    {
+    case 0: return loudness.momentary;
+    case 1: return loudness.shortTerm;
+    case 2: return loudness.integrated;
+    default: return loudness.truePeakDb;
+    }
+}
+
+// Maior redução de ganho (dB) do item desde a leitura anterior; -1 se o
+// item não for um compressor ou limitador de estúdio.
+float ibifx_take_reduction(WebEngine* engine, int item) noexcept
+{
+    if (!engine || item < 0 || static_cast<std::size_t>(item) >= engine->rig.layout().size()) return -1.0f;
+    float most = -1.0f;
+    for (const auto& [first, count] : engine->rig.moduleRanges(static_cast<std::size_t>(item)))
+        for (std::size_t m = first; m < first + count; ++m)
+            most = std::max(most, takeGainReductionDb(engine->chain.moduleAt(m)));
+    return most;
+}
+
+void ibifx_reset_loudness(WebEngine* engine) noexcept
+{
+    if (engine) engine->analyzer.requestReset();
+}
+
+// Espectro em bandas de 1/6 de oitava (OutputAnalyzer::kBands valores em dB).
+const float* ibifx_spectrum(WebEngine* engine) noexcept
+{
+    if (!engine) return nullptr;
+    try { return engine->analyzer.spectrum(engine->bands) ? engine->bands.data() : nullptr; }
+    catch (...) { return nullptr; }
+}
+
+int ibifx_spectrum_bands() noexcept { return static_cast<int>(OutputAnalyzer::kBands); }
 
 // O consumidor e process() rodam no mesmo worklet. Cada leitura inicia
 // uma nova janela de picos sem transportar as amostras para a UI.

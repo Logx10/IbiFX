@@ -456,6 +456,16 @@ void addRack(std::vector<GearModel>& models)
     models.push_back(gear("rack.output-limiter", "Output Limiter", GearCategory::Rack, "Dynamics",
         "Proteção de saída que segura picos acima de 0 dBFS.",
         {module("Limiter")}));
+
+    // Pós-produção (ver StudioDynamics.h): compressor de mesa e o
+    // maximizador que fecha a cadeia com teto de pico.
+    models.push_back(gear("rack.studio-compressor", "Studio Compressor", GearCategory::Rack, "Dynamics",
+        "Compressor de mixagem com detecção estéreo ligada: segura a dinâmica sem mexer na imagem. Mix faz compressão paralela.",
+        {module("StudioCompressor")}));
+
+    models.push_back(gear("rack.maximizer", "Maximizer", GearCategory::Rack, "Dynamics",
+        "Limitador de masterização com antecipação: deixa o som mais alto e cheio sem passar do teto.",
+        {module("Maximizer")}));
 }
 
 void addEqualizers(std::vector<GearModel>& models)
@@ -477,6 +487,12 @@ void addEqualizers(std::vector<GearModel>& models)
                               control("Mid", 0, "mid", 0.0f, 1.0f),
                               control("Treble", 0, "treble", 0.0f, 1.0f),
                               control("Level", 1, "gain", 0.0f, 6.0f)};
+
+    // O EQ de canal de uma mesa (ver StudioEQ.h): o acabamento depois do
+    // cabinet e dos efeitos, como na mixagem.
+    models.push_back(gear("eq.studio", "Studio EQ", GearCategory::Equalizer, "Mixing",
+        "EQ de mesa de mixagem para o fim da cadeia: cortes de grave e agudo, prateleiras e três médios com frequência e largura ajustáveis.",
+        {module("StudioEQ")}));
 }
 
 // Os marcadores de caminhos paralelos, para até três amps com as suas

@@ -9,6 +9,7 @@
 #include "DiLooper.h"
 #include "RigTransition.h"
 #include "ModuleChain.h"
+#include "OutputAnalyzer.h"
 #include "PickupSimulator.h"
 #include "PracticeSession.h"
 #include "ReampRecorder.h"
@@ -105,6 +106,10 @@ public:
     // medidor que só sobe ficaria travado no maior pico de sempre.
     float inputPeak() const;
     float outputPeak() const;
+
+    // Loudness (LUFS), true peak e espectro da saída. Os valores se leem de
+    // qualquer thread; requestReset() zera o integrado no próximo bloco.
+    OutputAnalyzer& analyzer() { return m_analyzer; }
 
     // Informações do dispositivo negociado.
     double sampleRate() const;
@@ -216,4 +221,6 @@ private:
 
     std::atomic<float> m_inputPeak{0.0f};
     std::atomic<float> m_outputPeak{0.0f};
+
+    OutputAnalyzer m_analyzer;
 };

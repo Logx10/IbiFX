@@ -251,3 +251,82 @@ test('inserir prévia e duplicar preservam os ajustes da origem com edições in
   assert.equal(draft.values['0:input'], 3);
   assert.equal(draft.bypassed, false);
 });
+
+// Amp e caixa fixos, roteamentos prontos e troca de modelo no lugar.
+import { addRoutedLane, canDrag, removeFromRig, replaceGear, replaceTargets, routingOf, setRouting } from '../apps/web/src/audio/routing.ts';
+
+const rigRules = {
+  hasLoop: (id) => id.startsWith('amp.'), loopable: (id) => id.startsWith('stomp.'),
+  kindOf: (id) => id.startsWith('amp.') ? 'amp' : id.startsWith('cab.') ? 'cab' : 'other',
+  cabFor: (id) => id === 'amp.clean' ? 'cab.open' : id.startsWith('amp.') ? 'cab.closed' : undefined,
+};
+const unit = (instanceId, gearId, extra = {}) => ({ instanceId, gearId, values: { '0:gain': 0.7 }, bypassed: false, ...extra });
+const basic = () => [unit('drive', 'stomp.drive'), unit('amp', 'amp.lead'), unit('cab', 'cab.closed'), unit('rev', 'stomp.rev')];
+const kinds = (items) => items.map((entry) => entry.gearId.startsWith('route.') ? entry.gearId.slice(6) : entry.gearId.split('.')[1]);
+
+test('roteamentos prontos: dois amps, duas caixas e duas cadeias, com cópias do amp e da caixa', () => {
+  const single = basic();
+  assert.equal(routingOf(single, rigRules), 'single');
+  const amps = setRouting(single, 'amps', rigRules, make);
+  assert.deepEqual(kinds(amps), ['drive', 'split', 'lead', 'closed', 'branch', 'lead', 'closed', 'merge', 'rev']);
+  assert.equal(routingOf(amps, rigRules), 'amps');
+  assert.equal(amps[4].bypassed, false, 'o caminho B já toca');
+  assert.notEqual(amps[5].instanceId, 'amp');
+  assert.deepEqual(amps[5].values, { '0:gain': 0.7 }, 'a cópia leva os ajustes');
+  assert.equal(routeError(amps), null);
+
+  const full = setRouting(amps, 'full', rigRules, make);
+  assert.deepEqual(kinds(full), ['split', 'drive', 'lead', 'closed', 'branch', 'lead', 'closed', 'merge', 'rev']);
+  assert.equal(routingOf(full, rigRules), 'full');
+  assert.equal(full[5], amps[5], 'trocar entre os dois mantém o caminho B');
+  assert.deepEqual(setRouting(full, 'amps', rigRules, make), amps);
+
+  const cabs = setRouting(amps, 'cabs', rigRules, make);
+  assert.deepEqual(kinds(cabs), ['drive', 'lead', 'split', 'closed', 'branch', 'closed', 'merge', 'rev']);
+  assert.equal(routingOf(cabs, rigRules), 'cabs');
+  assert.deepEqual(setRouting(cabs, 'single', rigRules, make), single);
+  assert.equal(setRouting(single, 'single', rigRules, make), single);
+
+  const pedals = [unit('drive', 'stomp.drive')];
+  for (const mode of ['amps', 'cabs', 'full']) assert.equal(setRouting(pedals, mode, rigRules, make), pedals, 'sem amp não há divisão');
+  assert.equal(routingOf([gear('a'), make('route.split'), gear('b'), make('route.branch'), make('route.merge')], rigRules), 'custom');
+});
+
+test('amp e caixa são fixos: não se arrastam nem saem de um caminho, e um caminho novo repete os dois', () => {
+  const amps = setRouting(basic(), 'amps', rigRules, make);
+  assert.equal(canDrag(amps, 'amp', rigRules), false);
+  assert.equal(canDrag(amps, 'cab', rigRules), false);
+  assert.equal(canDrag(amps, 'drive', rigRules), true);
+  assert.equal(canDrag(amps, amps[1].instanceId, rigRules), false, 'marcador');
+  assert.equal(removeFromRig(amps, 'amp', rigRules), amps);
+  assert.equal(removeFromRig(amps, amps[6].instanceId, rigRules), amps);
+  assert.deepEqual(kinds(removeFromRig(amps, 'drive', rigRules)), kinds(amps).slice(1));
+  assert.deepEqual(removeFromRig(amps, amps[4].instanceId, rigRules), basic(), 'tirar o caminho B volta a uma linha');
+  assert.deepEqual(removeFromRig(amps, amps[1].instanceId, rigRules), basic(), 'tirar o Split fica com o caminho A');
+  assert.deepEqual(kinds(removeFromRig(basic(), 'amp', rigRules)), ['drive', 'closed', 'rev'], 'na linha única o amp pode sair');
+  const cabs = setRouting(basic(), 'cabs', rigRules, make);
+  assert.equal(removeFromRig(cabs, 'amp', rigRules), cabs, 'o amp que alimenta as caixas fica');
+
+  const three = addRoutedLane(amps, amps[1].instanceId, rigRules, make);
+  assert.deepEqual(kinds(three), ['drive', 'split', 'lead', 'closed', 'branch', 'lead', 'closed', 'branch', 'lead', 'closed', 'merge', 'rev']);
+  assert.equal(routingOf(three, rigRules), 'amps');
+  assert.equal(addRoutedLane(three, three[1].instanceId, rigRules, make), three, 'no máximo três caminhos');
+  assert.deepEqual(kinds(addRoutedLane(cabs, cabs[2].instanceId, rigRules, make)).slice(2, 8), ['split', 'closed', 'branch', 'closed', 'branch', 'closed']);
+});
+
+test('trocar o modelo no lugar: a caixa do par acompanha o amp e o loop segue quando dá', () => {
+  const rig = [unit('drive', 'stomp.drive'), unit('amp', 'amp.lead', { loop: [unit('dly', 'stomp.dly')] }), unit('cab', 'cab.closed')];
+  const clean = replaceGear(rig, 'amp', 'amp.clean', rigRules, make);
+  assert.deepEqual(kinds(clean.items), ['drive', 'clean', 'open']);
+  assert.equal(clean.items[1].instanceId, clean.id);
+  assert.deepEqual(clean.items[1].loop.map((entry) => entry.instanceId), ['dly']);
+  const custom = rig.map((entry) => entry.instanceId === 'cab' ? unit('cab', 'cab.v30') : entry);
+  assert.deepEqual(kinds(replaceGear(custom, 'amp', 'amp.clean', rigRules, make).items), ['drive', 'clean', 'v30'], 'caixa escolhida à mão fica');
+  const noLoop = replaceGear(rig, 'amp', 'nam.model', { ...rigRules, kindOf: (id) => id === 'nam.model' ? 'amp' : rigRules.kindOf(id) }, make);
+  assert.deepEqual(noLoop.items.map((entry) => entry.instanceId).slice(2), ['dly', 'cab'], 'sem loop, os efeitos ficam depois do amp');
+  assert.equal(replaceGear(rig, 'dly', 'stomp.chorus', rigRules, make).items[1].loop[0].gearId, 'stomp.chorus');
+  assert.equal(replaceGear(rig, 'dly', 'cab.open', rigRules, make).items, rig, 'o loop só aceita efeitos');
+  assert.equal(replaceGear(rig, 'amp', 'amp.lead', rigRules, make).items, rig);
+  assert.deepEqual(replaceTargets(rig, 'amp.clean', rigRules).map((entry) => entry.instanceId), ['amp']);
+  assert.deepEqual(replaceTargets(rig, 'stomp.chorus', rigRules), []);
+});

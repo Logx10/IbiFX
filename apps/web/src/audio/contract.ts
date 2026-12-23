@@ -4,7 +4,10 @@ import { routeError } from './routes.ts';
 export const defaultControls = { gain: -12, lowCut: 100, output: -6 };
 export type ControlId = keyof typeof defaultControls;
 export type Controls = typeof defaultControls;
-export type Levels = { input: number; output: number };
+// Loudness da saída (BS.1770): LUFS e true peak em dBTP. Abaixo de -70 é silêncio.
+export type Loudness = { momentary: number; shortTerm: number; integrated: number; truePeak: number };
+// reduction: redução de ganho (dB) de cada compressor ou limitador de estúdio, por instanceId.
+export type Levels = { input: number; output: number; loudness?: Loudness; reduction?: Record<string, number> };
 
 export type DspStats = {
   blocks: number;
@@ -117,6 +120,10 @@ export interface AudioSession {
   setScene(index: number): Promise<boolean>;
   requestStats(receive: (stats: DspStats) => void): void;
   readLevels(): Levels;
+  // Espectro da saída em bandas de 1/6 de oitava a partir de 20 Hz (dB).
+  readSpectrum(): Promise<number[] | null>;
+  // Zera o loudness integrado e o true peak.
+  resetLoudness(): void;
   stop(): Promise<void>;
   readonly tools: StudioTools | null;
   // Troca a cadeia sem fechar a sessão (só no app). Sem isto, a interface

@@ -139,6 +139,7 @@ void LiveEngine::prepareAll(double sampleRate, int blockSize)
     m_practiceSession.prepare(sampleRate);
     m_diLooper.prepare(sampleRate);
     m_tuner.prepare(sampleRate, blockSize);
+    m_analyzer.prepare(sampleRate);
 }
 
 void LiveEngine::setTunerEnabled(bool enabled)
@@ -470,6 +471,9 @@ void LiveEngine::processBlock(float* output,
             output[frame * channelCount + channel] = cleanAudioSample(mid + (channel % 2 == 0 ? -side : side));
         }
     }
+
+    // Loudness, true peak e espectro do que sai de fato (L e R do driver).
+    m_analyzer.process(output, channelCount > 1 ? output + 1 : nullptr, frames, channelCount);
 
     // Zera o que sobrou, se o driver pediu mais do que conseguimos processar.
     for (std::size_t frame = frames; frame < frameCount; ++frame)

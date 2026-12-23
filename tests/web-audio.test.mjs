@@ -69,6 +69,12 @@ test('envia controles, lê níveis e encerra a sessão uma única vez', async ()
   assert.equal(processors[0].messages.filter(({ type }) => type === 'meters').length, 1);
   processors[0].port.onmessage({ data: { type: 'meters', input: 25, output: 50 } });
   assert.deepEqual(session.readLevels(), { input: 25, output: 50 });
+  session.readLevels();
+  const loudness = { momentary: -14, shortTerm: -15, integrated: -16, truePeak: -1.2 };
+  processors[0].port.onmessage({ data: { type: 'meters', input: 25, output: 50, loudness } });
+  assert.deepEqual(session.readLevels(), { input: 25, output: 50, loudness });
+  session.resetLoudness();
+  assert.deepEqual(processors[0].messages.at(-1), { type: 'resetLoudness' });
   await session.stop();
   await session.stop();
   assert.equal(track.stopped, true);

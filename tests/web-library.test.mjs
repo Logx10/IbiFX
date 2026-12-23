@@ -13,6 +13,8 @@ const gear = {
   'amp.american-clean': { name: 'American Clean', family: 'Clean', category: 'Amplificadores' },
   'amp.brit-800': { name: 'Brit 800', family: 'High gain', category: 'Amplificadores' },
   'cab.factory.brit-4x12': { name: 'Brit 4x12', family: 'Caixa', category: 'Gabinetes' },
+  'stomp.green-screamer': { name: 'Green Screamer', family: 'Overdrive', category: 'Pedais' },
+  'stomp.orange-turbo': { name: 'Orange Turbo', family: 'Distorção', category: 'Pedais' },
 };
 const lookup = (id) => gear[id];
 
@@ -29,6 +31,12 @@ test('o leitor de preset acha amp, equipamentos, cenas e timbre sem montar o rig
   // O nome vale mais que o amp: "Clean" num amp de high gain também é limpo.
   assert.deepEqual(describePreset('Clean Brit', 'item amp.brit-800 4\n', lookup).characters, ['Limpo', 'High gain']);
   assert.deepEqual(describePreset('Vazio', '', lookup), { amp: null, items: 0, scenes: [], characters: [] });
+  // Pedal de drive ligado num amp limpo muda o timbre; em bypass, não.
+  const rig = (turbo) => 'item stomp.orange-turbo 1\nitem amp.american-clean 4\n'
+    + `module OrangeTurbo ${turbo ? 0 : 1}\nmodule BlackfacePreamp 0\nmodule Gain 0\nmodule PowerAmp 0\nmodule Gain 0\n`;
+  assert.deepEqual(describePreset('Grunge', rig(true), lookup).characters, ['High gain']);
+  assert.deepEqual(describePreset('Grunge', rig(false), lookup).characters, ['Limpo']);
+  assert.deepEqual(describePreset('Blues', 'item stomp.green-screamer 4\nitem amp.american-clean 4\n', lookup).characters, ['Crunch']);
 });
 
 test('a busca junta nome, amp, cena e timbre, com todas as palavras', () => {

@@ -1,0 +1,695 @@
+[
+  {
+    "index": 0,
+    "id": "eq.studio",
+    "key": "studio",
+    "name": "Studio EQ",
+    "kind": "rack",
+    "family": "Mixagem",
+    "W": 496,
+    "H": 280,
+    "w": 482,
+    "h": 268,
+    "d": 187,
+    "style": "studio-eq",
+    "cap": "ivory",
+    "base": "29323b",
+    "ink": "f4e8cf",
+    "accent": "e1bd81",
+    "light": "e3aa54",
+    "code": "EQ - 07",
+    "stereo": false,
+    "description": "Equalizador de mixagem com dois cortes, duas prateleiras e três bandas médias com largura ajustável.",
+    "statusLed": [
+      0.8891129,
+      0.125
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.22142857
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "lowCut",
+        "key": "0/lowCut",
+        "label": "Low Cut",
+        "max": 400.0,
+        "min": 20.0,
+        "module": 0,
+        "value": 20.0,
+        "x": -180,
+        "y": 11,
+        "size": 26,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.13709677,
+          0.53928571
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "lowFreq",
+        "key": "0/lowFreq",
+        "label": "Low Freq",
+        "max": 400.0,
+        "min": 40.0,
+        "module": 0,
+        "value": 100.0,
+        "x": -120,
+        "y": 11,
+        "size": 26,
+        "asset": "carmine",
+        "type": "knob",
+        "center": [
+          0.25806452,
+          0.53928571
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "lowGain",
+        "key": "0/lowGain",
+        "label": "Low",
+        "max": 15.0,
+        "min": -15.0,
+        "module": 0,
+        "value": 0.0,
+        "x": -120,
+        "y": 56,
+        "size": 26,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.25806452,
+          0.7
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "lowMidFreq",
+        "key": "0/lowMidFreq",
+        "label": "Low Mid Freq",
+        "max": 1000.0,
+        "min": 100.0,
+        "module": 0,
+        "value": 300.0,
+        "x": -60,
+        "y": 11,
+        "size": 26,
+        "asset": "tangerine",
+        "type": "knob",
+        "center": [
+          0.37903226,
+          0.53928571
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "lowMidGain",
+        "key": "0/lowMidGain",
+        "label": "Low Mid",
+        "max": 15.0,
+        "min": -15.0,
+        "module": 0,
+        "value": 0.0,
+        "x": -60,
+        "y": 56,
+        "size": 26,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.37903226,
+          0.7
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "lowMidQ",
+        "key": "0/lowMidQ",
+        "label": "Low Mid Q",
+        "max": 4.0,
+        "min": 0.3,
+        "module": 0,
+        "value": 1.0,
+        "x": -60,
+        "y": 101,
+        "size": 24,
+        "asset": "darkgold",
+        "type": "knob",
+        "center": [
+          0.37903226,
+          0.86071429
+        ],
+        "width": 0.05080645
+      },
+      {
+        "choices": null,
+        "id": "midFreq",
+        "key": "0/midFreq",
+        "label": "Mid Freq",
+        "max": 4000.0,
+        "min": 400.0,
+        "module": 0,
+        "value": 1200.0,
+        "x": 0,
+        "y": 11,
+        "size": 26,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.5,
+          0.53928571
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "midGain",
+        "key": "0/midGain",
+        "label": "Mid",
+        "max": 15.0,
+        "min": -15.0,
+        "module": 0,
+        "value": 0.0,
+        "x": 0,
+        "y": 56,
+        "size": 26,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.5,
+          0.7
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "midQ",
+        "key": "0/midQ",
+        "label": "Mid Q",
+        "max": 4.0,
+        "min": 0.3,
+        "module": 0,
+        "value": 1.0,
+        "x": 0,
+        "y": 101,
+        "size": 24,
+        "asset": "darkgold",
+        "type": "knob",
+        "center": [
+          0.5,
+          0.86071429
+        ],
+        "width": 0.05080645
+      },
+      {
+        "choices": null,
+        "id": "highMidFreq",
+        "key": "0/highMidFreq",
+        "label": "High Mid Freq",
+        "max": 10000.0,
+        "min": 1000.0,
+        "module": 0,
+        "value": 3500.0,
+        "x": 60,
+        "y": 11,
+        "size": 26,
+        "asset": "sage",
+        "type": "knob",
+        "center": [
+          0.62096774,
+          0.53928571
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "highMidGain",
+        "key": "0/highMidGain",
+        "label": "High Mid",
+        "max": 15.0,
+        "min": -15.0,
+        "module": 0,
+        "value": 0.0,
+        "x": 60,
+        "y": 56,
+        "size": 26,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.62096774,
+          0.7
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "highMidQ",
+        "key": "0/highMidQ",
+        "label": "High Mid Q",
+        "max": 4.0,
+        "min": 0.3,
+        "module": 0,
+        "value": 1.0,
+        "x": 60,
+        "y": 101,
+        "size": 24,
+        "asset": "darkgold",
+        "type": "knob",
+        "center": [
+          0.62096774,
+          0.86071429
+        ],
+        "width": 0.05080645
+      },
+      {
+        "choices": null,
+        "id": "highFreq",
+        "key": "0/highFreq",
+        "label": "High Freq",
+        "max": 16000.0,
+        "min": 2000.0,
+        "module": 0,
+        "value": 8000.0,
+        "x": 120,
+        "y": 11,
+        "size": 26,
+        "asset": "azure",
+        "type": "knob",
+        "center": [
+          0.74193548,
+          0.53928571
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "highGain",
+        "key": "0/highGain",
+        "label": "High",
+        "max": 15.0,
+        "min": -15.0,
+        "module": 0,
+        "value": 0.0,
+        "x": 120,
+        "y": 56,
+        "size": 26,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.74193548,
+          0.7
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "highCut",
+        "key": "0/highCut",
+        "label": "High Cut",
+        "max": 20000.0,
+        "min": 2000.0,
+        "module": 0,
+        "value": 20000.0,
+        "x": 180,
+        "y": 11,
+        "size": 26,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.86290323,
+          0.53928571
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "level",
+        "key": "0/level",
+        "label": "Level",
+        "max": 15.0,
+        "min": -15.0,
+        "module": 0,
+        "value": 0.0,
+        "x": 149,
+        "y": -79,
+        "size": 35,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.80040323,
+          0.21785714
+        ],
+        "width": 0.07409274
+      }
+    ],
+    "screen": [
+      0.26895161,
+      0.07821429,
+      0.45806452,
+      0.28642857
+    ]
+  },
+  {
+    "index": 1,
+    "id": "rack.studio-compressor",
+    "key": "studio-compressor",
+    "name": "Studio Compressor",
+    "kind": "rack",
+    "family": "Dinâmica",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "studio-comp",
+    "cap": "nickel",
+    "base": "213937",
+    "ink": "f4e8cf",
+    "accent": "88d7c0",
+    "light": "d89545",
+    "code": "SC - 08",
+    "stereo": true,
+    "description": "Compressor com detecção estéreo ligada e controle de mistura para compressão paralela.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "threshold",
+        "key": "0/threshold",
+        "label": "Threshold",
+        "max": 0.0,
+        "min": -60.0,
+        "module": 0,
+        "value": -18.0,
+        "x": -102,
+        "y": -2,
+        "size": 24.5,
+        "asset": "tangerine",
+        "type": "knob",
+        "center": [
+          0.29435484,
+          0.48
+        ],
+        "width": 0.05186492
+      },
+      {
+        "choices": null,
+        "id": "ratio",
+        "key": "0/ratio",
+        "label": "Ratio",
+        "max": 20.0,
+        "min": 1.0,
+        "module": 0,
+        "value": 3.0,
+        "x": -66,
+        "y": -2,
+        "size": 24.5,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.36693548,
+          0.48
+        ],
+        "width": 0.05186492
+      },
+      {
+        "choices": null,
+        "id": "attack",
+        "key": "0/attack",
+        "label": "Attack",
+        "max": 100.0,
+        "min": 0.1,
+        "module": 0,
+        "value": 10.0,
+        "x": -30,
+        "y": -2,
+        "size": 24.5,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.43951613,
+          0.48
+        ],
+        "width": 0.05186492
+      },
+      {
+        "choices": null,
+        "id": "release",
+        "key": "0/release",
+        "label": "Release",
+        "max": 1000.0,
+        "min": 10.0,
+        "module": 0,
+        "value": 150.0,
+        "x": 6,
+        "y": -2,
+        "size": 24.5,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.51209677,
+          0.48
+        ],
+        "width": 0.05186492
+      },
+      {
+        "choices": null,
+        "id": "knee",
+        "key": "0/knee",
+        "label": "Knee",
+        "max": 12.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 6.0,
+        "x": 42,
+        "y": -2,
+        "size": 24.5,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.58467742,
+          0.48
+        ],
+        "width": 0.05186492
+      },
+      {
+        "choices": null,
+        "id": "makeup",
+        "key": "0/makeup",
+        "label": "Makeup",
+        "max": 24.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.0,
+        "x": 78,
+        "y": -2,
+        "size": 24.5,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.65725806,
+          0.48
+        ],
+        "width": 0.05186492
+      },
+      {
+        "choices": null,
+        "id": "detectorHp",
+        "key": "0/detectorHp",
+        "label": "Detector HP",
+        "max": 300.0,
+        "min": 20.0,
+        "module": 0,
+        "value": 80.0,
+        "x": 114,
+        "y": -2,
+        "size": 24.5,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.72983871,
+          0.48
+        ],
+        "width": 0.05186492
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 1.0,
+        "x": 150,
+        "y": -2,
+        "size": 24.5,
+        "asset": "tangerine",
+        "type": "knob",
+        "center": [
+          0.80241935,
+          0.48
+        ],
+        "width": 0.05186492
+      }
+    ],
+    "meter": [
+      -164,
+      80,
+      45
+    ],
+    "meterRangeDb": [
+      -20,
+      0
+    ],
+    "meterRect": [
+      0.09354839,
+      0.299,
+      0.1516129,
+      0.402
+    ],
+    "needle": {
+      "pivot": [
+        0.16935484,
+        0.65
+      ],
+      "radius": 0.05483871,
+      "minDeg": -54,
+      "restDeg": 54
+    }
+  },
+  {
+    "index": 2,
+    "id": "rack.maximizer",
+    "key": "maximizer",
+    "name": "Maximizer",
+    "kind": "rack",
+    "family": "Dinâmica",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "maximizer",
+    "cap": "gold",
+    "base": "332d32",
+    "ink": "f4e8cf",
+    "accent": "eabd72",
+    "light": "e89e47",
+    "code": "MX - 03",
+    "stereo": true,
+    "description": "Limitador de masterização com antecipação e controle de teto de saída.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "threshold",
+        "key": "0/threshold",
+        "label": "Threshold",
+        "max": 0.0,
+        "min": -24.0,
+        "module": 0,
+        "value": 0.0,
+        "x": 71,
+        "y": -2,
+        "size": 29,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.64314516,
+          0.48
+        ],
+        "width": 0.06139113
+      },
+      {
+        "choices": null,
+        "id": "ceiling",
+        "key": "0/ceiling",
+        "label": "Ceiling",
+        "max": 0.0,
+        "min": -12.0,
+        "module": 0,
+        "value": -1.0,
+        "x": 113,
+        "y": -2,
+        "size": 29,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.72782258,
+          0.48
+        ],
+        "width": 0.06139113
+      },
+      {
+        "choices": null,
+        "id": "release",
+        "key": "0/release",
+        "label": "Release",
+        "max": 1000.0,
+        "min": 1.0,
+        "module": 0,
+        "value": 50.0,
+        "x": 155,
+        "y": -2,
+        "size": 29,
+        "asset": "darkgold",
+        "type": "knob",
+        "center": [
+          0.8125,
+          0.48
+        ],
+        "width": 0.06139113
+      }
+    ],
+    "meter": [
+      -72,
+      89,
+      33
+    ],
+    "meterRangeDb": [
+      -12,
+      0
+    ],
+    "meterRect": [
+      0.26995968,
+      0.359,
+      0.16975806,
+      0.282
+    ],
+    "display": [
+      0.4625,
+      0.319,
+      0.11935484,
+      0.362
+    ]
+  }
+]
