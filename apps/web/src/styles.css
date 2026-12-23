@@ -40,7 +40,7 @@ button:hover:enabled { filter: brightness(1.2); }
 main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .app-dock { display: flex; align-items: center; gap: 20px; min-width: 0; padding: 0 13px; border-top: 1px solid #44433f; background: #252525; }
 .io-control { display: grid; grid-template-columns: 96px 80px 44px; gap: 7px; align-items: center; flex-shrink: 0; }
-.io-control:last-child { margin-left: auto; }
+.io-control:last-child { margin-left: 0; }
 .level-meter { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .level-meter > span { font-size: 11px; color: #c2bbaa; }
 meter { display: block; width: 100%; height: 8px; }
@@ -218,3 +218,12 @@ meter::-moz-meter-bar { background: #9dbe73; }
 .preset-open strong em { padding: 1px 7px; border: 1px solid #c7b08a66; color: var(--gold); font-size: 8.5px; }
 .gear-categories button { font-family: system-ui, sans-serif; font-size: 10px; letter-spacing: .5px; }
 .gear-card-stereo { position: absolute; top: 4px; right: 4px; padding: 1px 6px; border: 1px solid #c7b08a77; border-radius: 999px; color: var(--gold); font: 600 8px/1.4 var(--display); font-style: normal; letter-spacing: .8px; }
+
+/* Loudness da saída, ao lado do medidor OUT. */
+.loudness-readout { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; margin-left: auto; padding: 2px 8px; min-width: 112px; border: 1px solid #3c3b38; border-radius: 5px; background: #191a1b; color: var(--ivory); font-variant-numeric: tabular-nums; cursor: pointer; flex-shrink: 0; }
+.loudness-readout:disabled { cursor: default; opacity: .6; }
+.loudness-readout strong { grid-row: span 2; font-size: 15px; font-weight: 600; line-height: 1; }
+.loudness-readout strong small { margin-left: 3px; font-size: 9px; font-weight: 400; color: var(--muted); letter-spacing: .5px; }
+.loudness-readout span { font-size: 10px; line-height: 1.25; color: var(--muted); text-align: left; }
+.loudness-readout span[data-hot='true'] { color: #ff8a65; }
+@media (max-width: 760px) { .loudness-readout { display: none; } .io-control:last-child { margin-left: auto; } }

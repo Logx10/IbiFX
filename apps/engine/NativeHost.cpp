@@ -1,3 +1,4 @@
+#include <array>
 #include "NativeHost.h"
 
 #include "LiveEngine.h"
@@ -409,8 +410,24 @@ struct NativeHost::Session
             return *index;
         }
         if (type == "meters")
+        {
+            const auto loud = live.analyzer().loudness();
             return {{"input", std::min(100.f, live.inputPeak() * 100)},
-                    {"output", std::min(100.f, live.outputPeak() * 100)}};
+                    {"output", std::min(100.f, live.outputPeak() * 100)},
+                    {"loudness", {{"momentary", loud.momentary}, {"shortTerm", loud.shortTerm},
+                                  {"integrated", loud.integrated}, {"truePeak", loud.truePeakDb}}}};
+        }
+        if (type == "spectrum")
+        {
+            std::array<float, OutputAnalyzer::kBands> bands{};
+            if (!live.analyzer().spectrum(bands)) return nullptr;
+            return Json(std::vector<float>(bands.begin(), bands.end()));
+        }
+        if (type == "resetLoudness")
+        {
+            live.analyzer().requestReset();
+            return true;
+        }
         if (type == "stats")
         {
             const auto stats = live.callbackStats();

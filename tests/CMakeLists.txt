@@ -339,6 +339,18 @@ add_executable(test_fft
 target_compile_options(test_fft PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_fft PRIVATE ibifx_core)
 
+add_executable(test_studio_eq
+    test_studio_eq.cpp
+)
+target_compile_options(test_studio_eq PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_studio_eq PRIVATE ibifx_core)
+
+add_executable(test_studio_dynamics
+    test_studio_dynamics.cpp
+)
+target_compile_options(test_studio_dynamics PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_studio_dynamics PRIVATE ibifx_core)
+
 add_executable(test_graphic_eq
     test_graphic_eq.cpp
 )
@@ -533,6 +545,8 @@ add_test(NAME pitch_shifter COMMAND test_pitch_shifter)
 add_test(NAME stereo_effects COMMAND test_stereo_effects)
 add_test(NAME rotovibe COMMAND test_rotovibe)
 add_test(NAME graphic_eq COMMAND test_graphic_eq)
+add_test(NAME studio_eq COMMAND test_studio_eq)
+add_test(NAME studio_dynamics COMMAND test_studio_dynamics)
 add_test(NAME fft COMMAND test_fft)
 add_test(NAME di_looper COMMAND test_di_looper)
 add_test(NAME parallel_routing COMMAND test_parallel_routing)

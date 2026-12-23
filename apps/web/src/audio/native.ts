@@ -7,7 +7,7 @@ import { buildMismatch, type BuildInfo } from './build.ts';
 type NativeItem = Omit<RigItem, 'file' | 'micB'> & { filePath?: string; micBPath?: string };
 type NativeCommand = Edit | Query
   | { type: 'start' | 'rebuild'; items: NativeItem[]; controls: SessionOptions['controls']; outputDb: number; scenes: PresetScene[] }
-  | { type: 'meters' | 'stats' | 'stop' | 'info' | 'tuner' | 'practice' }
+  | { type: 'meters' | 'stats' | 'stop' | 'info' | 'tuner' | 'practice' | 'spectrum' | 'resetLoudness' }
   | ({ type: 'tool' } & ToolCommand);
 
 // O que o arquivo escolhido vai ser: limita tamanho e extensão no host.
@@ -120,6 +120,14 @@ export class NativeAudioEngine implements AudioEngine {
           }, fail).finally(() => { reading = false; });
         }
         return levels;
+      },
+      async readSpectrum() {
+        if (stopped) return null;
+        const bands = await bridge.request({ type: 'spectrum' });
+        return !stopped && Array.isArray(bands) ? bands as number[] : null;
+      },
+      resetLoudness() {
+        if (!stopped) void bridge.request({ type: 'resetLoudness' }).catch(fail);
       },
       requestStats(receive) {
         if (stopped || measuring) return;

@@ -106,7 +106,7 @@ export async function createAudioSession(options: SessionOptions, build: BuildIn
           pending.delete(data.requestId);
           query?.resolve(data.result);
         } else if (!stopped && data?.type === 'meters') {
-          levels = { input: data.input, output: data.output };
+          levels = data.loudness ? { input: data.input, output: data.output, loudness: data.loudness } : { input: data.input, output: data.output };
           reading = false;
         } else if (data?.type === 'stats' && pendingStats) {
           const receive = pendingStats;
@@ -151,6 +151,17 @@ export async function createAudioSession(options: SessionOptions, build: BuildIn
           processor.port.postMessage({ type: 'meters' });
         }
         return levels;
+      },
+      readSpectrum() {
+        if (stopped) return Promise.resolve(null);
+        return new Promise<number[] | null>((resolve, reject) => {
+          const requestId = ++nextId;
+          pending.set(requestId, { resolve: resolve as (value: unknown) => void, reject });
+          processor.port.postMessage({ type: 'spectrum', requestId });
+        });
+      },
+      resetLoudness() {
+        if (!stopped) processor.port.postMessage({ type: 'resetLoudness' });
       },
       stop,
     };

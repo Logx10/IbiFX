@@ -1,9 +1,11 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { LiveDisplay } from './display/LiveDisplay';
+import { useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { dragValue } from './workspace';
-import { gearImage, parameterKey, parameterText, type GearAsset, type GearParameter } from './catalog';
+import { gearImage, parameterKey, parameterStep, parameterText, type GearAsset, type GearParameter } from './catalog';
 
 type Props = { gear: GearAsset; values: Record<string, number>; powered: boolean; bypassed?: boolean; grille?: boolean;
+  dock?: RefObject<HTMLDivElement | null>; oversampling?: number; showValues?: boolean;
   disabled: boolean; onParameter: (control: GearParameter, value: number) => void; onPower: () => void };
 
 function position(center: number[], width: number): CSSProperties {
@@ -11,7 +13,7 @@ function position(center: number[], width: number): CSSProperties {
 }
 
 // Só o objeto físico. A moldura e as ações pertencem ao editor que o contém.
-export function GearModel({ gear, values, powered, bypassed, grille = true, disabled, onParameter, onPower }: Props) {
+export function GearModel({ dock, oversampling, showValues, gear, values, powered, bypassed, grille = true, disabled, onParameter, onPower }: Props) {
   const drag = useRef<{ pointer: number; y: number; x: number; value: number } | null>(null);
   const [tip, setTip] = useState<{ control: GearParameter; left: number; top: number }>();
   function showValue(target: HTMLElement, control: GearParameter) {
@@ -26,6 +28,7 @@ export function GearModel({ gear, values, powered, bypassed, grille = true, disa
         {tip.control.type !== 'switch' && !disabled && <small>Shift · ajuste fino<br />Duplo clique · restaurar</small>}
       </div>, document.body)}
     <img className="gear-body" src={gearImage(gear, !grille && gear.category === 'Gabinetes' ? 'open' : 'body')} alt={gear.name} draggable={false} />
+    {gear.meter && gear.probe && <LiveDisplay gear={gear} values={values} on={powered} dock={dock} oversampling={oversampling} />}
     {[...gear.controls, ...gear.decorations ?? []].filter((control) => control.center && control.width).map((control) => {
       const key = parameterKey(control);
       const value = control.decorative ? control.value : values[key];
@@ -62,7 +65,8 @@ export function GearModel({ gear, values, powered, bypassed, grille = true, disa
           const dx = event.clientX - gesture.x, dy = gesture.y - event.clientY;
           gesture.x = event.clientX; gesture.y = event.clientY;
           gesture.value = dragValue(gesture.value, control.min, control.max, Math.abs(dy) >= Math.abs(dx) ? dy : dx, event.shiftKey);
-          onParameter(control, gesture.value);
+          // Acumule a fração do gesto para que movimentos lentos também avancem.
+          onParameter(control, parameterStep(control) === 1 ? Math.round(gesture.value) : gesture.value);
         }}
         onPointerUp={(event) => {
           if (drag.current?.pointer !== event.pointerId) return;
@@ -76,8 +80,9 @@ export function GearModel({ gear, values, powered, bypassed, grille = true, disa
         onDoubleClick={() => { if (relative) onParameter(control, control.value); }}
         title={control.decorative ? `${control.label}: ilustrativo` : undefined}>
         <img src={image} alt="" draggable={false} style={{ transform: `rotate(${rotation}deg)` }} />
+        {showValues && !control.decorative && <span className="gear-chip" aria-hidden="true">{parameterText(control, value)}</span>}
         {!control.decorative && <input type="range" aria-label={`${gear.name} — ${control.label}`} aria-valuetext={parameterText(control, value)}
-          min={control.min} max={control.max} step={control.type === 'switch' ? 1 : 'any'} disabled={disabled} value={value}
+          min={control.min} max={control.max} step={parameterStep(control)} disabled={disabled} value={value}
           onChange={(event) => onParameter(control, Number(event.target.value))} />}
       </label>;
     })}

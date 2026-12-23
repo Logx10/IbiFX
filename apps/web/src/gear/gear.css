@@ -152,15 +152,12 @@
 .chain-rail i { width: 22px; height: 1px; margin: 3px 0; background: #3a3a37; }
 .chain-rail .chain-remove { color: #e08a7c; }
 .chain-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
-/* Em telas baixas (1366x768 tem ~160 px para a cadeia) a coluna de sete
- * itens passava da altura e cortava o Remover. Em duas colunas ela cabe. */
-@media (max-height: 820px) {
-  .chain-panel { grid-template-columns: 78px minmax(0, 1fr); }
-  .chain-rail { display: grid; grid-template-columns: repeat(2, 32px); justify-content: center; align-content: start; gap: 5px; padding: 6px 0; }
-  .chain-rail .chain-count, .chain-rail i, .chain-rail .chain-remove { grid-column: 1 / -1; justify-self: center; }
-  .chain-rail .chain-remove { width: 69px; }
-  .chain-rail i { width: 60px; margin: 0; }
-}
+/* Duas colunas: os quatro roteamentos num quadrado, depois mover, somar
+ * caminho e remover. Cabe nos ~160 px de cadeia de uma tela 1366x768. */
+.chain-panel { grid-template-columns: 78px minmax(0, 1fr); }
+.chain-rail { display: grid; grid-template-columns: repeat(2, 32px); justify-content: center; align-content: start; gap: 5px; padding: 6px 0; }
+.chain-rail .chain-count, .chain-rail i { grid-column: 1 / -1; justify-self: center; }
+.chain-rail i { width: 60px; margin: 0; }
 .chain-view { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; overflow-x: auto; overflow-y: hidden; border: 1px solid transparent; }
 .chain-view[data-drag-over='true'] { border-color: var(--gold); background: #1e2020; }
 .chain-view[data-dragging='true'], .chain-view[data-dragging='true'] * { cursor: grabbing !important; }
@@ -181,7 +178,7 @@
 .chain-asset[data-selected='true'], .chain-plain[data-selected='true'] { border-color: #c4ac84; background: #2a2b2a; box-shadow: 0 0 0 1px #c4ac8466, 0 0 14px #c4ac8433; }
 .chain-asset[data-selected='true'] span, .chain-plain[data-selected='true'] span { color: var(--gold); }
 .chain-asset[data-dragging='true'], .chain-plain[data-dragging='true'] { opacity: .3; }
-.chain-ghost { z-index: 5; pointer-events: none; opacity: .9; border-color: #c4ac84; box-shadow: 0 10px 26px #000a; }
+.chain-ghost { position: fixed; z-index: 50; transform-origin: 0 0; pointer-events: none; opacity: .9; border-color: #c4ac84; box-shadow: 0 10px 26px #000a; }
 .chain-insert { z-index: 4; width: 4px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 10px #ccb794; pointer-events: none; }
 /* Split, caminho e Merge: um ponto pequeno na linha, na cor do caminho. */
 .chain-route { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 2px solid var(--lane); border-radius: 50%; background: #191b1c; color: var(--lane); font: 700 14px/1 system-ui, sans-serif; cursor: pointer; }
@@ -214,3 +211,73 @@
 .plain-editor .plain-controls { align-content: center; justify-content: center; grid-template-columns: repeat(auto-fit, minmax(200px, 260px)); gap: 20px 26px; padding: 30px; background: radial-gradient(ellipse at 50% 35%, #2f302e, #191b1c 70%); }
 .plain-editor .route-slider { gap: 10px 8px; padding: 16px 18px; border: 1px solid #444340; border-radius: 10px; background: #1e1f20; font-size: 14px; color: #dcceb7; }
 .plain-editor .route-slider output { font-size: 15px; }
+
+/* Palco com zoom: em 1 a arte cabe inteira; acima disso o palco rola. */
+.gear-stage-frame { position: relative; display: grid; min-width: 0; min-height: 0; }
+.gear-stage-frame > .gear-stage { grid-area: 1 / 1; }
+.gear-zoom { display: flex; align-items: center; justify-content: center; max-width: 100%; }
+.gear-stage[data-zoomed='true'] { overflow: auto; justify-content: flex-start; align-items: flex-start; cursor: grab; overscroll-behavior: contain; scrollbar-width: thin; }
+.gear-stage[data-zoomed='true']:active { cursor: grabbing; }
+.gear-stage[data-zoomed='true'] .gear-zoom { margin: auto; max-width: none; flex-shrink: 0; }
+.gear-stage[data-zoomed='true'] .pedalboard-models { max-width: none; }
+.gear-stage[data-mode='3d'] { padding: 0; }
+.stage-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 1px; padding: 2px; z-index: 3;
+  background: #141518e6; border: 1px solid #ffffff1f; border-radius: 999px; }
+.stage-zoom button { border: 0; background: none; color: #e8e0cc; min-width: 30px; height: 28px; padding: 0 9px; border-radius: 999px; font-size: 14px; cursor: pointer; }
+.stage-zoom button:hover:not(:disabled) { background: #ffffff14; }
+.stage-zoom button:disabled { opacity: .35; cursor: default; }
+.stage-zoom button[aria-pressed] { font-size: 11px; letter-spacing: .3px; color: #9d978a; }
+.stage-zoom button[aria-pressed='true'] { color: var(--gold); }
+.stage-zoom .stage-zoom-level { font-size: 11px; font-variant-numeric: tabular-nums; min-width: 46px; }
+.mode-switch { display: inline-flex; padding: 2px; gap: 1px; border: 1px solid #ffffff1f; border-radius: 999px; background: #18191b; }
+.mode-switch button { border: 0; background: none; color: #9d978a; font-size: 11px; padding: 2px 9px; border-radius: 999px; min-width: 0; }
+.mode-switch button[aria-pressed='true'] { background: var(--gold); color: #16171a; }
+/* Valor de cada controle, em texto nítido em qualquer zoom. */
+.gear-chip { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 3px); z-index: 1; pointer-events: none;
+  padding: 1px 5px; border-radius: 999px; background: #111315d9; border: 1px solid #c7b08a40; color: #e8d6b0;
+  font-size: 10.5px; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Cadeia no estilo rack de estúdio: arraste com espaço aberto ao vivo,
+   amp e caixa fixos, pontos de divisão e roteamentos prontos. */
+.chain-asset[data-selected='true'], .chain-plain[data-selected='true'] { border-color: var(--lane); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lane) 45%, transparent), 0 0 14px color-mix(in srgb, var(--lane) 25%, transparent); }
+.chain-asset[data-placeholder='true'], .chain-plain[data-placeholder='true'] { opacity: .45; border-style: dashed; border-color: #ece6d8; background: #26272a; pointer-events: none; }
+.chain-asset[data-target='open'], .chain-plain[data-target='open'] { border-color: #ece6d8aa; box-shadow: 0 0 0 1px #ece6d855; }
+.chain-asset[data-target='hot'], .chain-plain[data-target='hot'] { border-color: #fff; box-shadow: 0 0 0 2px #ffffffaa, 0 0 18px #ffffff55; }
+.chain-view[data-open='true'] .chain-wires path { stroke: #ece6d8; opacity: .4; transition: opacity .12s; }
+.chain-view[data-open='true'] .chain-wires path[data-open='true'] { opacity: 1; }
+.chain-ghost[data-removing='true'] { opacity: .75; border-color: #d46c5e; box-shadow: 0 10px 26px #000a, 0 0 0 2px #d46c5e66; }
+.chain-ghost-remove { position: absolute; top: -10px; right: -10px; padding: 2px 7px; border-radius: 9px; background: #d46c5e; color: #fff; font: 700 11px/1.3 system-ui, sans-serif; }
+.chain-split-point { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid #6f6b62; border-radius: 4px; background: #1b1c1e; color: #c9c2b2; cursor: pointer; z-index: 3; }
+.chain-split-point:hover, .chain-split-point:focus-visible { border-color: var(--gold); color: var(--gold); background: #2a2b2a; }
+.chain-split-point svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.chain-end svg { width: 22px; height: 22px; fill: none; stroke: #a49e90; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.chain-rail svg rect { fill: currentColor; stroke: none; }
+.chain-rail .chain-routing[aria-pressed='true'] { border-color: var(--gold); background: #3a3324; color: #f1dcae; }
+.model-step { display: inline-flex; flex-direction: column; gap: 1px; flex-shrink: 0; }
+.model-step button { width: 20px; height: 13px; padding: 0; border: 1px solid #444340; border-radius: 3px; background: #232323; color: #c9c2b2; font-size: 7px; line-height: 1; }
+.model-step button:hover { border-color: var(--gold); color: var(--gold); }
+
+/* Studio EQ: gráfico com curva, espectro e pontos arrastáveis. */
+.plain-editor[data-graph='true'] { grid-template-rows: 32px minmax(150px, 1fr) auto; }
+.plain-editor[data-graph='true'] .plain-controls { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; padding: 10px 14px; max-height: 38vh; overflow: auto; align-content: start; }
+.plain-editor[data-graph='true'] .route-slider { padding: 8px 10px; font-size: 12px; border-radius: 7px; }
+.plain-editor[data-graph='true'] .route-slider output { font-size: 12px; }
+.eq-graph { position: relative; margin: 0; min-height: 0; padding: 10px 14px 22px; background: radial-gradient(ellipse at 50% 30%, #2b2c2a, #171819 75%); }
+.eq-graph { display: grid; }
+.eq-graph-frame { position: relative; min-height: 0; overflow: hidden; }
+.eq-graph svg { position: absolute; inset: 0; display: block; overflow: visible; touch-action: none; user-select: none; }
+.eq-graph[data-bypassed='true'] .eq-curve, .eq-graph[data-bypassed='true'] .eq-node { opacity: .4; }
+.eq-grid { stroke: #ffffff12; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.eq-zero { stroke: #ffffff30; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.eq-spectrum { fill: #8fb8c933; stroke: #8fb8c980; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.eq-curve { fill: none; stroke: var(--gold); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.eq-node { cursor: grab; outline: none; }
+.eq-node:active { cursor: grabbing; }
+.eq-node-hit { fill: transparent; }
+.eq-node-dot { fill: #1b1c1d; stroke: #9c8a6a; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.eq-node[data-active='true'] .eq-node-dot { fill: var(--gold); stroke: #f3e3c2; }
+.eq-node:focus-visible .eq-node-dot, .eq-node:hover .eq-node-dot { stroke: #fff; stroke-width: 3; }
+.eq-node text { fill: #d8cbb4; font-size: 11px; paint-order: stroke; stroke: #171819; stroke-width: 4px; pointer-events: none; }
+.eq-graph figcaption { position: absolute; inset: auto 14px 3px; height: 16px; font-size: 10px; color: var(--muted); }
+.eq-graph figcaption span { position: absolute; transform: translateX(-50%); }
+.eq-graph figcaption em { position: absolute; right: 0; top: -14px; font-style: normal; font-size: 10px; letter-spacing: .4px; }

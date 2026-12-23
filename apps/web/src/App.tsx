@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { defaultControls, validateRig, type AudioEngine, type AudioSession, type ControlId, type Levels, type PresetScene } from './audio/contract';
+import { defaultControls, validateRig, type AudioEngine, type AudioSession, type ControlId, type Levels, type Loudness, type PresetScene } from './audio/contract';
 import { PresetBar } from './audio/PresetBar';
 import { loadPresetConverter, presetFileName, structureKey } from './audio/presets';
 import { itemName } from './gear/catalog';
 import logo from '../../../assets/brand/ibifx-logo.png';
 import { DspPanel } from './audio/DspPanel';
+import { MeterRate } from './gear/display/LiveDisplay';
 import { GearBrowser } from './gear/GearBrowser';
 import { createRigItem } from './gear/catalog';
 import { flatItems, needsFile, rigKey, updateDeep, withEngineState, type RigItem, type RigUpdate } from './audio/rig';
@@ -16,6 +17,7 @@ import { useWebMidi } from './audio/useWebMidi';
 import { PresetBrowser } from './audio/PresetBrowser';
 import { LivePanel } from './audio/LivePanel';
 import { loadRecent, rememberPreset, type PresetEntry } from './audio/presetLibrary';
+import { setAnalysisSession } from './audio/analysis';
 
 type FactoryPreset = { file: string; name: string; text: string };
 // Retrato do rig para saber se há alterações desde o último abrir ou salvar.
@@ -26,6 +28,20 @@ function LevelMeter({ label, value }: { label: string; value: number }) {
     <span>{label}</span>
     <meter aria-label={`Nível de ${label.toLowerCase()}`} min={0} max={100} low={65} high={90} optimum={40} value={value} />
   </div>;
+}
+
+// Loudness da saída (LUFS, BS.1770): curto prazo em destaque, integrado e
+// true peak ao lado. Clicar zera o integrado e o pico, para medir um trecho.
+const lufsText = (value?: number) => value === undefined || value < -70 ? '—' : value.toFixed(1).replace('-', '−');
+function LoudnessReadout({ loudness, onReset }: { loudness?: Loudness; onReset?: () => void }) {
+  const hot = loudness !== undefined && loudness.truePeak > -1;
+  return <button type="button" className="loudness-readout" disabled={!onReset} onClick={onReset}
+    title="Loudness da saída (BS.1770). Clique para zerar o integrado e o pico."
+    aria-label={`Loudness: curto prazo ${lufsText(loudness?.shortTerm)} LUFS, integrado ${lufsText(loudness?.integrated)} LUFS, true peak ${lufsText(loudness?.truePeak)} dBTP. Zerar.`}>
+    <strong>{lufsText(loudness?.shortTerm)}<small>LUFS</small></strong>
+    <span>I {lufsText(loudness?.integrated)}</span>
+    <span data-hot={hot}>TP {lufsText(loudness?.truePeak)}</span>
+  </button>;
 }
 
 // Teclas de atalho só fora de campos de texto e listas.
@@ -54,6 +70,8 @@ export function App({ engine }: { engine: AudioEngine }) {
   const [sampleRate, setSampleRate] = useState<number | null>(null);
   const [levels, setLevels] = useState<Levels>({ input: 0, output: 0 });
   const [live, setLive] = useState<AudioSession | null>(null);
+  // O gráfico do Studio EQ lê o espectro da sessão ligada.
+  useEffect(() => { setAnalysisSession(live); return () => setAnalysisSession(null); }, [live]);
   const [panel, setPanel] = useState<'tuner' | 'practice' | null>(null);
   const [lastTake, setLastTake] = useState<string | null>(null);
   const [midiOn, setMidiOn] = useState(false);
@@ -384,7 +402,9 @@ export function App({ engine }: { engine: AudioEngine }) {
     </header>
 
     <main>
-      <GearBrowser key={rigGeneration} items={items} onItemsChange={setItems} onUpdate={updateItem} locked={busy || liveMode} disabled={busy} />
+      <MeterRate.Provider value={sampleRate ?? 48000}>
+        <GearBrowser key={rigGeneration} items={items} onItemsChange={setItems} onUpdate={updateItem} locked={busy || liveMode} disabled={busy} />
+      </MeterRate.Provider>
       {liveMode && <LivePanel name={preset.name} scenes={savedScenes} activeScene={activeScene} running={running} items={items}
         onScene={(index) => void chooseScene(index)} onBypass={(id, bypassed) => updateItem(id, { bypassed })}
         onStart={() => void start()} onExit={exitLive} />}
@@ -410,6 +430,7 @@ export function App({ engine }: { engine: AudioEngine }) {
         {lastTake && tools && <button type="button" className="dock-link" onClick={() => void tools.reveal(lastTake)}>Mostrar</button>}
       </div>
       <span className={phase === 'error' ? 'transport-message has-error' : 'transport-message'} role="status">{studio.error ?? message}</span>
+      <LoudnessReadout loudness={levels.loudness} onReset={live ? () => live.resetLoudness() : undefined} />
       <div className="io-control"><LevelMeter label="OUT" value={levels.output} /><input type="range" aria-label="Ganho de saída" min={-24} max={12} step={1} value={controls.output} disabled={busy} onChange={(event) => changeControl('output', Number(event.target.value))} /><output>{controls.output} dB</output></div>
     </footer>
   </div>;

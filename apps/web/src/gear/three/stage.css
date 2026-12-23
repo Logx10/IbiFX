@@ -1,0 +1,26 @@
+/* Bancada 3D: o canvas ocupa o palco; os botões flutuam por cima. */
+.stage3d { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(ellipse at 48% 42%, #4a4642, #2c2b2c 48%, #1a1b1d 88%); }
+.stage3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: 0; cursor: grab; }
+.stage3d-canvas:active { cursor: grabbing; }
+.stage3d-views { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px;
+  background: #141518e6; border: 1px solid #ffffff1f; border-radius: 999px; z-index: 2; }
+.stage3d-views button { border: 0; background: none; color: #c9c3b6; font-size: 12px; padding: 5px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.stage3d-views button[aria-selected='true'] { background: var(--gold, #c7b08a); color: #16171a; }
+.stage3d-views button:disabled { opacity: .4; cursor: default; }
+.stage3d-zoom { position: absolute; right: 12px; bottom: 12px; display: grid; background: #141518e6; border: 1px solid #ffffff1f;
+  border-radius: 10px; overflow: hidden; z-index: 2; }
+.stage3d-zoom button { border: 0; background: none; color: #e8e0cc; width: 34px; height: 32px; font-size: 16px; cursor: pointer; }
+.stage3d-zoom button + button { border-top: 1px solid #ffffff14; }
+.stage3d-zoom button:hover, .stage3d-views button:hover:not([aria-selected='true']):not(:disabled) { background: #ffffff12; }
+.stage3d-hint { position: absolute; left: 12px; bottom: 10px; margin: 0; font-size: 11px; color: #a7a195; pointer-events: none; z-index: 1;
+  text-shadow: 0 1px 3px #000; }
+.stage3d-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 10px 16px;
+  background: #16171ae8; border: 1px solid #494644; border-radius: 10px; color: #f0e6d2; font-size: 13px; text-align: center; z-index: 3; }
+.stage3d-tip { position: absolute; transform: translate(14px, -50%); display: grid; gap: 2px; padding: 7px 10px; pointer-events: none; z-index: 4;
+  background: #111315f2; border: 1px solid #c7b08a66; border-radius: 8px; color: #e8e0cc; font-size: 13px; white-space: nowrap;
+  box-shadow: 0 6px 18px #0007; }
+.stage3d-tip > span { font-size: 11px; color: #9d978a; }
+.stage3d-tip strong { color: #e2c896; font-size: 15px; }
+.stage3d-tip small { font-size: 10.5px; color: #9d978a; }
+@media (max-width: 640px) { .stage3d-hint { display: none; } .stage3d-views button { padding: 5px 8px; } }

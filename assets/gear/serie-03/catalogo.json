@@ -1,0 +1,1320 @@
+[
+  {
+    "index": 0,
+    "id": "stomp.transpose",
+    "key": "transpose",
+    "name": "Transpositor",
+    "kind": "pedal",
+    "family": "Transposição",
+    "W": 96,
+    "H": 134,
+    "w": 80,
+    "h": 126,
+    "d": 27,
+    "style": "pitch",
+    "cap": "porcelain",
+    "base": "583294",
+    "ink": "FFF3D7",
+    "accent": "c6a1ff",
+    "light": "c6a1ff",
+    "code": "PS • 01",
+    "stereo": false,
+    "description": "Afina a guitarra em semitons, de uma oitava abaixo a uma acima; funciona com acordes.",
+    "statusLed": [
+      0.5,
+      0.09701493
+    ],
+    "ledDiameter": 0.0875,
+    "unlitLeds": [],
+    "footCenter": [
+      0.5,
+      0.79850746
+    ],
+    "footWidth": 0.22916667,
+    "controls": [
+      {
+        "choices": null,
+        "id": "semitones",
+        "key": "0/semitones",
+        "label": "Semitons",
+        "max": 12.0,
+        "min": -12.0,
+        "module": 0,
+        "value": -1.0,
+        "x": -18,
+        "y": -33.5,
+        "size": 20.8,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.3125,
+          0.25
+        ],
+        "width": 0.2275
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 1.0,
+        "x": 18,
+        "y": -33.5,
+        "size": 20.8,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.6875,
+          0.25
+        ],
+        "width": 0.2275
+      }
+    ]
+  },
+  {
+    "index": 1,
+    "id": "stomp.octave-down",
+    "key": "octave-down",
+    "name": "Oitava Abaixo",
+    "kind": "pedal",
+    "family": "Transposição",
+    "W": 96,
+    "H": 134,
+    "w": 80,
+    "h": 126,
+    "d": 27,
+    "style": "octave",
+    "cap": "bakelite",
+    "base": "d58224",
+    "ink": "241d1a",
+    "accent": "913321",
+    "light": "ffdb5f",
+    "code": "OC • 02",
+    "stereo": false,
+    "description": "Soma ao som uma cópia uma oitava abaixo, como um baixo dobrando a guitarra.",
+    "statusLed": [
+      0.5,
+      0.09701493
+    ],
+    "ledDiameter": 0.0875,
+    "unlitLeds": [],
+    "footCenter": [
+      0.5,
+      0.79850746
+    ],
+    "footWidth": 0.22916667,
+    "controls": [
+      {
+        "choices": null,
+        "id": "semitones",
+        "key": "0/semitones",
+        "label": "Semitons",
+        "max": 12.0,
+        "min": -12.0,
+        "module": 0,
+        "value": -12.0,
+        "x": -18,
+        "y": -33.5,
+        "size": 20.8,
+        "asset": "bakelite",
+        "type": "knob",
+        "center": [
+          0.3125,
+          0.25
+        ],
+        "width": 0.2275
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.5,
+        "x": 18,
+        "y": -33.5,
+        "size": 20.8,
+        "asset": "bakelite",
+        "type": "knob",
+        "center": [
+          0.6875,
+          0.25
+        ],
+        "width": 0.2275
+      }
+    ]
+  },
+  {
+    "index": 2,
+    "id": "rack.slapback",
+    "key": "slapback",
+    "name": "Slapback",
+    "kind": "rack",
+    "family": "Delay",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "slap",
+    "cap": "ivory",
+    "base": "87402b",
+    "ink": "fff0d6",
+    "accent": "fdbe75",
+    "light": "ffb152",
+    "code": "DL - 01",
+    "stereo": false,
+    "description": "Uma repetição curta, estilo rockabilly.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "time",
+        "key": "0/time",
+        "label": "Time",
+        "max": 2.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.09,
+        "x": 36,
+        "y": -2,
+        "size": 31,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.57258065,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "feedback",
+        "key": "0/feedback",
+        "label": "Feedback",
+        "max": 0.95,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.1,
+        "x": 92,
+        "y": -2,
+        "size": 31,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.68548387,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.35,
+        "x": 148,
+        "y": -2,
+        "size": 31,
+        "asset": "ivory",
+        "type": "knob",
+        "center": [
+          0.7983871,
+          0.48
+        ],
+        "width": 0.065625
+      }
+    ],
+    "meter": [
+      -38,
+      78,
+      41
+    ]
+  },
+  {
+    "index": 3,
+    "id": "rack.digital-delay",
+    "key": "digital-delay",
+    "name": "Digital Delay",
+    "kind": "rack",
+    "family": "Delay",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "digital",
+    "cap": "nickel",
+    "base": "242f40",
+    "ink": "ece9db",
+    "accent": "81c8fd",
+    "light": "74e8ff",
+    "code": "DL - 02",
+    "stereo": false,
+    "description": "Repetições limpas e definidas.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "time",
+        "key": "0/time",
+        "label": "Time",
+        "max": 2.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.25,
+        "x": 36,
+        "y": -2,
+        "size": 31,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.57258065,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "feedback",
+        "key": "0/feedback",
+        "label": "Feedback",
+        "max": 0.95,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.3,
+        "x": 92,
+        "y": -2,
+        "size": 31,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.68548387,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.25,
+        "x": 148,
+        "y": -2,
+        "size": 31,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.7983871,
+          0.48
+        ],
+        "width": 0.065625
+      }
+    ],
+    "meter": [
+      -38,
+      78,
+      41
+    ]
+  },
+  {
+    "index": 4,
+    "id": "rack.long-echo",
+    "key": "long-echo",
+    "name": "Long Echo",
+    "kind": "rack",
+    "family": "Delay",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "long",
+    "cap": "fluted",
+    "base": "29544c",
+    "ink": "fff1db",
+    "accent": "d9cc81",
+    "light": "aaffb3",
+    "code": "DL - 03",
+    "stereo": false,
+    "description": "Eco longo para solos, com muitas repetições.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "time",
+        "key": "0/time",
+        "label": "Time",
+        "max": 2.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.45,
+        "x": 36,
+        "y": -2,
+        "size": 31,
+        "asset": "fluted",
+        "type": "knob",
+        "center": [
+          0.57258065,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "feedback",
+        "key": "0/feedback",
+        "label": "Feedback",
+        "max": 0.95,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.5,
+        "x": 92,
+        "y": -2,
+        "size": 31,
+        "asset": "fluted",
+        "type": "knob",
+        "center": [
+          0.68548387,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.3,
+        "x": 148,
+        "y": -2,
+        "size": 31,
+        "asset": "fluted",
+        "type": "knob",
+        "center": [
+          0.7983871,
+          0.48
+        ],
+        "width": 0.065625
+      }
+    ],
+    "meter": [
+      -38,
+      78,
+      41
+    ]
+  },
+  {
+    "index": 5,
+    "id": "rack.ping-pong",
+    "key": "ping-pong",
+    "name": "Ping-Pong Delay",
+    "kind": "rack",
+    "family": "Delay",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "ping",
+    "cap": "porcelain",
+    "base": "353359",
+    "ink": "fff3ec",
+    "accent": "d6b5fd",
+    "light": "ad9cff",
+    "code": "DL - 04",
+    "stereo": true,
+    "description": "Ecos que alternam entre a esquerda e a direita.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "time",
+        "key": "0/time",
+        "label": "Time",
+        "max": 1.0,
+        "min": 0.02,
+        "module": 0,
+        "value": 0.32,
+        "x": 36,
+        "y": -2,
+        "size": 31,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.57258065,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "feedback",
+        "key": "0/feedback",
+        "label": "Feedback",
+        "max": 0.9,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.45,
+        "x": 92,
+        "y": -2,
+        "size": 31,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.68548387,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.35,
+        "x": 148,
+        "y": -2,
+        "size": 31,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.7983871,
+          0.48
+        ],
+        "width": 0.065625
+      }
+    ],
+    "meter": [
+      -38,
+      78,
+      41
+    ]
+  },
+  {
+    "index": 6,
+    "id": "rack.room",
+    "key": "room",
+    "name": "Room Reverb",
+    "kind": "rack",
+    "family": "Reverb",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "room",
+    "cap": "bakelite",
+    "base": "d2c3a3",
+    "ink": "272623",
+    "accent": "8b3625",
+    "light": "ffc271",
+    "code": "RV - 01",
+    "stereo": false,
+    "description": "Sala pequena: dá ar sem afastar a guitarra.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "decay",
+        "key": "0/decay",
+        "label": "Decay",
+        "max": 0.98,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.4,
+        "x": 36,
+        "y": -2,
+        "size": 31,
+        "asset": "bakelite",
+        "type": "knob",
+        "center": [
+          0.57258065,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "damping",
+        "key": "0/damping",
+        "label": "Damping",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.6,
+        "x": 92,
+        "y": -2,
+        "size": 31,
+        "asset": "bakelite",
+        "type": "knob",
+        "center": [
+          0.68548387,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.2,
+        "x": 148,
+        "y": -2,
+        "size": 31,
+        "asset": "bakelite",
+        "type": "knob",
+        "center": [
+          0.7983871,
+          0.48
+        ],
+        "width": 0.065625
+      }
+    ],
+    "meter": [
+      -38,
+      78,
+      41
+    ]
+  },
+  {
+    "index": 7,
+    "id": "rack.hall",
+    "key": "hall",
+    "name": "Hall Reverb",
+    "kind": "rack",
+    "family": "Reverb",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "hall",
+    "cap": "gold",
+    "base": "273a61",
+    "ink": "f7efd6",
+    "accent": "e3c68a",
+    "light": "a1dfff",
+    "code": "RV - 02",
+    "stereo": false,
+    "description": "Salão grande, cauda longa e brilhante.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "decay",
+        "key": "0/decay",
+        "label": "Decay",
+        "max": 0.98,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.85,
+        "x": 36,
+        "y": -2,
+        "size": 31,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.57258065,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "damping",
+        "key": "0/damping",
+        "label": "Damping",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.3,
+        "x": 92,
+        "y": -2,
+        "size": 31,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.68548387,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.35,
+        "x": 148,
+        "y": -2,
+        "size": 31,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.7983871,
+          0.48
+        ],
+        "width": 0.065625
+      }
+    ],
+    "meter": [
+      -38,
+      78,
+      41
+    ]
+  },
+  {
+    "index": 8,
+    "id": "rack.stereo-hall",
+    "key": "stereo-hall",
+    "name": "Stereo Hall",
+    "kind": "rack",
+    "family": "Reverb",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "sthall",
+    "cap": "nickel",
+    "base": "35383e",
+    "ink": "f7f1de",
+    "accent": "70d8e1",
+    "light": "83ebeb",
+    "code": "RV - 03",
+    "stereo": true,
+    "description": "Salão grande com caudas diferentes em cada lado: abre o som sem afastar o centro.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "decay",
+        "key": "0/decay",
+        "label": "Decay",
+        "max": 0.98,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.82,
+        "x": 15,
+        "y": -2,
+        "size": 26,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.53024194,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "damping",
+        "key": "0/damping",
+        "label": "Damping",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.4,
+        "x": 59,
+        "y": -2,
+        "size": 26,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.61895161,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.3,
+        "x": 103,
+        "y": -2,
+        "size": 26,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.70766129,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "width",
+        "key": "0/width",
+        "label": "Width",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 1.0,
+        "x": 147,
+        "y": -2,
+        "size": 26,
+        "asset": "nickel",
+        "type": "knob",
+        "center": [
+          0.79637097,
+          0.48
+        ],
+        "width": 0.05504032
+      }
+    ],
+    "meter": [
+      -50,
+      64,
+      40
+    ]
+  },
+  {
+    "index": 9,
+    "id": "rack.stereo-chorus",
+    "key": "stereo-chorus",
+    "name": "Stereo Chorus",
+    "kind": "rack",
+    "family": "Modulação",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "chorus",
+    "cap": "porcelain",
+    "base": "266781",
+    "ink": "fbf6e9",
+    "accent": "a1e7e3",
+    "light": "69e3da",
+    "code": "MD - 01",
+    "stereo": true,
+    "description": "Chorus largo: cada lado ondula ao contrário do outro. Em mono não perde corpo.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "rate",
+        "key": "0/rate",
+        "label": "Rate",
+        "max": 5.0,
+        "min": 0.1,
+        "module": 0,
+        "value": 0.6,
+        "x": 15,
+        "y": -2,
+        "size": 26,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.53024194,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "depth",
+        "key": "0/depth",
+        "label": "Depth",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.5,
+        "x": 59,
+        "y": -2,
+        "size": 26,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.61895161,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "mix",
+        "key": "0/mix",
+        "label": "Mix",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.5,
+        "x": 103,
+        "y": -2,
+        "size": 26,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.70766129,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "width",
+        "key": "0/width",
+        "label": "Width",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 1.0,
+        "x": 147,
+        "y": -2,
+        "size": 26,
+        "asset": "porcelain",
+        "type": "knob",
+        "center": [
+          0.79637097,
+          0.48
+        ],
+        "width": 0.05504032
+      }
+    ],
+    "meter": [
+      -50,
+      64,
+      40
+    ]
+  },
+  {
+    "index": 10,
+    "id": "rack.tape-finish",
+    "key": "tape-finish",
+    "name": "Tape Finish",
+    "kind": "rack",
+    "family": "Saturação",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "tape",
+    "cap": "darkgold",
+    "base": "443427",
+    "ink": "ffefcf",
+    "accent": "ecb267",
+    "light": "ffc875",
+    "code": "TF - 01",
+    "stereo": false,
+    "description": "Acabamento de fita: suaviza os picos, escurece o agudo e realça levemente o grave.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "drive",
+        "key": "0/drive",
+        "label": "Drive",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.35,
+        "x": 36,
+        "y": -2,
+        "size": 31,
+        "asset": "darkgold",
+        "type": "knob",
+        "center": [
+          0.57258065,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "color",
+        "key": "0/color",
+        "label": "Color",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.3,
+        "x": 92,
+        "y": -2,
+        "size": 31,
+        "asset": "darkgold",
+        "type": "knob",
+        "center": [
+          0.68548387,
+          0.48
+        ],
+        "width": 0.065625
+      },
+      {
+        "choices": null,
+        "id": "level",
+        "key": "0/level",
+        "label": "Output",
+        "max": 2.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 1.0,
+        "x": 148,
+        "y": -2,
+        "size": 31,
+        "asset": "darkgold",
+        "type": "knob",
+        "center": [
+          0.7983871,
+          0.48
+        ],
+        "width": 0.065625
+      }
+    ],
+    "meter": [
+      -38,
+      78,
+      41
+    ]
+  },
+  {
+    "index": 11,
+    "id": "rack.output-limiter",
+    "key": "output-limiter",
+    "name": "Output Limiter",
+    "kind": "rack",
+    "family": "Dinâmica",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "limit",
+    "cap": "tangerine",
+    "base": "28292b",
+    "ink": "f1e8d4",
+    "accent": "ff7459",
+    "light": "ff683c",
+    "code": "LM - 01",
+    "stereo": false,
+    "description": "Proteção de saída que segura picos acima de 0 dBFS.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "threshold",
+        "key": "0/threshold",
+        "label": "Threshold",
+        "max": 0.99,
+        "min": 0.1,
+        "module": 0,
+        "value": 0.9,
+        "x": 116,
+        "y": -2,
+        "size": 43,
+        "asset": "tangerine",
+        "type": "knob",
+        "center": [
+          0.73387097,
+          0.48
+        ],
+        "width": 0.09102823
+      }
+    ],
+    "meter": [
+      -7,
+      145,
+      45
+    ]
+  },
+  {
+    "index": 12,
+    "id": "eq.high-pass",
+    "key": "high-pass",
+    "name": "High Pass",
+    "kind": "rack",
+    "family": "Filtros",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "hp",
+    "cap": "fluted",
+    "base": "b8b8b3",
+    "ink": "1e2528",
+    "accent": "1e5759",
+    "light": "6ae6d7",
+    "code": "HP - 01",
+    "stereo": false,
+    "description": "Remove subgrave e excesso de grave antes ou depois da saturação.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "frequency",
+        "key": "0/frequency",
+        "label": "Frequency",
+        "max": 2000.0,
+        "min": 20.0,
+        "module": 0,
+        "value": 100.0,
+        "x": 116,
+        "y": -2,
+        "size": 43,
+        "asset": "fluted",
+        "type": "knob",
+        "center": [
+          0.73387097,
+          0.48
+        ],
+        "width": 0.09102823
+      }
+    ],
+    "meter": [
+      -7,
+      145,
+      45
+    ]
+  },
+  {
+    "index": 13,
+    "id": "eq.tone-stack",
+    "key": "tone-stack",
+    "name": "3-Band Tone Stack",
+    "kind": "rack",
+    "family": "Equalização",
+    "W": 496,
+    "H": 100,
+    "w": 482,
+    "h": 88,
+    "d": 187,
+    "style": "tone",
+    "cap": "gold",
+    "base": "4c2734",
+    "ink": "fff2d6",
+    "accent": "e6b37a",
+    "light": "ffb850",
+    "code": "EQ - 03",
+    "stereo": false,
+    "description": "Equalização passiva de três bandas baseada em circuito de amplificador.",
+    "statusLed": [
+      0.8891129,
+      0.26
+    ],
+    "ledDiameter": 0.01947581,
+    "unlitLeds": [],
+    "rockerCenter": [
+      0.8891129,
+      0.53
+    ],
+    "controls": [
+      {
+        "choices": null,
+        "id": "bass",
+        "key": "0/bass",
+        "label": "Bass",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.5,
+        "x": 15,
+        "y": -2,
+        "size": 26,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.53024194,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "mid",
+        "key": "0/mid",
+        "label": "Mid",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.5,
+        "x": 59,
+        "y": -2,
+        "size": 26,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.61895161,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "treble",
+        "key": "0/treble",
+        "label": "Treble",
+        "max": 1.0,
+        "min": 0.0,
+        "module": 0,
+        "value": 0.5,
+        "x": 103,
+        "y": -2,
+        "size": 26,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.70766129,
+          0.48
+        ],
+        "width": 0.05504032
+      },
+      {
+        "choices": null,
+        "id": "gain",
+        "key": "1/gain",
+        "label": "Level",
+        "max": 6.0,
+        "min": 0.0,
+        "module": 1,
+        "value": 2.5,
+        "x": 147,
+        "y": -2,
+        "size": 26,
+        "asset": "gold",
+        "type": "knob",
+        "center": [
+          0.79637097,
+          0.48
+        ],
+        "width": 0.05504032
+      }
+    ],
+    "meter": [
+      -50,
+      64,
+      40
+    ]
+  }
+]

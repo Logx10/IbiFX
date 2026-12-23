@@ -33,8 +33,18 @@ class IbifxProcessor extends AudioWorkletProcessor {
           result = !!this.module._ibifx_save_scene(this.engine, data.index, data.transitionMs);
         this.port.postMessage({ type: 'result', requestId: data.requestId, result });
       } else if (data?.type === 'meters' && this.engine) {
+        const loud = (which) => this.module._ibifx_loudness(this.engine, which);
         this.port.postMessage({ type: 'meters', input: this.module._ibifx_take_peak(this.engine, 0),
-          output: this.module._ibifx_take_peak(this.engine, 1) });
+          output: this.module._ibifx_take_peak(this.engine, 1),
+          loudness: { momentary: loud(0), shortTerm: loud(1), integrated: loud(2), truePeak: loud(3) } });
+      } else if (data?.type === 'spectrum' && this.engine) {
+        // A FFT roda aqui, entre dois blocos de áudio, só quando a tela pede.
+        const pointer = this.module._ibifx_spectrum(this.engine);
+        const bands = pointer ? Array.from(new Float32Array(this.module.HEAPF32.buffer, pointer,
+          this.module._ibifx_spectrum_bands())) : null;
+        this.port.postMessage({ type: 'result', requestId: data.requestId, result: bands });
+      } else if (data?.type === 'resetLoudness' && this.engine) {
+        this.module._ibifx_reset_loudness(this.engine);
       } else if (data?.type === 'stats' && this.engine) {
         // Resposta sob demanda. Nenhuma mensagem periódica em process().
         this.port.postMessage({

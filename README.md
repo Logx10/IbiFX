@@ -869,6 +869,7 @@ operacional: ele contém caminhos absolutos daquela máquina.
 - [IbiFX Studio](docs/studio.md) — a interface React numa janela nativa, com o áudio em C++.
 - [Transposição](docs/transposicao.md) — afinar meio tom abaixo ou somar uma oitava, com medições.
 - [Efeitos estéreo](docs/efeitos-estereo.md) — chorus, ping-pong e hall que não cancelam em mono.
+- [Modo 3D e zoom do painel](docs/modo-3d.md) — o rig inteiro em 3D e o zoom 2D com valores nos controles.
 - [Interface React e WebAssembly](docs/webassembly.md) — como compilar o áudio,
   executar a primeira tela React e estudar a ligação entre os controles e o DSP;
 - [Equipamentos Blender](docs/equipamentos-blender.md) — coleção visual de pedais, amps e gabinetes,

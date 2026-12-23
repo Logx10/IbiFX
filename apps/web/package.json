@@ -12,16 +12,18 @@
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run prepare:audio",
-    "test": "node --experimental-strip-types --test ../../tests/engine-contract.test.mjs ../../tests/engine-parity.test.mjs ../../tests/web-desktop.test.mjs ../../tests/web-audio.test.mjs ../../tests/web-wasm.test.mjs ../../tests/web-chain.test.mjs ../../tests/web-presets.test.mjs ../../tests/web-library.test.mjs",
+    "test": "node --experimental-strip-types --test ../../tests/engine-contract.test.mjs ../../tests/engine-parity.test.mjs ../../tests/web-desktop.test.mjs ../../tests/web-audio.test.mjs ../../tests/web-wasm.test.mjs ../../tests/web-chain.test.mjs ../../tests/web-presets.test.mjs ../../tests/web-library.test.mjs ../../tests/web-models.test.mjs",
     "verify:dist": "node scripts/verify-dist.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^5.1.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.0"

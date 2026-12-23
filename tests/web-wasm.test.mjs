@@ -580,3 +580,51 @@ test('edições aleatórias com loops geram rigs que o núcleo aceita', () => {
   }
   assert.ok(loops > 5, `poucos loops exercitados: ${loops}`);
 });
+
+test('a curva do Studio EQ na tela bate com o som do motor', async () => {
+  const { studioEqResponse } = await import('../apps/web/src/audio/eqResponse.ts');
+  const values = { lowCut: 90, lowMidFreq: 300, lowMidGain: -6, lowMidQ: 1.5, highMidFreq: 2500, highMidGain: 4, highMidQ: 0.8, highCut: 9000, level: -2 };
+  const keyed = Object.fromEntries(Object.entries(values).map(([key, value]) => [`0:${key}`, value]));
+  const tone = (engine, hz) => {
+    const pointer = core._ibifx_buffer(engine);
+    const samples = new Float32Array(core.HEAPF32.buffer, pointer, 128);
+    let energy = 0;
+    for (let block = 0; block < 300; block++) {
+      for (let i = 0; i < 128; i++) samples[i] = 0.05 * Math.sin(2 * Math.PI * hz * (block * 128 + i) / 48000);
+      assert.equal(core._ibifx_process(engine, 128), 1);
+      if (block >= 150) for (const sample of samples) energy += sample * sample;
+    }
+    return energy;
+  };
+  for (const hz of [60, 300, 1000, 2500, 12000]) {
+    const engine = requireEngine([item('eq.studio', 'eq', keyed)]);
+    const flat = requireEngine([item('eq.studio', 'eq')]);
+    try {
+      const measured = 10 * Math.log10(tone(engine, hz) / tone(flat, hz));
+      const [drawn] = studioEqResponse(values, [hz], 48000);
+      assert.ok(Math.abs(measured - drawn) < 0.35, `${hz} Hz: medido ${measured.toFixed(2)} dB, desenhado ${drawn.toFixed(2)} dB`);
+    } finally { core._ibifx_destroy(engine); core._ibifx_destroy(flat); }
+  }
+});
+
+test('o motor mede loudness, true peak e espectro da saída', () => {
+  const engine = requireEngine([item('eq.studio', 'eq')]);
+  try {
+    const pointer = core._ibifx_buffer(engine);
+    const samples = new Float32Array(core.HEAPF32.buffer, pointer, 128);
+    // Seno de 1 kHz em -20 dBFS por 1 s: ~-20 LUFS na saída estéreo.
+    for (let block = 0; block < 375; block++) {
+      for (let i = 0; i < 128; i++) samples[i] = 0.1 * Math.sin(2 * Math.PI * 1000 * (block * 128 + i) / 48000);
+      assert.equal(core._ibifx_process(engine, 128), 1);
+    }
+    assert.ok(Math.abs(core._ibifx_loudness(engine, 0) + 20) < 0.5, `momentary ${core._ibifx_loudness(engine, 0)}`);
+    assert.ok(Math.abs(core._ibifx_loudness(engine, 3) + 20) < 0.5, `true peak ${core._ibifx_loudness(engine, 3)}`);
+    const bands = new Float32Array(core.HEAPF32.buffer, core._ibifx_spectrum(engine), core._ibifx_spectrum_bands());
+    const loudest = bands.indexOf(Math.max(...bands));
+    assert.ok(Math.abs(20 * 2 ** (loudest / 6) - 1000) < 120, `banda mais alta em ${20 * 2 ** (loudest / 6)} Hz`);
+    core._ibifx_reset_loudness(engine);
+    samples.fill(0);
+    core._ibifx_process(engine, 128);
+    assert.ok(core._ibifx_loudness(engine, 3) < -40, 'reset zera o pico');
+  } finally { core._ibifx_destroy(engine); }
+});

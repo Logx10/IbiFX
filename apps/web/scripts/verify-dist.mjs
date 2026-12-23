@@ -7,6 +7,7 @@
 // e o motor vierem de builds diferentes, se o motor não tocar, se houver
 // caminho absoluto da máquina de build ou se o pacote passar do orçamento.
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,7 +16,8 @@ const web = fileURLToPath(new URL('../', import.meta.url));
 const root = resolve(web, '../..');
 const dist = resolve(web, process.argv[2] ?? 'dist');
 // Orçamento: as artes PNG pesam a maior parte. O motor fica bem abaixo.
-const budgets = { total: 96 * 1024 * 1024, engine: 16 * 1024 * 1024 };
+// Os modelos 3D (GLB com gzip) só baixam no modo 3D e têm orçamento próprio.
+const budgets = { total: 96 * 1024 * 1024, engine: 16 * 1024 * 1024, models: 48 * 1024 * 1024 };
 
 const problems = [];
 const fail = (message) => problems.push(message);
@@ -119,16 +121,33 @@ for (const path of files.filter((file) => /\.(html|js|mjs|css|json|map|txt)$/.te
 
 // 6. Licenças e orçamento.
 for (const name of ['LICENSE.txt', 'licenses']) if (!await exists(join(dist, name))) fail(`${name} ausente no pacote`);
-let total = 0, engineBytes = 0;
+const models = join(dist, 'models');
+let total = 0, engineBytes = 0, modelBytes = 0;
 for (const path of files) {
   const { size } = await stat(path);
+  if (dirname(path) === models) { modelBytes += size; continue; }
   total += size;
   if (dirname(path) === audio) engineBytes += size;
+}
+if (modelBytes > budgets.models) fail(`modelos 3D com ${megabytes(modelBytes)}, acima de ${megabytes(budgets.models)}`);
+
+// 7. Cada equipamento com arte tem seu GLB comprimido, legível.
+const gear = join(root, 'assets', 'gear');
+for (const series of (await readdir(gear)).filter((name) => name.startsWith('serie-'))) {
+  const list = JSON.parse(await readFile(join(gear, series, 'catalogo.json'), 'utf8'));
+  for (const { id } of list) {
+    const packed = await readFile(join(models, `${id}.glb.gz`)).catch(() => null);
+    if (!packed) { fail(`models/${id}.glb.gz ausente`); continue; }
+    try {
+      const bytes = gunzipSync(packed);
+      if (bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(8) !== bytes.length) fail(`models/${id}.glb.gz não é um GLB inteiro`);
+    } catch { fail(`models/${id}.glb.gz não descomprime`); }
+  }
 }
 if (total > budgets.total) fail(`pacote com ${megabytes(total)}, acima de ${megabytes(budgets.total)}`);
 if (engineBytes > budgets.engine) fail(`áudio com ${megabytes(engineBytes)}, acima de ${megabytes(budgets.engine)}`);
 
-console.info(`dist: ${files.length} arquivos, ${megabytes(total)} (áudio ${megabytes(engineBytes)})`);
+console.info(`dist: ${files.length} arquivos, ${megabytes(total)} (áudio ${megabytes(engineBytes)}) + modelos 3D ${megabytes(modelBytes)}`);
 if (manifest) console.info(`motor ${manifest.engine} · formato ${manifest.presetFormat} · catálogo ${manifest.catalogHash}`);
 if (problems.length) {
   for (const problem of problems) console.error(`✖ ${problem}`);
