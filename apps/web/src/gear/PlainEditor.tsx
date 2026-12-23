@@ -1,7 +1,6 @@
 import { parameterKey, parameterStep, parameterText, type PlainAsset } from './catalog';
 import type { RigItem, RigUpdate } from '../audio/rig';
 import { OversamplingSelect } from './OversamplingSelect';
-import { EqGraph } from './EqGraph';
 
 type Props = {
   gear: PlainAsset; item: RigItem; position: string; disabled: boolean; locked: boolean;
@@ -14,11 +13,7 @@ type Props = {
 // guardados no item.
 export function PlainEditor({ gear, item, position, disabled, locked, onUpdate, onLibrary }: Props) {
   const restore = Object.fromEntries(gear.controls.map((control) => [parameterKey(control), control.value]));
-  // O Studio EQ ganha o gráfico com a curva e o espectro, como numa DAW.
-  const graph = gear.id === 'eq.studio';
-  const named = Object.fromEntries(gear.controls.map((control) => [control.id, item.values[parameterKey(control)] ?? control.value]));
-  const ranges = Object.fromEntries(gear.controls.map((control) => [control.id, { min: control.min, max: control.max }]));
-  return <div className="gear-editor plain-editor" data-graph={graph}>
+  return <div className="gear-editor plain-editor">
     <div className="gear-editor-toolbar">
       <h2>{gear.name}<small>{position} · SEM ARTE</small></h2>
       <div className="gear-preview-actions">
@@ -31,8 +26,6 @@ export function PlainEditor({ gear, item, position, disabled, locked, onUpdate, 
           onClick={() => onUpdate(item.instanceId, { values: restore })}>↺</button>
       </div>
     </div>
-    {graph && <EqGraph values={named} ranges={ranges} disabled={disabled} bypassed={item.bypassed}
-      onChange={(values) => onUpdate(item.instanceId, { values })} />}
     <div className="plain-controls" role="group" aria-label={`Controles de ${gear.name}`} data-bypassed={item.bypassed}>
       {gear.controls.map((control) => {
         const key = parameterKey(control);

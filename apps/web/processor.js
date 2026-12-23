@@ -36,7 +36,8 @@ class IbifxProcessor extends AudioWorkletProcessor {
         const loud = (which) => this.module._ibifx_loudness(this.engine, which);
         this.port.postMessage({ type: 'meters', input: this.module._ibifx_take_peak(this.engine, 0),
           output: this.module._ibifx_take_peak(this.engine, 1),
-          loudness: { momentary: loud(0), shortTerm: loud(1), integrated: loud(2), truePeak: loud(3) } });
+          loudness: { momentary: loud(0), shortTerm: loud(1), integrated: loud(2), truePeak: loud(3) },
+          reduction: this.readReduction() });
       } else if (data?.type === 'spectrum' && this.engine) {
         // A FFT roda aqui, entre dois blocos de áudio, só quando a tela pede.
         const pointer = this.module._ibifx_spectrum(this.engine);
@@ -118,6 +119,16 @@ class IbifxProcessor extends AudioWorkletProcessor {
       return index !== undefined && module._ibifx_set_parameter(engine, binding.index, index, data.value);
     }
     return false;
+  }
+
+  // Redução de ganho dos compressores e limitadores de estúdio, por item.
+  readReduction() {
+    const reduction = {};
+    for (const [instanceId, binding] of this.bindings) {
+      const value = this.module._ibifx_take_reduction(this.engine, binding.index);
+      if (value >= 0) reduction[instanceId] = value;
+    }
+    return reduction;
   }
 
   // Consulta explícita. O layout inicial identifica os controles e o motor

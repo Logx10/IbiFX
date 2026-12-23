@@ -6,7 +6,8 @@ export type ControlId = keyof typeof defaultControls;
 export type Controls = typeof defaultControls;
 // Loudness da saída (BS.1770): LUFS e true peak em dBTP. Abaixo de -70 é silêncio.
 export type Loudness = { momentary: number; shortTerm: number; integrated: number; truePeak: number };
-export type Levels = { input: number; output: number; loudness?: Loudness };
+// reduction: redução de ganho (dB) de cada compressor ou limitador de estúdio, por instanceId.
+export type Levels = { input: number; output: number; loudness?: Loudness; reduction?: Record<string, number> };
 
 export type DspStats = {
   blocks: number;

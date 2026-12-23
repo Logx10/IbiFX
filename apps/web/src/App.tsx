@@ -17,7 +17,7 @@ import { useWebMidi } from './audio/useWebMidi';
 import { PresetBrowser } from './audio/PresetBrowser';
 import { LivePanel } from './audio/LivePanel';
 import { loadRecent, rememberPreset, type PresetEntry } from './audio/presetLibrary';
-import { setAnalysisSession } from './audio/analysis';
+import { publishLevels, setAnalysisSession } from './audio/analysis';
 
 type FactoryPreset = { file: string; name: string; text: string };
 // Retrato do rig para saber se há alterações desde o último abrir ou salvar.
@@ -110,7 +110,10 @@ export function App({ engine }: { engine: AudioEngine }) {
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => {
-      if (session.current) setLevels(session.current.readLevels());
+      if (!session.current) return;
+      const next = session.current.readLevels();
+      setLevels(next);
+      publishLevels(next);
     }, 50);
     return () => window.clearInterval(timer);
   }, [running]);
@@ -155,6 +158,7 @@ export function App({ engine }: { engine: AudioEngine }) {
     } finally {
       if (mounted.current) {
         setLevels({ input: 0, output: 0 });
+        publishLevels({ input: 0, output: 0 });
         setSampleRate(null);
         setPhase(error ? 'error' : 'idle');
         setMessage(error ?? 'Áudio parado. Seu rig está pronto para a próxima sessão.');

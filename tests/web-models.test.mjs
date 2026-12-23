@@ -27,7 +27,9 @@ test('cada equipamento com arte tem um GLB com raiz identificada', async () => {
   for (const name of series) {
     for (const { id } of JSON.parse(await readFile(`${gear}${name}/catalogo.json`, 'utf8'))) {
       const list = await nodes(`${gear}${name}/models/${id}.glb`);
-      assert.equal(list.filter((node) => node.extras?.gearId === id).length, 1, `${id}: raiz com gearId`);
+      // A Série 04 repete o gearId nos pivôs e visores; a raiz é o nó que não é peça.
+      const roots = list.filter((node) => node.extras?.gearId === id && node.extras.parameterId == null && node.extras.part == null);
+      assert.equal(roots.length, 1, `${id}: raiz com gearId`);
       count++;
     }
   }

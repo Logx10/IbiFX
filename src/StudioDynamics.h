@@ -28,7 +28,37 @@
 // -Threshold dB e nunca passa do Ceiling. O ganho é o mínimo pedido dentro
 // da janela de antecipação seguido de uma média móvel do mesmo tamanho:
 // ele começa a baixar antes de o pico chegar à saída, sem estalo.
-class StudioCompressor : public AudioModule
+
+// Redução de ganho para a tela: o último bloco e o maior valor desde a
+// última leitura. Um só escritor (áudio) e um só leitor (a tela).
+class GainReductionMeter
+{
+public:
+    float gainReductionDb() const { return m_last.load(std::memory_order_relaxed); }
+    // Maior redução desde a leitura anterior; zera a janela.
+    float takeGainReductionDb() { return m_peak.exchange(0.0f, std::memory_order_relaxed); }
+
+protected:
+    void publish(float reductionDb)
+    {
+        m_last.store(reductionDb, std::memory_order_relaxed);
+        if (reductionDb > m_peak.load(std::memory_order_relaxed))
+            m_peak.store(reductionDb, std::memory_order_relaxed);
+    }
+    void clearMeter()
+    {
+        m_last.store(0.0f, std::memory_order_relaxed);
+        m_peak.store(0.0f, std::memory_order_relaxed);
+    }
+
+private:
+    std::atomic<float> m_last{0.0f}, m_peak{0.0f};
+};
+
+// Redução de ganho de um módulo de dinâmica de estúdio; -1 se não for um.
+float takeGainReductionDb(AudioModule& module);
+
+class StudioCompressor : public AudioModule, public GainReductionMeter
 {
 public:
     StudioCompressor();
@@ -39,9 +69,6 @@ public:
     void reset() override;
     void process(std::vector<float>& buffer) override;
     void processStereo(std::vector<float>& left, std::vector<float>& right) override;
-
-    // Maior redução de ganho do último bloco, em dB (>= 0).
-    float gainReductionDb() const { return m_meter.load(std::memory_order_relaxed); }
 
     // Redução estática em dB para um nível de entrada, sem balística.
     static float staticReductionDb(float levelDb, float threshold, float ratio, float knee);
@@ -61,10 +88,9 @@ private:
     float m_makeup = 1, m_mix = 1;
     float m_detectorHz = -1;
     HighPass m_hpLeft, m_hpRight;
-    std::atomic<float> m_meter{0.0f};
 };
 
-class Maximizer : public AudioModule
+class Maximizer : public AudioModule, public GainReductionMeter
 {
 public:
     Maximizer();
@@ -76,8 +102,6 @@ public:
     void reset() override;
     void process(std::vector<float>& buffer) override;
     void processStereo(std::vector<float>& left, std::vector<float>& right) override;
-
-    float gainReductionDb() const { return m_meter.load(std::memory_order_relaxed); }
 
 private:
     float windowMin(float request);
@@ -99,5 +123,4 @@ private:
     double m_sum = 1;
     float m_held = 1, m_release = 0;
     float m_drive = 1, m_driveStep = 0;
-    std::atomic<float> m_meter{0.0f};
 };

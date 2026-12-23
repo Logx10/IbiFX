@@ -628,3 +628,31 @@ test('o motor mede loudness, true peak e espectro da saída', () => {
     assert.ok(core._ibifx_loudness(engine, 3) < -40, 'reset zera o pico');
   } finally { core._ibifx_destroy(engine); }
 });
+
+test('a arte da Série 04 cobre cada controle do motor, e o motor mede a redução de ganho', async () => {
+  const series = JSON.parse(await readFile(new URL('../assets/gear/serie-04/catalogo.json', import.meta.url), 'utf8'));
+  assert.deepEqual(series.map((gear) => gear.id), ['eq.studio', 'rack.studio-compressor', 'rack.maximizer']);
+  for (const visual of series) {
+    const model = catalog.find((entry) => entry.id === visual.id);
+    assert.ok(model, visual.id);
+    assert.equal(visual.controls.length, model.controls.length, visual.id);
+    for (const control of model.controls) {
+      const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === control.key);
+      assert.ok(piece, `${visual.id}/${control.key} sem peça visual`);
+      assert.equal(piece.label.toLowerCase(), control.label.toLowerCase(), `${visual.id}/${control.key}`);
+      assert.ok(Math.abs(piece.min - control.min) < 1e-5, `${visual.id}/${control.key} min`);
+      assert.ok(Math.abs(piece.max - control.max) < 1e-5, `${visual.id}/${control.key} max`);
+    }
+  }
+  // Compressor em 4:1 com threshold baixo e Maximizer empurrado: os dois reduzem.
+  const engine = requireEngine([item('rack.studio-compressor', 'comp', { '0:threshold': -40, '0:ratio': 4 }),
+    item('rack.maximizer', 'max', { '0:threshold': -12 }), item('stomp.clean-boost', 'boost')]);
+  try {
+    render(engine, 80);
+    const comp = core._ibifx_take_reduction(engine, 0), max = core._ibifx_take_reduction(engine, 1);
+    assert.ok(comp > 3, `compressor reduz ${comp} dB`);
+    assert.ok(max >= 0, `maximizer mede ${max} dB`);
+    assert.equal(core._ibifx_take_reduction(engine, 2), -1, 'um pedal comum não tem medidor');
+    assert.equal(core._ibifx_take_reduction(engine, 0), 0, 'cada leitura abre outra janela');
+  } finally { core._ibifx_destroy(engine); }
+});

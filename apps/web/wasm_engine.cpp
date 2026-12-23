@@ -9,6 +9,7 @@
 
 #include "AudioSample.h"
 #include "OutputAnalyzer.h"
+#include "StudioDynamics.h"
 #include "RigBindings.h"
 
 namespace
@@ -153,6 +154,18 @@ float ibifx_loudness(const WebEngine* engine, int which) noexcept
     case 2: return loudness.integrated;
     default: return loudness.truePeakDb;
     }
+}
+
+// Maior redução de ganho (dB) do item desde a leitura anterior; -1 se o
+// item não for um compressor ou limitador de estúdio.
+float ibifx_take_reduction(WebEngine* engine, int item) noexcept
+{
+    if (!engine || item < 0 || static_cast<std::size_t>(item) >= engine->rig.layout().size()) return -1.0f;
+    float most = -1.0f;
+    for (const auto& [first, count] : engine->rig.moduleRanges(static_cast<std::size_t>(item)))
+        for (std::size_t m = first; m < first + count; ++m)
+            most = std::max(most, takeGainReductionDb(engine->chain.moduleAt(m)));
+    return most;
 }
 
 void ibifx_reset_loudness(WebEngine* engine) noexcept

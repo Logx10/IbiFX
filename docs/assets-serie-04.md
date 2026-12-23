@@ -1,5 +1,7 @@
 # Série 04 · Assets a produzir
 
+> **Entregue e integrado em 23/12/2026.** A arte está em `assets/gear/serie-04/` (veja o README de lá). Este arquivo fica como o pedido original.
+
 Três processadores de rack de pós-produção. Hoje eles aparecem como cards de texto ("SEM ARTE"). A série segue o formato da Série 03 (`assets/gear/serie-03/README.md`). A identidade é a dos racks de lá: corpo escuro, serigrafia creme e knobs dos `_shared`. Como sempre, não pode ter logotipo nem nome de fabricante.
 
 ## Entregas por equipamento

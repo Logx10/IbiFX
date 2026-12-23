@@ -314,7 +314,7 @@ if(EMSCRIPTEN)
         -sALLOW_MEMORY_GROWTH=0
         -sINITIAL_MEMORY=134217728
         -sFORCE_FILESYSTEM=1
-        -sEXPORTED_FUNCTIONS=_ibifx_create,_ibifx_catalog_json,_ibifx_build_info,_ibifx_snapshot_json,_ibifx_last_error,_ibifx_destroy,_ibifx_buffer,_ibifx_right_buffer,_ibifx_latency_samples,_ibifx_process,_ibifx_set_parameter,_ibifx_set_bypassed,_ibifx_set_solo,_ibifx_is_solo,_ibifx_set_bypass_policy,_ibifx_set_gain_db,_ibifx_set_low_cut_hz,_ibifx_set_output_db,_ibifx_save_scene,_ibifx_set_scene,_ibifx_scene_mask,_ibifx_scenes_json,_ibifx_master_value,_ibifx_parameter_value,_ibifx_is_bypassed,_ibifx_pending,_ibifx_take_peak,_ibifx_loudness,_ibifx_reset_loudness,_ibifx_spectrum,_ibifx_spectrum_bands
+        -sEXPORTED_FUNCTIONS=_ibifx_create,_ibifx_catalog_json,_ibifx_build_info,_ibifx_snapshot_json,_ibifx_last_error,_ibifx_destroy,_ibifx_buffer,_ibifx_right_buffer,_ibifx_latency_samples,_ibifx_process,_ibifx_set_parameter,_ibifx_set_bypassed,_ibifx_set_solo,_ibifx_is_solo,_ibifx_set_bypass_policy,_ibifx_set_gain_db,_ibifx_set_low_cut_hz,_ibifx_set_output_db,_ibifx_save_scene,_ibifx_set_scene,_ibifx_scene_mask,_ibifx_scenes_json,_ibifx_master_value,_ibifx_parameter_value,_ibifx_is_bypassed,_ibifx_pending,_ibifx_take_peak,_ibifx_loudness,_ibifx_reset_loudness,_ibifx_spectrum,_ibifx_spectrum_bands,_ibifx_take_reduction
         -sEXPORTED_RUNTIME_METHODS=HEAPF32,FS,UTF8ToString
     )
     set_target_properties(ibifx_web PROPERTIES

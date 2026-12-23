@@ -106,7 +106,9 @@ export async function createAudioSession(options: SessionOptions, build: BuildIn
           pending.delete(data.requestId);
           query?.resolve(data.result);
         } else if (!stopped && data?.type === 'meters') {
-          levels = data.loudness ? { input: data.input, output: data.output, loudness: data.loudness } : { input: data.input, output: data.output };
+          levels = { input: data.input, output: data.output };
+          if (data.loudness) levels.loudness = data.loudness;
+          if (data.reduction) levels.reduction = data.reduction;
           reading = false;
         } else if (data?.type === 'stats' && pendingStats) {
           const receive = pendingStats;

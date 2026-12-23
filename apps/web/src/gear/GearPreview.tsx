@@ -117,7 +117,7 @@ export function GearPreview({ gear, item, inRig, position, onReturn, rig, disabl
           <div className="model-card" data-selected={pedal.instanceId === item.instanceId} role="group" aria-label={asset.name}
             ref={pedal.instanceId === item.instanceId ? zoomTarget : undefined}
             onPointerDownCapture={() => onSelect(pedal.instanceId)} onFocusCapture={() => onSelect(pedal.instanceId)}>
-            <GearModel gear={asset} values={pedal.values} powered={powered(pedal, asset)} bypassed={pedal.bypassed} disabled={disabled} showValues={showValues}
+            <GearModel gear={asset} instanceId={pedal.instanceId} values={pedal.values} powered={powered(pedal, asset)} bypassed={pedal.bypassed} disabled={disabled} showValues={showValues}
               onParameter={(control, value) => setValue(pedal, control, value)} onPower={() => togglePower(pedal, asset)} />
           </div>
           <div className="pedal-strip" data-selected={pedal.instanceId === item.instanceId}>
@@ -130,7 +130,7 @@ export function GearPreview({ gear, item, inRig, position, onReturn, rig, disabl
           </div>
         </div>)}
       </div> : <div className="model-card single-model" style={{ width: artWidth }} ref={zoomTarget}>
-        <GearModel key={item.instanceId} dock={dock} oversampling={item.oversampling} gear={gear} values={item.values} powered={powered(item, gear)} bypassed={item.bypassed} grille={grille} disabled={disabled} showValues={showValues}
+        <GearModel key={item.instanceId} instanceId={inRig ? item.instanceId : undefined} dock={dock} oversampling={item.oversampling} gear={gear} values={item.values} powered={powered(item, gear)} bypassed={item.bypassed} grille={grille} disabled={disabled} showValues={showValues}
           onParameter={(control, value) => setValue(item, control, value)} onPower={() => togglePower(item, gear)} />
       </div>}</div>}
     </div>

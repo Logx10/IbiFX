@@ -90,7 +90,7 @@ void StudioCompressor::reset()
 {
     m_hpLeft.z1 = m_hpLeft.z2 = m_hpRight.z1 = m_hpRight.z2 = 0;
     m_reduction = 0;
-    m_meter.store(0.0f, std::memory_order_relaxed);
+    clearMeter();
 }
 
 void StudioCompressor::update()
@@ -147,7 +147,7 @@ void StudioCompressor::run(float* left, float* right, std::size_t frames)
         left[n] = l * gain;
         if (right) right[n] = r * gain;
     }
-    m_meter.store(maxReduction, std::memory_order_relaxed);
+    publish(maxReduction);
 }
 
 void StudioCompressor::process(std::vector<float>& buffer)
@@ -207,7 +207,7 @@ void Maximizer::reset()
     m_smoothAt = 0;
     m_sum = static_cast<double>(m_smooth.size());
     m_held = 1.0f;
-    m_meter.store(0.0f, std::memory_order_relaxed);
+    clearMeter();
 }
 
 // Menor pedido de ganho entre os últimos m_lookahead instantes, em O(1)
@@ -278,7 +278,7 @@ void Maximizer::run(float* left, float* right, std::size_t frames)
         left[n] = std::clamp(delayedLeft * gain, -ceiling, ceiling);
         if (right) right[n] = std::clamp(delayedRight * gain, -ceiling, ceiling);
     }
-    m_meter.store(-gainToDb(minGain), std::memory_order_relaxed);
+    publish(-gainToDb(minGain));
 }
 
 void Maximizer::process(std::vector<float>& buffer)
@@ -289,4 +289,10 @@ void Maximizer::process(std::vector<float>& buffer)
 void Maximizer::processStereo(std::vector<float>& left, std::vector<float>& right)
 {
     run(left.data(), right.data(), std::min(left.size(), right.size()));
+}
+
+float takeGainReductionDb(AudioModule& module)
+{
+    if (auto* meter = dynamic_cast<GainReductionMeter*>(&module)) return meter->takeGainReductionDb();
+    return -1.0f;
 }

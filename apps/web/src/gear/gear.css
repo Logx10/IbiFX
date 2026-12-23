@@ -257,27 +257,27 @@
 .model-step button { width: 20px; height: 13px; padding: 0; border: 1px solid #444340; border-radius: 3px; background: #232323; color: #c9c2b2; font-size: 7px; line-height: 1; }
 .model-step button:hover { border-color: var(--gold); color: var(--gold); }
 
-/* Studio EQ: gráfico com curva, espectro e pontos arrastáveis. */
-.plain-editor[data-graph='true'] { grid-template-rows: 32px minmax(150px, 1fr) auto; }
-.plain-editor[data-graph='true'] .plain-controls { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; padding: 10px 14px; max-height: 38vh; overflow: auto; align-content: start; }
-.plain-editor[data-graph='true'] .route-slider { padding: 8px 10px; font-size: 12px; border-radius: 7px; }
-.plain-editor[data-graph='true'] .route-slider output { font-size: 12px; }
-.eq-graph { position: relative; margin: 0; min-height: 0; padding: 10px 14px 22px; background: radial-gradient(ellipse at 50% 30%, #2b2c2a, #171819 75%); }
-.eq-graph { display: grid; }
-.eq-graph-frame { position: relative; min-height: 0; overflow: hidden; }
+/* Série 04: visores ligados ao motor (StudioDisplays.tsx). */
+.studio-screen { position: absolute; z-index: 2; }
+.eq-graph { position: absolute; inset: 0; overflow: hidden; }
 .eq-graph svg { position: absolute; inset: 0; display: block; overflow: visible; touch-action: none; user-select: none; }
-.eq-graph[data-bypassed='true'] .eq-curve, .eq-graph[data-bypassed='true'] .eq-node { opacity: .4; }
-.eq-grid { stroke: #ffffff12; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.eq-zero { stroke: #ffffff30; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.eq-spectrum { fill: #8fb8c933; stroke: #8fb8c980; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.eq-curve { fill: none; stroke: var(--gold); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.eq-graph[data-on='false'] .eq-curve, .eq-graph[data-on='false'] .eq-node { opacity: .35; }
+.eq-zero { stroke: #e9dcc12e; stroke-width: 1; }
+.eq-spectrum { fill: #7fc7d42e; stroke: #8fd3df8c; stroke-width: 1; }
+.eq-curve { fill: none; stroke: #f2c879; stroke-width: 2; filter: drop-shadow(0 0 3px #f2c87988); }
 .eq-node { cursor: grab; outline: none; }
 .eq-node:active { cursor: grabbing; }
 .eq-node-hit { fill: transparent; }
-.eq-node-dot { fill: #1b1c1d; stroke: #9c8a6a; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.eq-node[data-active='true'] .eq-node-dot { fill: var(--gold); stroke: #f3e3c2; }
-.eq-node:focus-visible .eq-node-dot, .eq-node:hover .eq-node-dot { stroke: #fff; stroke-width: 3; }
-.eq-node text { fill: #d8cbb4; font-size: 11px; paint-order: stroke; stroke: #171819; stroke-width: 4px; pointer-events: none; }
-.eq-graph figcaption { position: absolute; inset: auto 14px 3px; height: 16px; font-size: 10px; color: var(--muted); }
-.eq-graph figcaption span { position: absolute; transform: translateX(-50%); }
-.eq-graph figcaption em { position: absolute; right: 0; top: -14px; font-style: normal; font-size: 10px; letter-spacing: .4px; }
+.eq-node-dot { fill: #15191c; stroke: #b39c73; stroke-width: 1.5; }
+.eq-node[data-active='true'] .eq-node-dot { fill: #f2c879; stroke: #fff3d6; }
+.eq-node:focus-visible .eq-node-dot, .eq-node:hover .eq-node-dot { stroke: #fff; stroke-width: 2.5; }
+.eq-node text { fill: #e6d8bd; font-weight: 600; paint-order: stroke; stroke: #0f1315; stroke-width: 3px; pointer-events: none; }
+.studio-needle { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.studio-needle-arm { transition: transform 90ms linear; }
+.studio-reduction { position: absolute; z-index: 1; display: flex; justify-content: flex-end; overflow: hidden; border-radius: 2px; pointer-events: none; }
+.studio-reduction span { height: 100%; background: repeating-linear-gradient(90deg, #ffb357 0 72%, transparent 72% 100%); background-size: 3.1% 100%; box-shadow: 0 0 6px #ff9d3a88; transition: width 70ms linear; }
+.studio-output { position: absolute; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 4%; container-type: size; color: #ffcf7d; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 4px #ffb35799; }
+.studio-output strong { font-size: 30cqh; line-height: 1; font-weight: 600; }
+.studio-output span { font-size: 18cqh; line-height: 1; color: #e0b46a; }
+.studio-output span[data-hot='true'] { color: #ff7a59; }
+.studio-output small { margin-left: .3em; font-size: .55em; font-weight: 400; letter-spacing: .04em; }

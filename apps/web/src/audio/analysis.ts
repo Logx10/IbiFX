@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AudioSession } from './contract';
+import type { AudioSession, Levels } from './contract';
 
 // Fonte do espectro para quem desenha (o gráfico do Studio EQ). O App
 // registra a sessão ao ligar o áudio; sem sessão, não há espectro.
@@ -39,4 +39,24 @@ export function useSpectrum(enabled: boolean) {
     return () => { alive = false; window.clearInterval(timer); };
   }, [enabled, session]);
   return bands;
+}
+
+// Medidores da sessão (loudness e redução de ganho) para as artes que os
+// mostram. O App publica a cada leitura; só quem assina redesenha.
+let levels: Levels = { input: 0, output: 0 };
+const levelListeners = new Set<(next: Levels) => void>();
+
+export function publishLevels(next: Levels) {
+  levels = next;
+  for (const listener of levelListeners) listener(next);
+}
+
+export function useLevels() {
+  const [current, setCurrent] = useState(levels);
+  useEffect(() => {
+    levelListeners.add(setCurrent);
+    setCurrent(levels);
+    return () => { levelListeners.delete(setCurrent); };
+  }, []);
+  return current;
 }

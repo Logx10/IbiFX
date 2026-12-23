@@ -782,3 +782,24 @@ som do WASM, medidor no WASM e no contrato nativo), typecheck, build e
 `verify:dist`. No Chrome: gráfico, arraste do Mid e os editores novos, sem
 erros no console. O espectro e o LUFS com áudio ao vivo não foram vistos no
 navegador (pede microfone); estão cobertos pelos testes.
+
+## 23/12/2026 · Série 04: arte dos racks de pós-produção
+
+- `assets/gear/serie-04/`: Studio EQ (3U), Studio Compressor e Maximizer
+  (1U, L·R), com PNGs, GLBs, catálogo e a cena Blender. A base do
+  compressor sem ponteiro e o ponteiro em SVG vieram dos extras do pacote.
+- O gráfico do Studio EQ (curva arrastável e espectro ao vivo) passou a ser
+  desenhado no visor da arte (`screen`), sobre a grade pintada nela.
+- O ponteiro do VU do compressor e a barra de redução do Maximizer andam
+  com a redução de ganho real do motor: `takeGainReductionDb()` guarda o
+  maior valor entre duas leituras, e os medidores (`meters`) trazem
+  `reduction` por item, no app e no WASM. O visor de saída do Maximizer
+  mostra o LUFS de curto prazo e o true peak.
+- 3D: os GLBs entram no palco como os da Série 03; os visores ficam
+  apagados no 3D por enquanto.
+
+Validação: 71/71 no CTest, 95/95 testes Node (vínculos da arte com o motor,
+redução de ganho no WASM e raízes dos GLBs), typecheck, build e
+`verify:dist`. No Chrome: EQ com gráfico no visor e arraste girando os
+knobs da arte, ponteiro do compressor e barra/visor do Maximizer com
+leituras simuladas, 3D com os três racks, sem erros no console.

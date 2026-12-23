@@ -1,10 +1,13 @@
 import { LiveDisplay } from './display/LiveDisplay';
+import { StudioDisplays } from './StudioDisplays';
 import { useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { dragValue } from './workspace';
 import { gearImage, parameterKey, parameterStep, parameterText, type GearAsset, type GearParameter } from './catalog';
 
 type Props = { gear: GearAsset; values: Record<string, number>; powered: boolean; bypassed?: boolean; grille?: boolean;
+  // Item do rig: os visores da Série 04 leem a redução de ganho dele.
+  instanceId?: string;
   dock?: RefObject<HTMLDivElement | null>; oversampling?: number; showValues?: boolean;
   disabled: boolean; onParameter: (control: GearParameter, value: number) => void; onPower: () => void };
 
@@ -13,7 +16,7 @@ function position(center: number[], width: number): CSSProperties {
 }
 
 // Só o objeto físico. A moldura e as ações pertencem ao editor que o contém.
-export function GearModel({ dock, oversampling, showValues, gear, values, powered, bypassed, grille = true, disabled, onParameter, onPower }: Props) {
+export function GearModel({ dock, oversampling, showValues, instanceId, gear, values, powered, bypassed, grille = true, disabled, onParameter, onPower }: Props) {
   const drag = useRef<{ pointer: number; y: number; x: number; value: number } | null>(null);
   const [tip, setTip] = useState<{ control: GearParameter; left: number; top: number }>();
   function showValue(target: HTMLElement, control: GearParameter) {
@@ -27,8 +30,11 @@ export function GearModel({ dock, oversampling, showValues, gear, values, powere
         {tip.control.label} <strong>{parameterText(tip.control, values[parameterKey(tip.control)])}</strong>
         {tip.control.type !== 'switch' && !disabled && <small>Shift · ajuste fino<br />Duplo clique · restaurar</small>}
       </div>, document.body)}
-    <img className="gear-body" src={gearImage(gear, !grille && gear.category === 'Gabinetes' ? 'open' : 'body')} alt={gear.name} draggable={false} />
+    {/* O compressor usa a base sem ponteiro: o ponteiro é desenhado e anda. */}
+    <img className="gear-body" src={gearImage(gear, !grille && gear.category === 'Gabinetes' ? 'open' : gear.needle ? 'body-sem-ponteiro' : 'body')} alt={gear.name} draggable={false} />
     {gear.meter && gear.probe && <LiveDisplay gear={gear} values={values} on={powered} dock={dock} oversampling={oversampling} />}
+    {gear.series === 'serie-04' && <StudioDisplays gear={gear} values={values} instanceId={instanceId} powered={powered}
+      disabled={disabled} onParameter={onParameter} />}
     {[...gear.controls, ...gear.decorations ?? []].filter((control) => control.center && control.width).map((control) => {
       const key = parameterKey(control);
       const value = control.decorative ? control.value : values[key];

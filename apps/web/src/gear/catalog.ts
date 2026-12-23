@@ -1,6 +1,7 @@
 import pedals from '../../../../assets/gear/serie-01/catalogo.json';
 import amplifiers from '../../../../assets/gear/serie-02/catalogo.json';
 import studio from '../../../../assets/gear/serie-03/catalogo.json';
+import mixing from '../../../../assets/gear/serie-04/catalogo.json';
 import engineCatalog from '../../public/audio/gear-catalog.json';
 import type { RigItem } from '../audio/rig';
 import type { LoopRules } from '../audio/routes';
@@ -29,7 +30,7 @@ export type GearAsset = {
   id: string;
   name: string;
   family: string;
-  series: 'serie-01' | 'serie-02' | 'serie-03';
+  series: 'serie-01' | 'serie-02' | 'serie-03' | 'serie-04';
   stereo?: boolean;
   meter?: number[];
   probe?: { index: number; parameters: string[] };
@@ -46,6 +47,14 @@ export type GearAsset = {
   footWidth?: number;
   rockerCenter?: number[];
   unlitLeds: number[][];
+  // Visores da Série 04, em frações do quadro [x, y, largura, altura]:
+  // screen (gráfico do EQ), meterRect (redução de ganho) e display (LUFS).
+  screen?: number[];
+  meterRect?: number[];
+  display?: number[];
+  meterRangeDb?: number[];
+  // Ponteiro do VU: pivô em frações do quadro e ângulos CSS em graus.
+  needle?: { pivot: number[]; radius: number; minDeg: number; restDeg: number };
 };
 
 const visualCatalog: GearAsset[] = [
@@ -60,6 +69,9 @@ const visualCatalog: GearAsset[] = [
     ...gear, series: 'serie-03', category: gear.kind === 'pedal' ? 'Pedais' : 'Rack',
     probe: gear.meter ? { index: gear.index, parameters: gear.controls.map(parameterKey) } : undefined,
   })),
+  // Série 04: os visores são do motor ao vivo, não do medidor offline da
+  // Série 03 (sem probe: os índices locais 0 a 2 não são os de lá).
+  ...mixing.map((gear): GearAsset => ({ ...gear, series: 'serie-04', category: 'Rack' })),
 ];
 
 // O motor ainda aceita este ID em presets antigos. Mantemos seu endereço
