@@ -1,9 +1,12 @@
 #include "BackingTrackPlayer.h"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
 #include "Resampler.h"
+#include "TimeStretch.h"
 #include "WavFile.h"
 
 void BackingTrackPlayer::prepare(double sampleRate)
@@ -14,9 +17,43 @@ void BackingTrackPlayer::prepare(double sampleRate)
     if (sampleRate == m_sampleRate)
         return;
 
-    if (!m_originalSamples.empty())
-        m_samples = resample(m_originalSamples, m_fileSampleRate, sampleRate);
     m_sampleRate = sampleRate;
+    m_samples = renderAtSpeed(m_speed);
+}
+
+double BackingTrackPlayer::clampSpeed(double speed)
+{
+    if (!std::isfinite(speed))
+        throw std::invalid_argument("velocidade da faixa inválida");
+    return std::clamp(speed, 0.5, 1.25);
+}
+
+std::vector<float> BackingTrackPlayer::renderAtSpeed(double speed) const
+{
+    if (m_originalSamples.empty())
+        return {};
+    speed = clampSpeed(speed);
+    std::vector<float> converted = resample(m_originalSamples, m_fileSampleRate, m_sampleRate);
+    return speed == 1.0 ? converted : timeStretch(converted, 1.0 / speed, m_sampleRate);
+}
+
+void BackingTrackPlayer::adoptSpeed(double speed, std::vector<float> samples)
+{
+    m_speed = clampSpeed(speed);
+    m_samples = std::move(samples);
+}
+
+void BackingTrackPlayer::setSpeed(double speed)
+{
+    speed = clampSpeed(speed);
+    if (speed == m_speed)
+        return;
+    adoptSpeed(speed, renderAtSpeed(speed));
+}
+
+double BackingTrackPlayer::speed() const
+{
+    return m_speed;
 }
 
 void BackingTrackPlayer::load(const std::string& path)
@@ -46,10 +83,9 @@ void BackingTrackPlayer::load(const std::string& path)
         sample *= channelCountInverse;
     }
 
-    std::vector<float> converted = resample(mono, file.sampleRate, m_sampleRate);
     m_fileSampleRate = file.sampleRate;
     m_originalSamples = std::move(mono);
-    m_samples = std::move(converted);
+    m_samples = renderAtSpeed(m_speed);
 }
 
 bool BackingTrackPlayer::isLoaded() const

@@ -73,6 +73,11 @@ void NativeHost::resolveFiles(Json& config) const
             if (nam) throw std::invalid_argument("Arquivo local inválido para este equipamento");
             checkFile(item.at("micBPath"), false);
         }
+        if (item.contains("micColorPath"))
+        {
+            if (nam) throw std::invalid_argument("Arquivo local inválido para este equipamento");
+            checkFile(item.at("micColorPath"), false);
+        }
     }
 }
 
@@ -212,17 +217,26 @@ struct NativeHost::Session
         if (session.hasBackingTrack())
             track = {{"name", trackName}, {"seconds", seconds(session.backingTrackLengthSamples())}};
         return {{"track", track}, {"playing", session.isPlaying()}, {"position", seconds(session.positionSamples())},
-                {"volume", trackVolume},
+                {"volume", trackVolume}, {"speed", session.trackSpeed()},
                 {"loop", {{"start", seconds(session.loopStartSamples())}, {"end", seconds(session.loopEndSamples())},
                           {"enabled", session.isLoopEnabled()}}},
                 {"bpm", session.bpm()}, {"metronome", session.isMetronomeEnabled()},
                 {"metronomeVolume", metronomeVolume},
+                {"drums", {{"enabled", session.isDrumsEnabled()}, {"style", session.drumStyle()},
+                           {"volume", session.drumVolume()}, {"styles", drumStyles()}}},
                 {"recording", {{"take", recordingTake}, {"session", recordingSession}, {"seconds", elapsed},
                                {"folder", recordings.string()}, {"files", lastFiles}}},
                 {"diLoop", {{"state", diState(looper.state())}, {"take", looper.takeSeconds()},
                             {"recorded", looper.recordedSeconds()}, {"playhead", looper.playheadSeconds()},
                             {"loop", looper.loop()}}},
                 {"pickup", static_cast<int>(live.pickupMode())}, {"profiling", live.moduleProfiling()}};
+    }
+
+    static Json drumStyles()
+    {
+        Json names = Json::array();
+        for (int style = 0; style < DrumMachine::styleCount(); ++style) names.push_back(DrumMachine::styleName(style));
+        return names;
     }
 
     // Faixa de prática: trocar o vetor de amostras exige o áudio parado,
@@ -255,6 +269,33 @@ struct NativeHost::Session
         // Religa mesmo se a faixa falhou: o rig não pode ficar mudo por isso.
         if (!run()) throw std::runtime_error(live.lastError());
         if (!error.empty()) throw std::runtime_error("Não foi possível abrir a faixa: " + error);
+    }
+
+    // Velocidade de estudo: a faixa inteira é recalculada (TimeStretch.h),
+    // então vale a mesma regra da troca de faixa: o dispositivo reinicia.
+    void changeSpeed(double speed)
+    {
+        auto& session = live.practiceSession();
+        speed = BackingTrackPlayer::clampSpeed(speed);
+        if (std::abs(speed - session.trackSpeed()) < 1e-9) return;
+        // Com a faixa vazia não há o que recalcular nem por que parar o som.
+        if (!session.hasBackingTrack()) { session.setTrackSpeed(speed); return; }
+        // O cálculo (cerca de 1,5 s para 4 minutos) roda com o som ligado;
+        // o dispositivo só para para a troca do vetor.
+        auto samples = session.renderTrackAtSpeed(speed);
+        stopRecordings();
+        if (!offline) live.stop();
+        std::string error;
+        try
+        {
+            session.adoptTrackSpeed(speed, std::move(samples));
+        }
+        catch (const std::exception& cause)
+        {
+            error = cause.what();
+        }
+        if (!run()) throw std::runtime_error(live.lastError());
+        if (!error.empty()) throw std::runtime_error("Não foi possível mudar a velocidade: " + error);
     }
 
     Json record(const Json& request)
@@ -307,6 +348,7 @@ struct NativeHost::Session
             live.setPickupMode(static_cast<PickupSimulator::Mode>(static_cast<int>(number(request, "mode", 0, 2))));
         else if (action == "profile") live.setModuleProfiling(request.at("enabled").get<bool>());
         else if (action == "load") loadTrack(request);
+        else if (action == "speed") changeSpeed(number(request, "speed", 0.5, 1.25));
         else if (action == "play") session.play();
         else if (action == "pause") session.stop();
         else if (action == "seek")
@@ -328,6 +370,12 @@ struct NativeHost::Session
             metronomeVolume = number(request, "volume", 0, 1);
             session.setMetronomeVolume(static_cast<float>(metronomeVolume));
             session.setMetronomeEnabled(request.at("enabled").get<bool>());
+        }
+        else if (action == "drums")
+        {
+            session.setDrumStyle(static_cast<int>(number(request, "style", 0, DrumMachine::styleCount() - 1)));
+            session.setDrumVolume(static_cast<float>(number(request, "volume", 0, 1)));
+            session.setDrumsEnabled(request.at("enabled").get<bool>());
         }
         else if (action == "volume")
         {

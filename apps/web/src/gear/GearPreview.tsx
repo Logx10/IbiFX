@@ -144,7 +144,8 @@ export function GearPreview({ gear, item, inRig, position, onReturn, rig, disabl
     </div>
     {gear.meter && <div ref={dock} />}
     <ModelFileInput key={item.instanceId} gear={gear} item={item} locked={locked} onChange={(file) => onUpdate(item.instanceId, { file })}
-      onSecondMic={(micB) => onUpdate(item.instanceId, { micB, micBName: undefined })} />
+      onSecondMic={(micB) => onUpdate(item.instanceId, { micB, micBName: undefined })}
+      onMicColor={(micColor) => onUpdate(item.instanceId, { micColor, micColorName: undefined })} />
     <section className="gear-inspector" id="equipment-controls" hidden={!showControls} aria-label={`Controles de ${gear.name}`}>
       <div className="parameter-heading"><span>{gear.id === 'stomp.chrome-wah' ? 'Depth e Range ilustrativos · ajuste Pedal e Resonance' : gear.name}</span><div className="pagination"><button type="button" aria-label="Página anterior dos controles" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>‹</button><span>{currentPage + 1}/{pages}</span><button type="button" aria-label="Próxima página dos controles" disabled={currentPage === pages - 1} onClick={() => setPage(currentPage + 1)}>›</button></div></div>
       <div className="gear-parameters" style={{ gridTemplateColumns: `repeat(${perPage}, minmax(0, 1fr))` }}>{controls.slice(currentPage * perPage, (currentPage + 1) * perPage).map((control) => {

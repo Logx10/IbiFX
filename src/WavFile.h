@@ -100,9 +100,17 @@ WavFile read(const std::string& path);
 // tem como representá-las, e deixar transbordar produziria estalo violento
 // em vez de saturação. Lança se os canais tiverem tamanhos diferentes ou
 // se o sample rate for inválido.
-std::vector<unsigned char> writeToMemory(const WavFile& file);
+//
+// DITHER
+// Com dither, cada amostra ganha um ruído triangular (TPDF) de ±1 LSB
+// antes de arredondar, como o Dither do SoundCraft (utility.rs, MIT). Sem
+// ele, o fim de uma nota que some devagar vira degraus de quantização
+// (um chiado "granulado" que acompanha o sinal); com ele, vira um chiado
+// constante a −96 dBFS, que o ouvido ignora. Gravações usam; ferramentas
+// e testes que comparam bytes exatos, não.
+std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither = false);
 
 // Escreve um .wav PCM de 16 bits no disco. Atalho para writeToMemory()
 // mais a escrita do arquivo.
-void write(const std::string& path, const WavFile& file);
+void write(const std::string& path, const WavFile& file, bool dither = false);
 }

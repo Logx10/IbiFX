@@ -4,7 +4,7 @@ import { sessionCommands, validateRig, type AudioEngine, type AudioSession, type
 import type { RigItem } from './rig';
 import { buildMismatch, type BuildInfo } from './build.ts';
 
-type NativeItem = Omit<RigItem, 'file' | 'micB'> & { filePath?: string; micBPath?: string };
+type NativeItem = Omit<RigItem, 'file' | 'micB' | 'micColor'> & { filePath?: string; micBPath?: string; micColorPath?: string };
 type NativeCommand = Edit | Query
   | { type: 'start' | 'rebuild'; items: NativeItem[]; controls: SessionOptions['controls']; outputDb: number; scenes: PresetScene[] }
   | { type: 'meters' | 'stats' | 'stop' | 'info' | 'tuner' | 'practice' | 'spectrum' | 'resetLoudness' }
@@ -41,10 +41,11 @@ export class NativeAudioEngine implements AudioEngine {
   private async nativeItems(options: Omit<SessionOptions, 'onError'>) {
     validateRig({ ...options, onError() {} });
     const items: NativeItem[] = [];
-    for (const { file, fileName: _name, micB, micBName: _micBName, ...whole } of options.items) {
-      const item: NativeItem = whole.loop ? { ...whole, loop: whole.loop.map(({ file: _file, fileName: _inner, micB: _b, micBName: _bName, ...entry }) => entry) } : whole;
-      if ((file || micB) && !this.resolveFile) throw new Error('O host não oferece seleção de arquivos locais.');
+    for (const { file, fileName: _name, micB, micBName: _micBName, micColor, micColorName: _micColorName, ...whole } of options.items) {
+      const item: NativeItem = whole.loop ? { ...whole, loop: whole.loop.map(({ file: _file, fileName: _inner, micB: _b, micBName: _bName, micColor: _c, micColorName: _cName, ...entry }) => entry) } : whole;
+      if ((file || micB || micColor) && !this.resolveFile) throw new Error('O host não oferece seleção de arquivos locais.');
       if (micB) item.micBPath = await this.resolveFile!(micB, 'ir');
+      if (micColor) item.micColorPath = await this.resolveFile!(micColor, 'ir');
       if (file) item.filePath = await this.resolveFile!(file, whole.gearId === 'amp.nam' ? 'nam' : 'ir');
       items.push(item);
     }

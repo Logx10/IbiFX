@@ -54,6 +54,20 @@ public:
     void setVolume(float volume);
     float volume() const;
 
+    // Velocidade de estudo, de 0,5 (metade) a 1,25, sem mudar o tom (ver
+    // TimeStretch.h). Recalcula a faixa inteira: chamar apenas com o áudio
+    // parado. A duração (lengthSamples) muda junto: a 0,5 a faixa dura o
+    // dobro.
+    void setSpeed(double speed);
+    double speed() const;
+
+    // setSpeed() em dois passos, para o som não parar durante o cálculo:
+    // renderAtSpeed() só lê a cópia original e pode rodar com o áudio
+    // tocando; adoptSpeed() troca o vetor e exige o áudio parado.
+    std::vector<float> renderAtSpeed(double speed) const;
+    void adoptSpeed(double speed, std::vector<float> samples);
+    static double clampSpeed(double speed);
+
     // Soma o trecho do arquivo correspondente à posição informada ao
     // buffer. startPositionSamples é a posição, no relógio de QUALQUER
     // transport que quem chama esteja usando, do PRIMEIRO frame deste
@@ -63,7 +77,9 @@ public:
     void process(std::vector<float>& buffer, std::uint64_t startPositionSamples);
 
 private:
+
     double m_sampleRate = 48000.0;
+    double m_speed = 1.0;
     double m_fileSampleRate = 0.0;
     std::vector<float> m_originalSamples;
     std::vector<float> m_samples;

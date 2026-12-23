@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { gearCatalog } from '../gear/catalog';
+import { gearCatalog, plainCatalog } from '../gear/catalog';
 import { characters, describePreset, loadFavorites, matchesPreset, toggleFavorite,
   type Character, type GearLookup, type PresetEntry } from './presetLibrary';
 
@@ -15,7 +15,8 @@ type Props = {
 };
 type Source = 'all' | 'favorites' | 'factory' | 'recent';
 const sources: [Source, string][] = [['all', 'Todos'], ['favorites', 'Favoritos'], ['factory', 'Fábrica'], ['recent', 'Recentes']];
-const lookup: GearLookup = (id) => gearCatalog.find((gear) => gear.id === id);
+// Equipamentos sem arte (cards de texto) também contam: o Chime 30 é um deles.
+const lookup: GearLookup = (id) => gearCatalog.find((gear) => gear.id === id) ?? plainCatalog.find((gear) => gear.id === id);
 
 // Navegador de presets: buscar por nome, amp, cena ou timbre, marcar
 // favoritos e abrir. Olhar a lista não muda o rig; trocar um rig com

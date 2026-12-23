@@ -1,5 +1,6 @@
 #include "Cabinet.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -17,6 +18,31 @@ ImpulseResponse readNormalized(const std::string& path)
     // preserva a resposta em frequência, volume incluído.
     normalizeImpulseResponseLevel(ir.samples, ir.sampleRate);
     return ir;
+}
+
+// Uma IR de microfone costuma vir com meio segundo de arquivo e poucos ms de
+// conteúdo. Corta onde a energia chega a 99,99%, com 2 ms de folga e um
+// fade de 2 ms, até 50 ms: assim ela não alonga a IR do gabinete à toa.
+void trimMicResponse(std::vector<float>& ir, double sampleRate)
+{
+    if (ir.empty() || sampleRate <= 0.0) return;
+    double total = 0.0;
+    for (float tap : ir) total += static_cast<double>(tap) * tap;
+    if (total <= 0.0) return;
+    std::size_t end = ir.size();
+    double sum = 0.0;
+    for (std::size_t n = 0; n < ir.size(); ++n)
+    {
+        sum += static_cast<double>(ir[n]) * ir[n];
+        if (sum >= 0.9999 * total) { end = n + 1; break; }
+    }
+    const auto ms = [&](double value) { return static_cast<std::size_t>(std::ceil(value * 1e-3 * sampleRate)); };
+    end = std::min({ir.size(), end + ms(2.0), ms(50.0)});
+    ir.resize(std::max<std::size_t>(end, 1));
+    const std::size_t fade = std::min(ir.size(), ms(2.0));
+    constexpr double kPi = 3.14159265358979323846;
+    for (std::size_t k = 0; k < fade; ++k)
+        ir[ir.size() - 1 - k] *= static_cast<float>(0.5 - 0.5 * std::cos(kPi * static_cast<double>(k) / fade));
 }
 }
 
@@ -76,6 +102,65 @@ void Cabinet::clearSecondImpulseResponse()
     m_hasSecond = false;
 }
 
+void Cabinet::loadMicImpulseResponseFile(const std::string& path)
+{
+    ImpulseResponse ir = readNormalized(path);
+    trimMicResponse(ir.samples, ir.sampleRate);
+    m_originalMicIr = std::move(ir.samples);
+    m_micIrSampleRate = ir.sampleRate;
+    m_micIrPath = path;
+    m_micIrMissing = false;
+
+    applyImpulseResponse();
+}
+
+void Cabinet::markMicImpulseResponseMissing(const std::string& path)
+{
+    clearMicImpulseResponse();
+    m_micIrPath = path;
+    m_micIrMissing = true;
+}
+
+void Cabinet::clearMicImpulseResponse()
+{
+    m_originalMicIr.clear();
+    m_micIrSampleRate = 0.0;
+    m_micIrPath.clear();
+    m_micIrMissing = false;
+    applyImpulseResponse();
+}
+
+std::vector<float> Cabinet::withMicColor(const std::vector<float>& ir, double irRate) const
+{
+    std::vector<float> cabinet = atEngineRate(ir, irRate);
+    if (m_originalMicIr.empty() || cabinet.empty())
+        return cabinet;
+
+    // Antes do prepare() a taxa do motor não existe: a do gabinete manda.
+    const double rate = m_sampleRate > 0.0 ? m_sampleRate : irRate;
+    std::vector<float> mic = m_originalMicIr;
+    if (m_micIrSampleRate > 0.0 && rate > 0.0 && m_micIrSampleRate != rate)
+    {
+        mic = resample(mic, m_micIrSampleRate, rate);
+        for (float& tap : mic) tap *= static_cast<float>(m_micIrSampleRate / rate);
+    }
+
+    // Convolução direta: a do microfone tem no máximo 50 ms, e isto roda
+    // uma vez, no controle.
+    std::vector<double> sum(cabinet.size() + mic.size() - 1, 0.0);
+    for (std::size_t i = 0; i < cabinet.size(); ++i)
+    {
+        const double tap = cabinet[i];
+        if (tap == 0.0) continue;
+        for (std::size_t j = 0; j < mic.size(); ++j)
+            sum[i + j] += tap * mic[j];
+    }
+    std::vector<float> colored(sum.begin(), sum.end());
+    if (rate > 0.0)
+        normalizeImpulseResponseLevel(colored, rate);
+    return colored;
+}
+
 std::vector<float> Cabinet::atEngineRate(const std::vector<float>& ir, double irRate) const
 {
     const bool needsConversion = m_sampleRate > 0.0 && irRate > 0.0 && m_sampleRate != irRate;
@@ -98,9 +183,9 @@ std::vector<float> Cabinet::atEngineRate(const std::vector<float>& ir, double ir
 void Cabinet::applyImpulseResponse()
 {
     if (!m_originalIr.empty())
-        m_engine.setImpulseResponse(atEngineRate(m_originalIr, m_irSampleRate));
+        m_engine.setImpulseResponse(withMicColor(m_originalIr, m_irSampleRate));
     if (!m_originalSecondIr.empty())
-        m_secondEngine.setImpulseResponse(atEngineRate(m_originalSecondIr, m_secondIrSampleRate));
+        m_secondEngine.setImpulseResponse(withMicColor(m_originalSecondIr, m_secondIrSampleRate));
     // B só soma quando há um A: sem IR principal, o Cabinet é passthrough.
     m_hasSecond = !m_originalIr.empty() && !m_originalSecondIr.empty();
 }

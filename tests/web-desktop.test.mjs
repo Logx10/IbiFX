@@ -141,6 +141,17 @@ test('o motor nativo toca pela ponte do Studio, com afinador, prática, gravaç�
       assert.equal(practice.metronome, true);
       assert.equal(practice.metronomeVolume, 0.3);
       assert.equal((await tools.tuner()).enabled, true);
+      // Bateria de estudo e velocidade da faixa passam pelo motor do app.
+      assert.deepEqual(practice.drums.styles.length > 3, true);
+      assert.equal(practice.drums.enabled, false);
+      await tools.run({ action: 'drums', enabled: true, style: 2, volume: 0.4 });
+      const drums = (await tools.practice()).drums;
+      assert.equal(drums.enabled, true);
+      assert.equal(drums.style, 2);
+      assert.ok(Math.abs(drums.volume - 0.4) < 1e-6);
+      await tools.run({ action: 'speed', speed: 0.75 });
+      assert.equal((await tools.practice()).speed, 0.75);
+      await tools.run({ action: 'speed', speed: 1 });
       // Uma troca inválida devolve o erro e o rig anterior continua tocando.
       await assert.rejects(session.rebuild({ controls: defaultControls, items: [
         { instanceId: 'x', gearId: 'stomp.inexistente', values: {}, bypassed: false }] }));

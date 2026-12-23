@@ -1,0 +1,754 @@
+[
+ {
+  "id": "amp.chime-30",
+  "name": "Chime 30",
+  "category": "Amp",
+  "family": "Clean",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "2/drive",
+    "label": "Gain",
+    "module": 2,
+    "id": "drive",
+    "min": 0.1,
+    "max": 5.0,
+    "value": 1.0,
+    "choices": null
+   },
+   {
+    "key": "3/bass",
+    "label": "Bass",
+    "module": 3,
+    "id": "bass",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.4,
+    "choices": null
+   },
+   {
+    "key": "3/treble",
+    "label": "Treble",
+    "module": 3,
+    "id": "treble",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.6,
+    "choices": null
+   },
+   {
+    "key": "6/frequency",
+    "label": "High Cut",
+    "module": 6,
+    "id": "frequency",
+    "min": 2500.0,
+    "max": 12000.0,
+    "value": 9000.0,
+    "choices": null
+   },
+   {
+    "key": "5/sag",
+    "label": "Sag",
+    "module": 5,
+    "id": "sag",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.45,
+    "choices": null
+   },
+   {
+    "key": "4/gain",
+    "label": "Power Master",
+    "module": 4,
+    "id": "gain",
+    "min": 0.0,
+    "max": 8.0,
+    "value": 4.0,
+    "choices": null
+   },
+   {
+    "key": "7/gain",
+    "label": "Output",
+    "module": 7,
+    "id": "gain",
+    "min": 0.0,
+    "max": 1.375,
+    "value": 0.55,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "stomp.saturator",
+  "name": "Saturator",
+  "category": "Stomp",
+  "family": "Saturation",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/drive",
+    "label": "Drive",
+    "module": 0,
+    "id": "drive",
+    "min": 0.0,
+    "max": 36.0,
+    "value": 6.0,
+    "choices": null
+   },
+   {
+    "key": "0/asymmetry",
+    "label": "Asymmetry",
+    "module": 0,
+    "id": "asymmetry",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/tone",
+    "label": "Tone",
+    "module": 0,
+    "id": "tone",
+    "min": 1000.0,
+    "max": 20000.0,
+    "value": 20000.0,
+    "choices": null
+   },
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 1.0,
+    "choices": null
+   },
+   {
+    "key": "0/output",
+    "label": "Output",
+    "module": 0,
+    "id": "output",
+    "min": -24.0,
+    "max": 12.0,
+    "value": 0.0,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "stomp.bit-crusher",
+  "name": "Bit Crusher",
+  "category": "Stomp",
+  "family": "Lo-Fi",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/bits",
+    "label": "Bit Depth",
+    "module": 0,
+    "id": "bits",
+    "min": 1.0,
+    "max": 24.0,
+    "value": 8.0,
+    "choices": null
+   },
+   {
+    "key": "0/rate",
+    "label": "Sample Rate",
+    "module": 0,
+    "id": "rate",
+    "min": 500.0,
+    "max": 48000.0,
+    "value": 11025.0,
+    "choices": null
+   },
+   {
+    "key": "0/noise",
+    "label": "Noise",
+    "module": 0,
+    "id": "noise",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 1.0,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "stomp.ring-modulator",
+  "name": "Ring Modulator",
+  "category": "Stomp",
+  "family": "Modulation",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/mode",
+    "label": "Mode",
+    "module": 0,
+    "id": "mode",
+    "min": 0.0,
+    "max": 3.0,
+    "value": 0.0,
+    "choices": [
+     "Ring",
+     "FM",
+     "Resonator +",
+     "Resonator −"
+    ]
+   },
+   {
+    "key": "0/frequency",
+    "label": "Frequency",
+    "module": 0,
+    "id": "frequency",
+    "min": 20.0,
+    "max": 5000.0,
+    "value": 440.0,
+    "choices": null
+   },
+   {
+    "key": "0/resonance",
+    "label": "Resonance",
+    "module": 0,
+    "id": "resonance",
+    "min": 0.0,
+    "max": 0.95,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "0/source",
+    "label": "Mod Source",
+    "module": 0,
+    "id": "source",
+    "min": 0.0,
+    "max": 2.0,
+    "value": 0.0,
+    "choices": [
+     "LFO",
+     "Envelope",
+     "S&H"
+    ]
+   },
+   {
+    "key": "0/rate",
+    "label": "Mod Rate",
+    "module": 0,
+    "id": "rate",
+    "min": 0.05,
+    "max": 20.0,
+    "value": 1.0,
+    "choices": null
+   },
+   {
+    "key": "0/depth",
+    "label": "Mod Depth",
+    "module": 0,
+    "id": "depth",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.6,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "rack.plate-reverb",
+  "name": "Plate Reverb",
+  "category": "Rack",
+  "family": "Reverb",
+  "stereo": true,
+  "controls": [
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.25,
+    "choices": null
+   },
+   {
+    "key": "0/predelay",
+    "label": "Pre-Delay",
+    "module": 0,
+    "id": "predelay",
+    "min": 0.0,
+    "max": 250.0,
+    "value": 20.0,
+    "choices": null
+   },
+   {
+    "key": "0/decay",
+    "label": "Decay",
+    "module": 0,
+    "id": "decay",
+    "min": 0.1,
+    "max": 20.0,
+    "value": 2.5,
+    "choices": null
+   },
+   {
+    "key": "0/size",
+    "label": "Size",
+    "module": 0,
+    "id": "size",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "0/damping",
+    "label": "HF Damping",
+    "module": 0,
+    "id": "damping",
+    "min": 1000.0,
+    "max": 20000.0,
+    "value": 10000.0,
+    "choices": null
+   },
+   {
+    "key": "0/diffusion",
+    "label": "Diffusion",
+    "module": 0,
+    "id": "diffusion",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.85,
+    "choices": null
+   },
+   {
+    "key": "0/width",
+    "label": "Width",
+    "module": 0,
+    "id": "width",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 1.0,
+    "choices": null
+   },
+   {
+    "key": "0/lowcut",
+    "label": "Low Cut",
+    "module": 0,
+    "id": "lowcut",
+    "min": 20.0,
+    "max": 1000.0,
+    "value": 20.0,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "rack.auto-pan",
+  "name": "Auto Pan",
+  "category": "Rack",
+  "family": "Modulation",
+  "stereo": true,
+  "controls": [
+   {
+    "key": "0/output",
+    "label": "Output",
+    "module": 0,
+    "id": "output",
+    "min": -24.0,
+    "max": 12.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/depth",
+    "label": "Depth",
+    "module": 0,
+    "id": "depth",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.8,
+    "choices": null
+   },
+   {
+    "key": "0/position",
+    "label": "Position",
+    "module": 0,
+    "id": "position",
+    "min": -1.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/source",
+    "label": "Source",
+    "module": 0,
+    "id": "source",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": [
+     "LFO",
+     "Envelope"
+    ]
+   },
+   {
+    "key": "0/direction",
+    "label": "Direction",
+    "module": 0,
+    "id": "direction",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": [
+     "L → R",
+     "R → L"
+    ]
+   },
+   {
+    "key": "0/rate",
+    "label": "Rate",
+    "module": 0,
+    "id": "rate",
+    "min": 0.01,
+    "max": 20.0,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "0/shape",
+    "label": "Shape",
+    "module": 0,
+    "id": "shape",
+    "min": 0.0,
+    "max": 6.0,
+    "value": 0.0,
+    "choices": [
+     "Sine",
+     "Triangle",
+     "Square",
+     "Saw Up",
+     "Saw Down",
+     "Half Sine",
+     "Steps"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "rack.frequency-shifter",
+  "name": "Frequency Shifter",
+  "category": "Rack",
+  "family": "Pitch",
+  "stereo": true,
+  "controls": [
+   {
+    "key": "0/frequency",
+    "label": "Frequency",
+    "module": 0,
+    "id": "frequency",
+    "min": 0.01,
+    "max": 5000.0,
+    "value": 3.0,
+    "choices": null
+   },
+   {
+    "key": "0/mode",
+    "label": "Mode",
+    "module": 0,
+    "id": "mode",
+    "min": 0.0,
+    "max": 3.0,
+    "value": 3.0,
+    "choices": [
+     "Up",
+     "Down",
+     "Up & Down",
+     "Stereo"
+    ]
+   },
+   {
+    "key": "0/feedback",
+    "label": "Feedback",
+    "module": 0,
+    "id": "feedback",
+    "min": 0.0,
+    "max": 0.7,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.5,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "rack.channel-strip",
+  "name": "Channel Strip",
+  "category": "Rack",
+  "family": "Mixing",
+  "stereo": true,
+  "controls": [
+   {
+    "key": "0/input",
+    "label": "Input",
+    "module": 0,
+    "id": "input",
+    "min": -24.0,
+    "max": 24.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/gate_on",
+    "label": "Gate",
+    "module": 0,
+    "id": "gate_on",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": [
+     "Off",
+     "On"
+    ]
+   },
+   {
+    "key": "0/gate_threshold",
+    "label": "Gate Threshold",
+    "module": 0,
+    "id": "gate_threshold",
+    "min": -80.0,
+    "max": 0.0,
+    "value": -50.0,
+    "choices": null
+   },
+   {
+    "key": "0/gate_range",
+    "label": "Gate Range",
+    "module": 0,
+    "id": "gate_range",
+    "min": 0.0,
+    "max": 80.0,
+    "value": 40.0,
+    "choices": null
+   },
+   {
+    "key": "0/gate_release",
+    "label": "Gate Release",
+    "module": 0,
+    "id": "gate_release",
+    "min": 1.0,
+    "max": 4000.0,
+    "value": 150.0,
+    "choices": null
+   },
+   {
+    "key": "0/comp_on",
+    "label": "Comp",
+    "module": 0,
+    "id": "comp_on",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": [
+     "Off",
+     "On"
+    ]
+   },
+   {
+    "key": "0/comp_threshold",
+    "label": "Comp Threshold",
+    "module": 0,
+    "id": "comp_threshold",
+    "min": -60.0,
+    "max": 0.0,
+    "value": -18.0,
+    "choices": null
+   },
+   {
+    "key": "0/comp_ratio",
+    "label": "Comp Ratio",
+    "module": 0,
+    "id": "comp_ratio",
+    "min": 1.0,
+    "max": 100.0,
+    "value": 3.0,
+    "choices": null
+   },
+   {
+    "key": "0/comp_attack",
+    "label": "Comp Attack",
+    "module": 0,
+    "id": "comp_attack",
+    "min": 0.01,
+    "max": 300.0,
+    "value": 10.0,
+    "choices": null
+   },
+   {
+    "key": "0/comp_release",
+    "label": "Comp Release",
+    "module": 0,
+    "id": "comp_release",
+    "min": 5.0,
+    "max": 3000.0,
+    "value": 120.0,
+    "choices": null
+   },
+   {
+    "key": "0/comp_makeup",
+    "label": "Comp Makeup",
+    "module": 0,
+    "id": "comp_makeup",
+    "min": 0.0,
+    "max": 40.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_on",
+    "label": "EQ",
+    "module": 0,
+    "id": "eq_on",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 1.0,
+    "choices": [
+     "Off",
+     "On"
+    ]
+   },
+   {
+    "key": "0/eq_hpf_on",
+    "label": "HPF",
+    "module": 0,
+    "id": "eq_hpf_on",
+    "min": 0.0,
+    "max": 1.0,
+    "value": 0.0,
+    "choices": [
+     "Off",
+     "On"
+    ]
+   },
+   {
+    "key": "0/eq_hpf_freq",
+    "label": "HPF Freq",
+    "module": 0,
+    "id": "eq_hpf_freq",
+    "min": 10.0,
+    "max": 2000.0,
+    "value": 80.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_low_gain",
+    "label": "Low Gain",
+    "module": 0,
+    "id": "eq_low_gain",
+    "min": -24.0,
+    "max": 24.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_low_freq",
+    "label": "Low Freq",
+    "module": 0,
+    "id": "eq_low_freq",
+    "min": 20.0,
+    "max": 1000.0,
+    "value": 100.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_mid_gain",
+    "label": "Mid Gain",
+    "module": 0,
+    "id": "eq_mid_gain",
+    "min": -24.0,
+    "max": 24.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_mid_freq",
+    "label": "Mid Freq",
+    "module": 0,
+    "id": "eq_mid_freq",
+    "min": 100.0,
+    "max": 8000.0,
+    "value": 1000.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_mid_q",
+    "label": "Mid Q",
+    "module": 0,
+    "id": "eq_mid_q",
+    "min": 0.1,
+    "max": 10.0,
+    "value": 1.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_high_gain",
+    "label": "High Gain",
+    "module": 0,
+    "id": "eq_high_gain",
+    "min": -24.0,
+    "max": 24.0,
+    "value": 0.0,
+    "choices": null
+   },
+   {
+    "key": "0/eq_high_freq",
+    "label": "High Freq",
+    "module": 0,
+    "id": "eq_high_freq",
+    "min": 1000.0,
+    "max": 20000.0,
+    "value": 8000.0,
+    "choices": null
+   },
+   {
+    "key": "0/output",
+    "label": "Output",
+    "module": 0,
+    "id": "output",
+    "min": -24.0,
+    "max": 24.0,
+    "value": 0.0,
+    "choices": null
+   }
+  ]
+ }
+]

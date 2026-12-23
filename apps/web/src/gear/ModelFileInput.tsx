@@ -6,6 +6,7 @@ import type { GearAsset } from './catalog';
 type Props = {
   gear: GearAsset; item: RigItem; locked: boolean; onChange: (file: File | null) => void;
   onSecondMic?: (file: File | null) => void;
+  onMicColor?: (file: File | null) => void;
 };
 type Analysis = { file: File; report?: NamReport; error?: string };
 
@@ -53,7 +54,25 @@ function SecondMicInput({ gear, item, locked, onChange }: { gear: GearAsset; ite
   </div>;
 }
 
-export function ModelFileInput({ gear, item, locked, onChange, onSecondMic }: Props) {
+// Timbre do microfone: IR só do microfone, em série depois da caixa. Serve
+// para bibliotecas que medem o microfone sem alto-falante.
+function MicColorInput({ gear, item, locked, onChange }: { gear: GearAsset; item: RigItem; locked: boolean; onChange: (file: File | null) => void }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const name = item.micColor?.name ?? item.micColorName;
+  return <div className="model-file mic-color" aria-label={`Timbre do microfone de ${gear.name}`}>
+    <label className="model-file-picker" data-disabled={locked} htmlFor={id}
+      title="IR só do microfone, sem alto-falante. Entra em série depois da caixa.">
+      Timbre do mic
+      <input ref={input} id={id} type="file" accept=".wav,audio/wav" disabled={locked} aria-label={`IR de microfone — ${gear.name}`}
+        onChange={(event) => onChange(event.target.files?.[0] ?? null)} />
+    </label>
+    <span title={name}>{item.micColor?.name ?? (item.micColorName ? `Preset pede ${item.micColorName}` : 'Opcional · IR só do microfone')}</span>
+    {name && <button type="button" aria-label={`Remover timbre do microfone de ${gear.name}`} disabled={locked} onClick={() => { onChange(null); if (input.current) input.current.value = ''; }}>×</button>}
+  </div>;
+}
+
+export function ModelFileInput({ gear, item, locked, onChange, onSecondMic, onMicColor }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const nam = gear.id === 'amp.nam';
@@ -71,5 +90,6 @@ export function ModelFileInput({ gear, item, locked, onChange, onSecondMic }: Pr
     {item.file && <button type="button" aria-label={`Remover arquivo de ${gear.name}`} disabled={locked} onClick={() => { onChange(null); if (input.current) input.current.value = ''; }}>×</button>}
   </div>
   {!nam && onSecondMic && <SecondMicInput gear={gear} item={item} locked={locked} onChange={onSecondMic} />}
+  {!nam && onMicColor && <MicColorInput gear={gear} item={item} locked={locked} onChange={onMicColor} />}
   </>;
 }

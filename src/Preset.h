@@ -70,6 +70,8 @@ struct Preset
         // Só Cabinet: IR do segundo microfone. Vazio, um microfone só. No
         // fim da struct para não mudar a inicialização por posição.
         std::string secondIrPath{};
+        // Só Cabinet: IR só do microfone, em série com as do gabinete.
+        std::string micIrPath{};
     };
 
     std::string name;

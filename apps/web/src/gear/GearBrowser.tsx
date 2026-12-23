@@ -22,7 +22,8 @@ const cardIds = new Map(gearCatalog.map((gear) => [gear.id, gear.legacyOf ?? gea
 const libraryCards: Card[] = [
   ...gearCatalog.filter((gear) => !gear.legacyOf)
     .map((gear) => ({ id: gear.id, name: gear.name, family: gear.family, category: gear.category, plain: false, stereo: gear.stereo })),
-  ...plainCatalog.filter((plain) => !plain.id.startsWith('cab.') && !plain.id.startsWith('amp.'))
+  // Capturas .nam da pasta do usuário entram pelo NAM Model, não como card.
+  ...plainCatalog.filter((plain) => !plain.id.startsWith('cab.') && !plain.id.startsWith('amp.nam-file.'))
     .map((plain) => ({ id: plain.id, name: plain.name, family: plain.family, category: plain.category, plain: true, description: plain.description, stereo: plain.stereo })),
 ];
 const plainGlyph = (card: Card) => card.family === 'Transposição' ? '♯♭' : card.family === 'Delay' ? '◦◦◦'
@@ -140,6 +141,9 @@ export const GearBrowser = memo(function GearBrowser({ items, onItemsChange, onU
   // depois do bloco selecionado (ou no fim), e abre o editor dele. Um pedal
   // com o amp selecionado entra antes do amp, como numa pedaleira.
   function addPlain(card: Card) {
+    // Um amp sem arte troca o amp do rig, como os cards com arte.
+    const targets = replaceTargets(items, card.id, rigRules);
+    if (targets.length) { swap((targets.find((item) => item.instanceId === chosen?.instanceId) ?? targets[0]).instanceId, card.id); return; }
     const parent = chosen ? (parentOf(items, chosen.instanceId) ?? chosen) : undefined;
     const index = parent ? items.indexOf(parent) : items.length;
     const beforeAmp = parent !== undefined && card.category === 'Pedais' && parent.gearId.startsWith('amp.');

@@ -33,7 +33,7 @@ export function GearModel({ dock, oversampling, showValues, instanceId, gear, va
     {/* O compressor usa a base sem ponteiro: o ponteiro é desenhado e anda. */}
     <img className="gear-body" src={gearImage(gear, !grille && gear.category === 'Gabinetes' ? 'open' : gear.needle ? 'body-sem-ponteiro' : 'body')} alt={gear.name} draggable={false} />
     {gear.meter && gear.probe && <LiveDisplay gear={gear} values={values} on={powered} dock={dock} oversampling={oversampling} />}
-    {gear.series === 'serie-04' && <StudioDisplays gear={gear} values={values} instanceId={instanceId} powered={powered}
+    {(gear.series === 'serie-04' || (gear.series === 'serie-05' && gear.needle)) && <StudioDisplays gear={gear} values={values} instanceId={instanceId} powered={powered}
       disabled={disabled} onParameter={onParameter} />}
     {[...gear.controls, ...gear.decorations ?? []].filter((control) => control.center && control.width).map((control) => {
       const key = parameterKey(control);
@@ -43,7 +43,7 @@ export function GearModel({ dock, oversampling, showValues, instanceId, gear, va
       let image = typeof control.asset === 'string' ? gearImage(gear, control.asset, true) : gearImage(gear, 'knob');
       let rotation = -135 + ratio * 270;
       if (control.type === 'switch') {
-        const name = Array.isArray(control.asset) ? control.asset[ratio < 0.5 ? 0 : 1] : ratio < 0.5 ? 'switch-left' : 'switch-right';
+        const name = Array.isArray(control.asset) ? control.asset[Math.round(Math.max(0, Math.min(1, ratio)) * (control.asset.length - 1))] : ratio < 0.5 ? 'switch-left' : 'switch-right';
         image = gearImage(gear, name, true); rotation = 0;
       } else if (control.type === 'slider') {
         image = gearImage(gear, 'fader', true); center[1] -= (ratio - 0.5) * (control.travel ?? 0) / gear.H; rotation = 0;
@@ -86,7 +86,7 @@ export function GearModel({ dock, oversampling, showValues, instanceId, gear, va
         onDoubleClick={() => { if (relative) onParameter(control, control.value); }}
         title={control.decorative ? `${control.label}: ilustrativo` : undefined}>
         <img src={image} alt="" draggable={false} style={{ transform: `rotate(${rotation}deg)` }} />
-        {showValues && !control.decorative && <span className="gear-chip" aria-hidden="true">{parameterText(control, value)}</span>}
+        {showValues && !control.decorative && control.switchStyle !== 'toggle' && <span className="gear-chip" data-above={gear.chipAbove && control.type !== 'switch' || undefined} aria-hidden="true">{parameterText(control, value)}</span>}
         {!control.decorative && <input type="range" aria-label={`${gear.name} — ${control.label}`} aria-valuetext={parameterText(control, value)}
           min={control.min} max={control.max} step={parameterStep(control)} disabled={disabled} value={value}
           onChange={(event) => onParameter(control, Number(event.target.value))} />}

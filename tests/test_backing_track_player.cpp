@@ -6,6 +6,7 @@
 //
 // A infra de verificação vive em test_helpers.h.
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -265,6 +266,41 @@ void testMissingFileThrows()
     check(lancou, "arquivo inexistente lanca");
 }
 
+// Velocidade de estudo: a 0,5 a faixa dura o dobro e a nota continua a
+// mesma (o número de cruzamentos por zero por segundo não muda).
+void testSpeedKeepsPitch()
+{
+    std::cout << "velocidade muda a duracao sem mudar o tom\n";
+
+    std::vector<float> tone(48000);
+    for (std::size_t i = 0; i < tone.size(); ++i)
+        tone[i] = 0.5f * static_cast<float>(std::sin(2.0 * 3.14159265358979 * 220.0 * static_cast<double>(i) / 48000.0));
+    const auto path = writeMonoFile("velocidade.wav", 48000.0, tone);
+
+    BackingTrackPlayer player;
+    player.prepare(48000.0);
+    player.load(path.string());
+    player.setSpeed(0.5);
+    check(player.lengthSamples() == 96000, "metade da velocidade dura o dobro");
+
+    std::vector<float> middle(48000, 0.0f);
+    player.process(middle, 24000);
+    int crossings = 0;
+    for (std::size_t i = 1; i < middle.size(); ++i)
+        if ((middle[i - 1] < 0.0f) != (middle[i] < 0.0f)) ++crossings;
+    check(crossings > 430 && crossings < 450, "220 Hz continua 220 Hz (" + std::to_string(crossings) + " cruzamentos)");
+    float peak = 0.0f;
+    for (float x : middle) peak = std::max(peak, std::abs(x));
+    check(peak > 0.4f && peak < 0.6f, "nivel preservado");
+
+    player.setSpeed(1.0);
+    check(player.lengthSamples() == 48000, "voltar a 1,0 devolve a faixa original");
+    player.setSpeed(3.0);
+    checkClose(static_cast<float>(player.speed()), 1.25f, "velocidade limitada a 1,25");
+
+    removeIfExists(path);
+}
+
 int main()
 {
     std::cout << "\n=== testes do BackingTrackPlayer ===\n\n";
@@ -278,6 +314,7 @@ int main()
     testVolumeScalesAmplitude();
     testMismatchedSampleRateResamples();
     testMissingFileThrows();
+    testSpeedKeepsPitch();
 
     return reportResults();
 }

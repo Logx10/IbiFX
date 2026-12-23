@@ -15,7 +15,7 @@ type PresetModule = {
 };
 
 // mic 'b' marca a IR do segundo microfone de um gabinete.
-export type PresetFile = { instanceId: string; kind: 'ir' | 'nam'; name: string; path: string; mic?: 'b' };
+export type PresetFile = { instanceId: string; kind: 'ir' | 'nam'; name: string; path: string; mic?: 'b' | 'color' };
 export type OpenedPreset = {
   name: string;
   outputDb: number;
@@ -57,10 +57,11 @@ function call(module: PresetModule, convert: (pointer: number) => number, input:
 }
 
 // Sem arquivos: o preset guarda só o nome da IR ou do NAM escolhido.
-const plain = ({ file, fileName, micB, micBName, loop, ...item }: RigItem): object => ({
+const plain = ({ file, fileName, micB, micBName, micColor, micColorName, loop, ...item }: RigItem): object => ({
   ...item,
   ...(file?.name ?? fileName ? { fileName: file?.name ?? fileName } : {}),
   ...(micB?.name ?? micBName ? { micBName: micB?.name ?? micBName } : {}),
+  ...(micColor?.name ?? micColorName ? { micColorName: micColor?.name ?? micColorName } : {}),
   ...(loop ? { loop: loop.map(plain) } : {}),
 });
 
@@ -70,9 +71,11 @@ export function presetConverter(module: PresetModule) {
       const opened = JSON.parse(call(module, (p) => module._ibifx_preset_to_rig(p), text)) as OpenedPreset;
       const wanted = new Map(opened.files.filter((file) => !file.mic).map((file) => [file.instanceId, file.name]));
       const second = new Map(opened.files.filter((file) => file.mic === 'b').map((file) => [file.instanceId, file.name]));
+      const color = new Map(opened.files.filter((file) => file.mic === 'color').map((file) => [file.instanceId, file.name]));
       opened.items = opened.items.map((item) => ({ ...item,
         ...(wanted.has(item.instanceId) ? { fileName: wanted.get(item.instanceId) } : {}),
-        ...(second.has(item.instanceId) ? { micBName: second.get(item.instanceId) } : {}) }));
+        ...(second.has(item.instanceId) ? { micBName: second.get(item.instanceId) } : {}),
+        ...(color.has(item.instanceId) ? { micColorName: color.get(item.instanceId) } : {}) }));
       return opened;
     },
     namReport(text: string, label: string, rate = namEngineRate, block = namBlockSize): NamReport {

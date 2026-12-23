@@ -53,6 +53,17 @@
 // risco é o cancelamento de fase: micBlendReport() mede a mistura e sugere
 // o alinhamento (ver MicBlend.h). Sem mic B, os três controles não fazem
 // nada e o custo é o de um microfone.
+//
+// TIMBRE DO MICROFONE (IR DE MICROFONE EM SÉRIE)
+// Há IRs que medem só um microfone, sem alto-falante (bibliotecas como a
+// MicIRP). Elas não servem como IR de gabinete nem como mic B: somadas em
+// paralelo, deixariam passar o sinal sem o filtro do alto-falante. O lugar
+// delas é em SÉRIE, depois da caixa: caixa -> microfone. Como as duas são
+// lineares, a IR do microfone é convolvida uma vez com a do gabinete (e com
+// a do mic B) ao carregar; o áudio continua fazendo uma convolução por
+// microfone. A IR do microfone é aparada no que tem energia (até 50 ms),
+// então quase não alonga a do gabinete. O volume é normalizado de novo
+// depois da soma, como em qualquer IR.
 class Cabinet : public AudioModule
 {
 public:
@@ -88,6 +99,15 @@ public:
     void clearSecondImpulseResponse();
     bool hasSecondMicrophone() const { return !m_originalSecondIr.empty(); }
 
+    // Timbre do microfone, em série com as IRs do gabinete. Mesmas regras:
+    // domínio de controle, qualquer taxa, nível normalizado.
+    void loadMicImpulseResponseFile(const std::string& path);
+    const std::string& micIrPath() const { return m_micIrPath; }
+    void markMicImpulseResponseMissing(const std::string& path);
+    bool micImpulseResponseMissing() const { return m_micIrMissing; }
+    void clearMicImpulseResponse();
+    bool hasMicColor() const { return !m_originalMicIr.empty(); }
+
     // A mistura atual dos dois microfones, ou vazio sem os dois. Aloca e
     // faz FFTs: domínio de controle.
     std::optional<micblend::Report> micBlendReport() const;
@@ -116,6 +136,10 @@ private:
     // conhecida), com o volume compensado.
     std::vector<float> atEngineRate(const std::vector<float>& ir, double irRate) const;
 
+    // A IR do gabinete na taxa do motor, já passada pelo timbre do
+    // microfone, se houver um.
+    std::vector<float> withMicColor(const std::vector<float>& ir, double irRate) const;
+
     ConvolutionEngine m_engine;
     std::string m_irPath;
     bool m_irMissing = false;
@@ -127,6 +151,11 @@ private:
     double m_secondIrSampleRate = 0.0;
     // Só a thread de áudio lê; o controle muda junto com a IR.
     bool m_hasSecond = false;
+
+    std::string m_micIrPath;
+    bool m_micIrMissing = false;
+    std::vector<float> m_originalMicIr;
+    double m_micIrSampleRate = 0.0;
 
     FractionalDelay m_delayA, m_delayB;
     SmoothedValue m_blend, m_offset, m_polarity;

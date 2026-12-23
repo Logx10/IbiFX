@@ -423,6 +423,38 @@ void testReadStillNamesPathOnFormatError()
     removeIfExists(path);
 }
 
+// Um seno de 0,4 LSB some inteiro sem dither (tudo arredonda para zero).
+// Com dither ele sobrevive, misturado ao ruído: a correlação com o seno
+// original fica perto da amplitude dele. Silêncio continua zero.
+void testDitherKeepsSignalBelowOneLsb()
+{
+    std::cout << "dither preserva sinal abaixo de 1 LSB\n";
+
+    constexpr double kLsb = 1.0 / 32767.0;
+    WavFile file;
+    file.sampleRate = 48000.0;
+    file.channels = {std::vector<float>(48000), std::vector<float>(48000, 0.0f)};
+    for (std::size_t i = 0; i < 48000; ++i)
+        file.channels[0][i] = static_cast<float>(0.4 * kLsb * std::sin(2.0 * 3.14159265358979 * 440.0 * static_cast<double>(i) / 48000.0));
+
+    auto correlation = [&](const WavFile& decoded) {
+        double sum = 0.0;
+        for (std::size_t i = 0; i < 48000; ++i)
+            sum += decoded.channels[0][i] * std::sin(2.0 * 3.14159265358979 * 440.0 * static_cast<double>(i) / 48000.0);
+        return 2.0 * sum / 48000.0 / kLsb;
+    };
+
+    const WavFile plain = wav::readFromMemory(wav::writeToMemory(file));
+    const WavFile dithered = wav::readFromMemory(wav::writeToMemory(file, true));
+    check(std::abs(correlation(plain)) < 0.01, "sem dither o seno some");
+    const double kept = correlation(dithered);
+    check(kept > 0.3 && kept < 0.5, "com dither o seno continua la (" + std::to_string(kept) + " LSB)");
+    bool silent = true;
+    for (float x : dithered.channels[1]) silent = silent && x == 0.0f;
+    check(silent, "silencio digital continua zero");
+    check(wav::writeToMemory(file, true) == wav::writeToMemory(file, true), "mesmo arquivo, mesmos bytes");
+}
+
 int main()
 {
     std::cout << "\n=== testes do WavFile ===\n\n";
@@ -442,6 +474,7 @@ int main()
     testWriteToMemoryMatchesWriteToFile();
     testReadFromMemoryRejectsNonRiffBytes();
     testReadStillNamesPathOnFormatError();
+    testDitherKeepsSignalBelowOneLsb();
 
     return reportResults();
 }

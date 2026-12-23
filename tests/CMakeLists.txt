@@ -345,6 +345,36 @@ add_executable(test_studio_eq
 target_compile_options(test_studio_eq PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_studio_eq PRIVATE ibifx_core)
 
+add_executable(test_plate_reverb
+    test_plate_reverb.cpp
+)
+target_compile_options(test_plate_reverb PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_plate_reverb PRIVATE ibifx_core)
+
+add_executable(test_harmonic_effects
+    test_harmonic_effects.cpp
+)
+target_compile_options(test_harmonic_effects PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_harmonic_effects PRIVATE ibifx_core)
+
+add_executable(test_channel_strip
+    test_channel_strip.cpp
+)
+target_compile_options(test_channel_strip PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_channel_strip PRIVATE ibifx_core)
+
+add_executable(test_creative_effects
+    test_creative_effects.cpp
+)
+target_compile_options(test_creative_effects PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_creative_effects PRIVATE ibifx_core)
+
+add_executable(test_drum_machine
+    test_drum_machine.cpp
+)
+target_compile_options(test_drum_machine PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_drum_machine PRIVATE ibifx_core)
+
 add_executable(test_studio_dynamics
     test_studio_dynamics.cpp
 )
@@ -547,6 +577,11 @@ add_test(NAME rotovibe COMMAND test_rotovibe)
 add_test(NAME graphic_eq COMMAND test_graphic_eq)
 add_test(NAME studio_eq COMMAND test_studio_eq)
 add_test(NAME studio_dynamics COMMAND test_studio_dynamics)
+add_test(NAME drum_machine COMMAND test_drum_machine)
+add_test(NAME creative_effects COMMAND test_creative_effects)
+add_test(NAME channel_strip COMMAND test_channel_strip)
+add_test(NAME harmonic_effects COMMAND test_harmonic_effects)
+add_test(NAME plate_reverb COMMAND test_plate_reverb)
 add_test(NAME fft COMMAND test_fft)
 add_test(NAME di_looper COMMAND test_di_looper)
 add_test(NAME parallel_routing COMMAND test_parallel_routing)

@@ -227,14 +227,16 @@ int main()
     // Streets Dotted Eighth: limpo de válvula no limite, brilhante, com eco
     // de colcheia pontuada (~360 ms a 125 bpm) bem presente e um segundo eco
     // de semínima abrindo para os lados.
-    auto streets = library.buildSignalChain({"amp.american-clean", "cab.factory.open-1x12", "rack.digital-delay",
+    auto streets = library.buildSignalChain({"amp.chime-30", "cab.factory.open-1x12", "rack.digital-delay",
                                              "rack.ping-pong", "rack.stereo-hall", "eq.studio",
                                              "rack.studio-compressor", "rack.maximizer"},
                                             "Streets Dotted Eighth");
-    set(streets, "amp.american-clean", 0, "volume", 0.55f);
-    set(streets, "amp.american-clean", 0, "bass", 0.40f);
-    set(streets, "amp.american-clean", 0, "mid", 0.50f);
-    set(streets, "amp.american-clean", 0, "treble", 0.75f);
+    // O combo de 30 W com Top Boost do original: Treble alto, Bass contido,
+    // o Cut deixando passar o brilho e a potência no limite da quebra.
+    set(streets, "amp.chime-30", 2, "drive", 0.9f);
+    set(streets, "amp.chime-30", 3, "bass", 0.35f);
+    set(streets, "amp.chime-30", 3, "treble", 0.72f);
+    set(streets, "amp.chime-30", 6, "frequency", 8500.0f);
     set(streets, "rack.digital-delay", 0, "time", 0.36f);
     set(streets, "rack.digital-delay", 0, "feedback", 0.38f);
     set(streets, "rack.digital-delay", 0, "mix", 0.38f);
@@ -249,7 +251,7 @@ int main()
     eq(streets, "highMidFreq", 3200.0f);
     eq(streets, "highMidGain", 2.5f);
     eq(streets, "highCut", 12000.0f);
-    save(streets, "03-streets-dotted-eighth", {"amp.american-clean", 3}, {-24.0f, 3.0f, 8.0f, 120.0f, 0.8f, 0.0f});
+    save(streets, "03-streets-dotted-eighth", {"amp.chime-30", 7}, {-24.0f, 3.0f, 8.0f, 120.0f, 0.8f, 0.0f});
 
     // Brown Phase: phaser lento na frente de um Plexi no talo, com o sag de
     // um amp britânico em voltagem baixa, eco curto de fita e sala.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLevels, useSpectrum } from '../audio/analysis';
 import { parameterKey, parameterText, type GearParameter } from './catalog';
 import { Stage, type Hover, type Unit, type View } from './three/stage';
 import './three/stage.css';
@@ -49,6 +50,10 @@ export default function Rig3D({ units, selected, disabled, onParameter, onPower,
     return () => { created.dispose(); stage.current = null; };
   }, []);
   useEffect(() => { void stage.current?.setUnits(units); }, [units]);
+  // Visores da Série 04: o espectro só é pedido ao motor com o EQ ligado.
+  const levels = useLevels();
+  const spectrum = useSpectrum(units.some((unit) => unit.gear.id === 'eq.studio' && unit.powered));
+  useEffect(() => { stage.current?.setLive({ levels, spectrum }); }, [levels, spectrum]);
   useEffect(() => { stage.current?.setSelected(selected); }, [selected]);
   useEffect(() => { stage.current?.setDisabled(disabled); }, [disabled]);
   useEffect(() => {

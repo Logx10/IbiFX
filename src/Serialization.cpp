@@ -625,6 +625,8 @@ std::string serialize(const Preset& p)
             out << "ir " << state.irPath << '\n';
         if (!state.secondIrPath.empty())
             out << "ir2 " << state.secondIrPath << '\n';
+        if (!state.micIrPath.empty())
+            out << "irmic " << state.micIrPath << '\n';
         if (!state.modelPath.empty())
             out << "model " << state.modelPath << '\n';
         if (state.oversampling != 0)
@@ -820,6 +822,15 @@ Preset deserialize(const std::string& text)
             std::string rest;
             std::getline(lineStream, rest);
             current->secondIrPath = trim(rest);
+        }
+        else if (keyword == "irmic")
+        {
+            if (current == nullptr)
+                throw std::runtime_error("preset malformado: 'irmic' antes de qualquer 'module'");
+
+            std::string rest;
+            std::getline(lineStream, rest);
+            current->micIrPath = trim(rest);
         }
         else if (keyword == "model")
         {

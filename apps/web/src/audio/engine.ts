@@ -49,11 +49,15 @@ export async function createAudioSession(options: SessionOptions, build: BuildIn
     };
     const items = [];
     for (let index = 0; index < options.items.length; index++) {
-      const { file, micB, micBName: _micBName, ...rest } = options.items[index];
-      const item: typeof rest & { micBPath?: string } = rest;
+      const { file, micB, micBName: _micBName, micColor, micColorName: _micColorName, ...rest } = options.items[index];
+      const item: typeof rest & { micBPath?: string; micColorPath?: string } = rest;
       if (micB) {
         item.micBPath = `/item-${index}-b.wav`;
         files[item.micBPath] = await micB.arrayBuffer();
+      }
+      if (micColor) {
+        item.micColorPath = `/item-${index}-mic.wav`;
+        files[item.micColorPath] = await micColor.arrayBuffer();
       }
       if (file) {
         const filePath = `/item-${index}.${item.gearId === 'amp.nam' ? 'nam' : 'wav'}`;
@@ -74,7 +78,7 @@ export async function createAudioSession(options: SessionOptions, build: BuildIn
     // O loop não leva arquivos; a validação já recusou um que tivesse.
     for (const item of items) {
       delete item.fileName;
-      if (item.loop) item.loop = item.loop.map(({ file: _file, fileName: _name, micB: _b, micBName: _bName, ...entry }) => entry);
+      if (item.loop) item.loop = item.loop.map(({ file: _file, fileName: _name, micB: _b, micBName: _bName, micColor: _c, micColorName: _cName, ...entry }) => entry);
     }
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },

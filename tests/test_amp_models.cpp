@@ -182,7 +182,7 @@ void testToneControlsThroughPowerAmp(const GearLibrary& library)
     // O stack isolado pode responder bem e a potência comprimir quase toda
     // a diferença. Meça a fundamental depois da receita completa.
     for (const std::string id : {"amp.american-clean", "amp.brit-200", "amp.brit-silver", "amp.modern-hi-gain",
-                                 "amp.tweed-59", "amp.brit-plexi", "amp.brit-800"})
+                                 "amp.tweed-59", "amp.brit-plexi", "amp.brit-800", "amp.chime-30"})
     {
         const auto* model = library.find(id);
         const auto& controls = model->controls;
@@ -210,6 +210,8 @@ void testToneControlsThroughPowerAmp(const GearLibrary& library)
         };
         for (const auto& [knob, hz] : {std::pair{"bass", 120.0}, {"mid", 750.0}, {"treble", 3000.0}})
         {
+            // A rede Top Boost não tem Middle.
+            if (id == "amp.chime-30" && std::string(knob) == "mid") continue;
             const double swing = 20.0 * std::log10(renderAt(knob, 0.75f, hz) / renderAt(knob, 0.25f, hz));
             check(swing > 2.1, id + " varia mais de 2,1 dB em " + knob + " depois da potencia");
         }

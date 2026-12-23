@@ -803,3 +803,53 @@ redução de ganho no WASM e raízes dos GLBs), typecheck, build e
 `verify:dist`. No Chrome: EQ com gráfico no visor e arraste girando os
 knobs da arte, ponteiro do compressor e barra/visor do Maximizer com
 leituras simuladas, 3D com os três racks, sem erros no console.
+
+## 23/12/2026 · Arte da Série 05 integrada
+
+- Pacote `ibiFX-Serie-05.zip` copiado para `assets/gear/serie-05/`. O validador do pacote passou contra `docs/pedido-serie-05/motor-serie-05.json`: 8 equipamentos, 64 controles (54 knobs, 10 chaves).
+- Chime 30, Saturator, Bit Crusher, Ring Modulator, Plate Reverb, Auto Pan, Frequency Shifter e Channel Strip saem dos cards de texto e ganham painel 2D e modelo 3D.
+- Ajustes do `serie-05-react.patch` aplicados à mão:
+  - registro da série no catálogo;
+  - seletores com uma imagem por posição (3, 4 e 7 posições);
+  - o ponteiro do Channel Strip usa o mesmo medidor do Studio Compressor.
+- A arte da série imprime o nome embaixo do knob: nela a etiqueta de valor fica em cima (`chipAbove`). As alavancas Off/On não têm etiqueta.
+- Pacote web: o `preview.png` só entra na Série 02, a única que o usa como miniatura (−24 MB). O orçamento dos modelos 3D subiu de 48 para 72 MB.
+
+Validação: 76/76 no CTest, 97/97 testes Node (novo: a arte da Série 05 cobre cada controle do motor e o Channel Strip mede a redução), `verify:dist` com 92,4 MB + 61,1 MB de modelos. No Chrome, os oito em 2D, o Channel Strip em 3D, chaves avançando e nenhum erro no console.
+
+## 23/12/2026 · Série 05: mais do SoundCraft, prática e Chime 30
+
+- Módulos novos portados do SoundCraft (MIT):
+  - `PlateReverb` (rede de 8 linhas da variante Plate);
+  - `Saturator` e `BitCrusher` (`HarmonicEffects.h`);
+  - `RingModulator` (`ModulationEffects.h`);
+  - `FrequencyShifter` (estéreo);
+  - `AutoPan` (estéreo);
+  - `ChannelStrip` (gate, compressor, EQ de 4 bandas; publica a redução de ganho).
+- Na biblioteca:
+  - entram como `stomp.saturator`, `stomp.bit-crusher`, `stomp.ring-modulator`, `rack.plate-reverb`, `rack.auto-pan`, `rack.frequency-shifter` e `rack.channel-strip`;
+  - as chaves nomeadas vêm de `nameChoices()`;
+  - o Auto Pan esconde os controles de disparo.
+- Amp `amp.chime-30`:
+  - nova rede `AmpToneNetwork::TopBoost`, a FMV sem Middle com 10k fixos, com os valores mais citados (R 100k, 50 pF, 2 × 22 nF, pots 1M log);
+  - os desenhos de fábrica variam, então é uma aproximação;
+  - EL84 sem realimentação, sem Presence; o Cut do original virou um High Cut depois da potência;
+  - o Streets Dotted Eighth passou a usar ele;
+  - amps sem arte agora aparecem na biblioteca e trocam o amp do rig ao clicar.
+- Prática (motor do app):
+  - **velocidade da faixa** de 50 % a 125 % sem mudar o tom: WSOLA do SoundCraft em `TimeStretch.h`; o cálculo roda com o som ligado e o dispositivo só reinicia para a troca; posição e trecho A–B são reescalados;
+  - **bateria de estudo**: `DrumMachine`, kit sintetizado do drums.rs, com seis grooves (Rock, Pop, Blues shuffle, Funk, Metal, Balada) no tempo do metrônomo.
+- Gravações em 16 bits com **dither TPDF** (`wav::write(..., true)` no Recorder).
+- O afinador já usava YIN; nada mudou nele.
+- 3D: as telas da Série 04 desenham ao vivo (`three/displays.ts`): a curva e o espectro do EQ, a barra e o LUFS do Maximizer, e o ponteiro do compressor gira com a redução real.
+- Arte pedida em `docs/assets-serie-05.md`.
+- **Timbre do microfone** no gabinete: IR só do microfone (como as da MicIRP), em série depois da caixa.
+  - `Cabinet::loadMicImpulseResponseFile`: a IR é aparada no que tem energia (até 50 ms), convolvida uma vez com a do mic A e a do mic B e normalizada de novo; o áudio não ganha custo.
+  - Preset nativo com a linha `irmic`; no app, `micColorPath`/`micColorName` e o botão "Timbre do mic" abaixo do mic B.
+
+Validação: 76/76 no CTest (testes novos de plate, harmônicos, efeitos criativos, channel strip, bateria, velocidade, dither, timbre do microfone e o Top Boost no teste dos amps), 96/96 testes Node (bateria e velocidade pelo motor nativo; timbre do microfone pelo WASM). No Chrome:
+- os cards novos na biblioteca;
+- o Chime 30 trocando o amp e puxando a caixa aberta;
+- a lista de presets mostrando "Chime 30 · Limpo";
+- os visores 3D com leituras simuladas;
+- nenhum erro no console.

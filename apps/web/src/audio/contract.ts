@@ -34,10 +34,14 @@ export type PracticeState = {
   playing: boolean;
   position: number;
   volume: number;
+  // Velocidade de estudo da faixa, sem mudar o tom (0,5 a 1,25).
+  speed: number;
   loop: { start: number; end: number; enabled: boolean };
   bpm: number;
   metronome: boolean;
   metronomeVolume: number;
+  // Bateria de estudo no mesmo tempo do metrônomo.
+  drums?: { enabled: boolean; style: number; volume: number; styles: string[] };
   recording: { take: boolean; session: boolean; seconds: number; folder: string; files: string[] };
   diLoop: DiLoopState;
   pickup: number;
@@ -54,6 +58,8 @@ export type ToolCommand =
   | { action: 'bpm'; bpm: number }
   | { action: 'metronome'; enabled: boolean; volume: number }
   | { action: 'volume'; volume: number }
+  | { action: 'speed'; speed: number }
+  | { action: 'drums'; enabled: boolean; style: number; volume: number }
   | { action: 'record'; kind: 'take' | 'session'; on: boolean }
   | { action: 'diLoop'; command: 'record' | 'stopRecord' | 'play' | 'stop' | 'clear' }
   | { action: 'diLoop'; command: 'loop'; loop: boolean };
@@ -172,6 +178,9 @@ export function validateRig(options: SessionOptions) {
     if ((item.micB || item.micBName) && !item.gearId.startsWith('cab.') && !item.gearId.startsWith('visual.'))
       throw new Error(`Mic B só existe em gabinetes: ${item.gearId}.`);
     if (item.micB && item.micB.size > 4 * 1024 * 1024) throw new Error('A IR do mic B deve ter até 4 MB.');
+    if ((item.micColor || item.micColorName) && !item.gearId.startsWith('cab.') && !item.gearId.startsWith('visual.'))
+      throw new Error(`IR de microfone só existe em gabinetes: ${item.gearId}.`);
+    if (item.micColor && item.micColor.size > 4 * 1024 * 1024) throw new Error('A IR de microfone deve ter até 4 MB.');
   }
 }
 
