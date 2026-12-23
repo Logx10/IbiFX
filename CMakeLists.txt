@@ -208,6 +208,12 @@ add_library(ibifx_core STATIC
     src/StudioEQ.cpp
     src/StudioDynamics.cpp
     src/OutputAnalyzer.cpp
+    src/PlateReverb.cpp
+    src/HarmonicEffects.cpp
+    src/ChannelStrip.cpp
+    src/ModulationEffects.cpp
+    src/FrequencyShifter.cpp
+    src/AutoPan.cpp
     src/Preamp.cpp
     src/BlackfacePreamp.cpp
     src/IronheartPreamp.cpp
@@ -263,7 +269,9 @@ add_library(ibifx_core STATIC
     src/MidiMapping.cpp
     src/MasterTransport.cpp
     src/Metronome.cpp
+    src/DrumMachine.cpp
     src/BackingTrackPlayer.cpp
+    src/TimeStretch.cpp
     src/Recorder.cpp
     src/ReampRecorder.cpp
     src/PracticeSession.cpp

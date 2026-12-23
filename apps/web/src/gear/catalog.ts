@@ -120,7 +120,7 @@ export const loopRules: LoopRules = {
 // Amp e caixa são lugares fixos da cadeia (audio/routing.ts). Os amps
 // limpos de alto-falante aberto pedem a 1×12; os outros, a 4×12 fechada.
 const engineCategory = new Map(engineCatalog.map((entry) => [entry.id, (entry as EngineModel).category]));
-const openBackAmps = new Set(['amp.american-clean', 'amp.tweed-59']);
+const openBackAmps = new Set(['amp.american-clean', 'amp.tweed-59', 'amp.chime-30']);
 export const rigRules: RigRules = {
   ...loopRules,
   kindOf: (gearId) => engineCategory.get(gearId) === 'Amp' ? 'amp' : engineCategory.get(gearId) === 'Cabinet' ? 'cab' : 'other',

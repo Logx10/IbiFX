@@ -10,6 +10,7 @@
 #include "ModuleChain.h"
 
 #include <algorithm>
+#include <tuple>
 #include <cctype>
 #include <cmath>
 #include <filesystem>
@@ -278,6 +279,20 @@ void addStomps(std::vector<GearModel>& models)
     models.push_back(gear("stomp.spring-room", "Spring Room", GearCategory::Stomp, "Reverb",
         "Reverb de mola de amplificador, curto e com o drip das molas.",
         {module("SpringReverb", {{"decay", 0.45f}, {"damping", 0.72f}, {"mix", 0.22f}})}));
+
+    // Pedais criativos portados do SoundCraft (HarmonicEffects.h e
+    // ModulationEffects.h).
+    models.push_back(gear("stomp.saturator", "Saturator", GearCategory::Stomp, "Saturation",
+        "Saturação suave de válvula: engorda e comprime sem virar distorção. Asymmetry põe o segundo harmônico.",
+        {module("Saturator")}));
+
+    models.push_back(gear("stomp.bit-crusher", "Bit Crusher", GearCategory::Stomp, "Lo-Fi",
+        "Menos bits e menos amostras: som de videogame antigo ou de rádio ruim.",
+        {module("BitCrusher")}));
+
+    models.push_back(gear("stomp.ring-modulator", "Ring Modulator", GearCategory::Stomp, "Modulation",
+        "Multiplica a guitarra por um oscilador: sinos, robôs e sons metálicos fora de afinação.",
+        {module("RingModulator", {{"mix", 0.6f}})}));
 }
 
 // No American Clean o pré contém o EQ entre os dois estágios. Nas receitas
@@ -313,6 +328,24 @@ void addAmps(std::vector<GearModel>& models)
          module("Gain", {{"gain", kPlexiEq.powerMaster}}),
          module("PowerAmp", {{"drive", 2.2f}, {"sag", 0.5f}, {"presence", 0.5f}}),
          module("Gain", {{"gain", kPlexiEq.output}})}));
+
+    // No espírito do combo britânico de 30 W com Top Boost: pré brilhante,
+    // rede de tom só com Treble e Bass (AmpToneNetwork::TopBoost) e quatro
+    // EL84 em classe A sem realimentação negativa, por isso sem Presence.
+    // O Cut do original é um passa-baixas entre as saídas do inversor de
+    // fase; aqui é o LowPass depois da potência (High Cut).
+    models.push_back(gear("amp.chime-30", "Chime 30", GearCategory::Amp, "Clean",
+        "Limpo brilhante e cristalino que quebra cedo, com médio-agudo para frente. Treble e Bass interagem.",
+        {module("HighPass", {{"frequency", 70.0f}}),
+         module("Gain", {{"gain", 1.6f}}),
+         module("Preamp", {{"drive", 1.0f}, {"interstage", 12000.0f}, {"bias", 0.05f}, {"stage2", 0.6f}, {"stage3", 0.4f}}),
+         module("ToneStack", {{"bass", 0.4f}, {"mid", 0.5f}, {"treble", 0.6f}, {"circuit", static_cast<float>(AmpToneNetwork::TopBoost)}}),
+         // A rede Top Boost perde mais que as outras (o 10k fixo no lugar do
+         // Middle cava o médio-grave): o master repõe antes das EL84.
+         module("Gain", {{"gain", 4.0f}}),
+         module("PowerAmp", {{"drive", 2.4f}, {"sag", 0.45f}}),
+         module("LowPass", {{"frequency", 9000.0f}}),
+         module("Gain", {{"gain", 0.55f}})}));
 
     models.push_back(gear("amp.brit-800", "Brit 800", GearCategory::Amp, "High Gain",
         "Hard rock dos anos 80: médio para frente, grave apertado.",
@@ -403,6 +436,14 @@ void addAmps(std::vector<GearModel>& models)
         model.controls.push_back(control("Sag", powerAmp, "sag", 0.0f, 1.0f));
         model.controls.push_back(control("Power Master", powerMaster, "gain", 0.0f, powerLevel * 2.0f));
         model.controls.push_back(control("Output", masterGain, "gain", 0.0f, master * 2.5f));
+
+        // A rede Top Boost não tem Middle; o Cut fica no lugar do Presence.
+        if (model.id == "amp.chime-30")
+        {
+            std::erase_if(model.controls, [](const GearControl& c) { return c.label == "Middle"; });
+            model.controls.insert(model.controls.begin() + 3,
+                                  control("High Cut", moduleIndex(model, "LowPass"), "frequency", 2500.0f, 12000.0f));
+        }
     }
 
     models.push_back(gear("amp.nam", "NAM Model", GearCategory::Amp, "Neural",
@@ -466,6 +507,24 @@ void addRack(std::vector<GearModel>& models)
     models.push_back(gear("rack.maximizer", "Maximizer", GearCategory::Rack, "Dynamics",
         "Limitador de masterização com antecipação: deixa o som mais alto e cheio sem passar do teto.",
         {module("Maximizer")}));
+
+    // Série 05: mais peças do SoundCraft. Os estéreo ficam no rack, depois
+    // do gabinete, como os outros efeitos estéreo.
+    models.push_back(gear("rack.plate-reverb", "Plate Reverb", GearCategory::Rack, "Reverb",
+        "Reverb de placa de estúdio: denso, brilhante e sem eco de sala. Clássico em solo e voz.",
+        {module("PlateReverb", {{"mix", 0.25f}})}));
+
+    models.push_back(gear("rack.auto-pan", "Auto Pan", GearCategory::Rack, "Modulation",
+        "O som passeia entre a esquerda e a direita. Em mono vira um leve tremolo.",
+        {module("AutoPan", {{"rate", 0.5f}, {"depth", 0.8f}})}));
+
+    models.push_back(gear("rack.frequency-shifter", "Frequency Shifter", GearCategory::Rack, "Pitch",
+        "Desloca todas as frequências pelo mesmo número de Hz: de um batimento lento a sons metálicos.",
+        {module("FrequencyShifter", {{"frequency", 3.0f}, {"mode", 3.0f}, {"mix", 0.5f}})}));
+
+    models.push_back(gear("rack.channel-strip", "Channel Strip", GearCategory::Rack, "Mixing",
+        "Canal de mesa de som num módulo só: gate, compressor, EQ de quatro bandas e volume.",
+        {module("ChannelStrip")}));
 }
 
 void addEqualizers(std::vector<GearModel>& models)
@@ -534,6 +593,36 @@ std::vector<GearControl> controlsFromModule(const Preset::ModuleState& state)
                                  parameter.minValue(), parameter.maxValue()));
     }
     return result;
+}
+
+// Chaves com posições nomeadas dos módulos da Série 05, e o Auto Pan sem
+// os controles de disparo, que pouco servem na guitarra ao vivo.
+void nameChoices(std::vector<GearModel>& models)
+{
+    const std::vector<std::tuple<std::string, std::string, std::vector<std::string>>> choices = {
+        {"stomp.ring-modulator", "mode", {"Ring", "FM", "Resonator +", "Resonator −"}},
+        {"stomp.ring-modulator", "source", {"LFO", "Envelope", "S&H"}},
+        {"rack.frequency-shifter", "mode", {"Up", "Down", "Up & Down", "Stereo"}},
+        {"rack.auto-pan", "shape", {"Sine", "Triangle", "Square", "Saw Up", "Saw Down", "Half Sine", "Steps"}},
+        {"rack.auto-pan", "direction", {"L → R", "R → L"}},
+        {"rack.auto-pan", "source", {"LFO", "Envelope"}},
+        {"rack.channel-strip", "gate_on", {"Off", "On"}},
+        {"rack.channel-strip", "comp_on", {"Off", "On"}},
+        {"rack.channel-strip", "eq_on", {"Off", "On"}},
+        {"rack.channel-strip", "eq_hpf_on", {"Off", "On"}},
+    };
+    for (GearModel& model : models)
+    {
+        if (model.id == "rack.auto-pan")
+            std::erase_if(model.controls, [](const GearControl& c) {
+                return c.parameterId == "trigger" || c.parameterId == "retrigger" || c.parameterId == "threshold"
+                    || c.parameterId == "attack" || c.parameterId == "release";
+            });
+        for (const auto& [id, parameter, names] : choices)
+            if (model.id == id)
+                for (GearControl& c : model.controls)
+                    if (c.parameterId == parameter) c.choices = names;
+    }
 }
 
 void addIronheart(std::vector<GearModel>& models)
@@ -665,6 +754,7 @@ GearLibrary::GearLibrary()
         if (model.controls.empty() && model.modules.size() == 1)
             model.controls = controlsFromModule(model.modules[0]);
     }
+    nameChoices(m_models);
 }
 
 std::size_t GearLibrary::scanNamModels(const std::string& directory)

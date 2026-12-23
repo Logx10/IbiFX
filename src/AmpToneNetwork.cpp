@@ -121,6 +121,28 @@ void AmpToneNetwork::configureJubilee(double bass, double mid, double treble)
     resistor(ToneOut, kGround, 1e6);
 }
 
+void AmpToneNetwork::configureTopBoost(double bass, double treble)
+{
+    enum { Feed, Slope, TrebleTop, BassTop, Tail, ToneOut };
+    m_nodes = ToneOut + 1;
+    m_output = ToneOut;
+    // Alimentada por um cathode follower, como a rede do Rectifier.
+    m_sourceConductance = 1.0 / 1000.0;
+
+    // Top Boost britânico de 30 W: só Treble e Bass, ambos 1M log. É a rede
+    // FMV sem o pot de Middle: no lugar dele, 10k fixos para a terra. Valores
+    // mais citados (R 100k, 50 pF, 2 × 22 nF); os desenhos de fábrica variam
+    // entre revisões, então isto é uma aproximação do circuito.
+    resistor(Feed, Slope, 100000.0);
+    capacitor(Feed, TrebleTop, 50e-12);
+    capacitor(Slope, BassTop, 22e-9);
+    capacitor(Slope, Tail, 22e-9);
+    resistor(BassTop, Tail, 1e6 * audioTaper(bass));
+    resistor(Tail, kGround, 10000.0);
+    pot(TrebleTop, ToneOut, BassTop, 1e6, audioTaper(treble));
+    resistor(ToneOut, kGround, 1e6);
+}
+
 void AmpToneNetwork::configureBlackface(double bass, double mid, double treble, double volume)
 {
     enum { Plate, Slope, TrebleTop, BassTop, MidTop, ToneOut, Grid };
@@ -179,6 +201,7 @@ void AmpToneNetwork::rebuild()
     const bool platePort = m_circuit == Blackface;
     if (platePort) configureBlackface(bass, mid, treble, m_controls[3].current());
     else if (m_circuit == Jubilee) configureJubilee(bass, mid, treble);
+    else if (m_circuit == TopBoost) configureTopBoost(bass, treble);
     else configureFmv(bass, mid, treble);
 
     // A placa do Blackface é um nó de fronteira. Elimine os outros nós

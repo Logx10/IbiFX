@@ -296,6 +296,86 @@ void testPresetKeepsTheSecondMicrophone()
           "salvar de novo nao perde o caminho");
 }
 
+std::vector<float> convolve(const std::vector<float>& a, const std::vector<float>& b)
+{
+    std::vector<double> sum(a.size() + b.size() - 1, 0.0);
+    for (std::size_t i = 0; i < a.size(); ++i)
+        for (std::size_t j = 0; j < b.size(); ++j)
+            sum[i + j] += static_cast<double>(a[i]) * b[j];
+    return {sum.begin(), sum.end()};
+}
+
+float peak(const std::vector<float>& taps)
+{
+    float worst = 0.0f;
+    for (float tap : taps) worst = std::max(worst, std::fabs(tap));
+    return worst;
+}
+
+void testMicColorIsInSeries()
+{
+    std::cout << "timbre do mic entra em serie, no A e no B, e sai limpo\n";
+
+    // Microfone: 4 ms de conteudo dentro de meio segundo de arquivo, como
+    // nas bibliotecas de IR de microfone.
+    std::vector<float> mic(24000, 0.0f);
+    const auto body = noiseIr(21, 200);
+    for (std::size_t i = 0; i < body.size(); ++i) mic[i] = body[i] * std::exp(-static_cast<float>(i) / 30.0f);
+    const auto a = noiseIr(11), b = noiseIr(12);
+    const auto pathA = writeIr("color-a.wav", a), pathB = writeIr("color-b.wav", b), pathMic = writeIr("color-mic.wav", mic);
+    const auto micTaps = normalized(std::vector<float>(mic.begin(), mic.begin() + 400));
+
+    Cabinet cabinet;
+    cabinet.loadImpulseResponseFile(pathA);
+    cabinet.loadMicImpulseResponseFile(pathMic);
+    check(cabinet.hasMicColor() && cabinet.micIrPath() == pathMic, "timbre carregado");
+    ready(cabinet);
+    const auto expectedA = normalized(convolve(normalized(a), micTaps));
+    const auto outA = impulseThrough(cabinet, 6000);
+    check(maxError(outA, expectedA) < 0.01f * peak(expectedA), "A passa pela caixa e depois pelo mic");
+    // Aparada: nada depois da caixa mais 50 ms.
+    float tail = 0.0f;
+    for (std::size_t i = a.size() + 2400; i < outA.size(); ++i) tail = std::max(tail, std::fabs(outA[i]));
+    check(tail == 0.0f, "IR do mic aparada, sem cauda vazia");
+
+    cabinet.loadSecondImpulseResponseFile(pathB);
+    set(cabinet, "blend", 1.0f);
+    ready(cabinet);
+    const auto expectedB = normalized(convolve(normalized(b), micTaps));
+    check(maxError(impulseThrough(cabinet, 6000), expectedB) < 0.01f * peak(expectedB), "o mic B tambem ganha o timbre");
+
+    cabinet.clearMicImpulseResponse();
+    set(cabinet, "blend", 0.0f);
+    ready(cabinet);
+    check(!cabinet.hasMicColor() && maxError(impulseThrough(cabinet, 4096), normalized(a)) < 1e-4f,
+          "sem o timbre volta a caixa pura");
+
+    // Preset: linha propria, copia e arquivo ausente.
+    ModuleChain chain;
+    auto colored = std::make_unique<Cabinet>();
+    colored->loadImpulseResponseFile(pathA);
+    colored->loadMicImpulseResponseFile(pathMic);
+    chain.add(std::move(colored));
+    const auto text = preset::serialize(preset::capture("Timbre", chain));
+    check(text.find("\nirmic " + pathMic + "\n") != std::string::npos, "linha irmic no arquivo");
+    const auto loaded = preset::deserialize(text);
+    check(loaded.modules[0].micIrPath == pathMic, "irmic lido");
+    ModuleChain restored;
+    preset::apply(loaded, restored);
+    const auto& back = static_cast<const Cabinet&>(restored.moduleAt(0));
+    check(back.hasMicColor(), "timbre volta com o preset");
+    check(static_cast<const Cabinet&>(*preset::cloneModule(back)).micIrPath() == pathMic, "a copia leva o timbre");
+
+    auto gone = loaded;
+    gone.modules[0].micIrPath = tempPath("sem-mic.wav").string();
+    std::vector<std::string> missing;
+    ModuleChain partial;
+    preset::apply(gone, partial, &missing);
+    const auto& plain = static_cast<const Cabinet&>(partial.moduleAt(0));
+    check(missing.size() == 1 && plain.micImpulseResponseMissing() && !plain.hasMicColor(), "timbre ausente toca so a caixa");
+    check(preset::capture("x", partial).modules[0].micIrPath == gone.modules[0].micIrPath, "salvar de novo guarda o caminho");
+}
+
 void testOldScenesGainTheNewControls()
 {
     std::cout << "cena antiga do gabinete ganha os controles novos\n";
@@ -324,5 +404,6 @@ int main()
     testControlsRampWithoutClicks();
     testPresetKeepsTheSecondMicrophone();
     testOldScenesGainTheNewControls();
+    testMicColorIsInSeries();
     return reportResults();
 }

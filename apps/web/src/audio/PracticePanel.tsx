@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import { clock, type Studio } from './useStudio';
 
 const pickups = ['Original', 'Single → humbucker', 'Humbucker → single'];
+const speeds = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 
 // Prática: faixa de apoio com trecho A–B, metrônomo, loop de DI, gravação da
 // sessão e simulação de captador. Tudo roda no motor nativo; a tela só manda
@@ -11,9 +12,10 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
   const fileInput = useRef<HTMLInputElement>(null);
   const [markA, setMarkA] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [stretching, setStretching] = useState<number | null>(null);
   const taps = useRef<number[]>([]);
   if (!practice) return null;
-  const { track, loop, diLoop } = practice;
+  const { track, loop, diLoop, drums } = practice;
   const length = track?.seconds ?? 0;
   const percent = (seconds: number) => `${length ? Math.min(100, (seconds / length) * 100) : 0}%`;
   const hasLoop = loop.end > loop.start && length > 0;
@@ -34,6 +36,13 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
     const gaps = taps.current.slice(1).map((at, index) => at - taps.current[index]);
     const bpm = Math.round(60000 / (gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length));
     if (bpm >= 30 && bpm <= 300) void run({ action: 'bpm', bpm });
+  }
+  // Recalcular a faixa leva até um ou dois segundos: o botão escolhido fica
+  // marcado enquanto isso.
+  async function changeSpeed(speed: number) {
+    setStretching(speed);
+    await run({ action: 'speed', speed });
+    setStretching(null);
   }
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -58,7 +67,7 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
         <span title={track?.name}>{track ? track.name : 'Toque junto com uma música: escolha um .wav.'}</span>
       </div>
       <div className="practice-transport">
-        <button type="button" className="practice-play" disabled={!track && !practice.metronome} aria-label={practice.playing ? 'Pausar' : 'Tocar'}
+        <button type="button" className="practice-play" disabled={!track && !practice.metronome && !practice.drums?.enabled} aria-label={practice.playing ? 'Pausar' : 'Tocar'}
           onClick={() => void run({ action: practice.playing ? 'pause' : 'play' })}>{practice.playing ? '❚❚' : '▶'}</button>
         <button type="button" disabled={!track} aria-label="Voltar ao início do trecho"
           onClick={() => void run({ action: 'seek', seconds: loop.enabled && hasLoop ? loop.start : 0 })}>⏮</button>
@@ -87,6 +96,14 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
           <input type="range" min={0} max={1} step={0.01} value={practice.volume} disabled={!track}
             onChange={(event) => void run({ action: 'volume', volume: Number(event.target.value) })} />
         </label>
+        <div className="practice-speed" role="group" aria-label="Velocidade da faixa" title="Mais devagar, sem mudar o tom">
+          <span>Velocidade</span>
+          {speeds.map((speed) => {
+            const current = Math.abs((stretching ?? practice.speed ?? 1) - speed) < 0.001;
+            return <button key={speed} type="button" aria-pressed={current} disabled={!track || stretching !== null}
+              onClick={() => { if (!current) void changeSpeed(speed); }}>{Math.round(speed * 100)}%</button>;
+          })}
+        </div>
       </div>
     </div>
 
@@ -106,6 +123,21 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
           <input type="range" min={0} max={1} step={0.01} value={practice.metronomeVolume}
             onChange={(event) => void run({ action: 'metronome', enabled: practice.metronome, volume: Number(event.target.value) })} />
         </label>
+        {drums && <div className="practice-drums" role="group" aria-label="Bateria">
+          <div className="practice-row">
+            <button type="button" aria-pressed={drums.enabled}
+              onClick={() => void run({ action: 'drums', enabled: !drums.enabled, style: drums.style, volume: drums.volume })}>
+              Bateria {drums.enabled ? 'ligada' : 'desligada'}</button>
+            <select aria-label="Ritmo da bateria" value={drums.style}
+              onChange={(event) => void run({ action: 'drums', enabled: drums.enabled, style: Number(event.target.value), volume: drums.volume })}>
+              {drums.styles.map((name, index) => <option key={name} value={index}>{name}</option>)}
+            </select>
+          </div>
+          <label className="practice-volume">Bateria
+            <input type="range" min={0} max={1} step={0.01} value={drums.volume}
+              onChange={(event) => void run({ action: 'drums', enabled: drums.enabled, style: drums.style, volume: Number(event.target.value) })} />
+          </label>
+        </div>}
       </section>
 
       <section aria-label="Loop de DI">

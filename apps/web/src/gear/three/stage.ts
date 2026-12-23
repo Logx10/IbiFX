@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gearModelUrl, parameterKey, type GearAsset, type GearParameter } from '../catalog';
 import { dragValue } from '../workspace';
+import { attachDisplays, disposeDisplays, drawDisplays, type Displays, type Live } from './displays';
 
 // Bancada 3D do rig. Sem React: a cena é imperativa e o componente Rig3D só
 // repassa o estado. Cada GLB traz pivôs com parameterId e moduleOffset; os
@@ -65,6 +66,8 @@ type Record3D = {
   rocker?: THREE.Object3D; plunger?: THREE.Object3D; marker: THREE.Mesh; pedal: boolean;
   // Caixa do modelo no espaço do próprio equipamento, medida antes de entrar na cena.
   bounds: THREE.Box3;
+  // Telas e ponteiro ligados ao motor (Série 04).
+  displays?: Displays;
 };
 
 function visualKey(control: GearParameter) { return control.visualKey ?? parameterKey(control); }
@@ -89,6 +92,7 @@ export class Stage {
   private selected?: string;
   private disabled = false;
   private ready = false;
+  private live: Live = { levels: { input: 0, output: 0 }, spectrum: null };
   private gesture?: { pointer: number; x: number; y: number; record: Record3D; control?: GearParameter; power?: boolean;
     value: number; moved: boolean };
   private raycaster = new THREE.Raycaster();
@@ -233,7 +237,11 @@ export class Stage {
 
   private clear() {
     this.ready = false;
-    for (const record of this.records.values()) { record.root.removeFromParent(); record.owned.forEach((material) => material.dispose()); }
+    for (const record of this.records.values()) {
+      record.root.removeFromParent();
+      disposeDisplays(record.displays);
+      record.owned.forEach((material) => material.dispose());
+    }
     this.records.clear();
     for (const object of this.built) {
       object.removeFromParent();
@@ -290,6 +298,7 @@ export class Stage {
       }
     });
     if (record.plunger) record.plunger.userData.rest = record.plunger.position.y;
+    record.displays = attachDisplays(model, record.owned);
     record.marker.visible = unit.id === this.selected;
     record.marker.userData.omit = true;
     root.add(record.marker);
@@ -435,6 +444,18 @@ export class Stage {
       light.material.color.copy(light.color).multiplyScalar(unit.powered ? 1 : 0.12);
     }
     if (record.rocker) record.rocker.rotation.x = unit.powered ? -0.17 : 0.17;
+    if (record.displays) drawDisplays(record.displays, unit.gear, unit.id, unit.values, unit.powered, this.live);
+  }
+
+  // Leituras do motor para os visores: só renderiza de novo se algo mudou.
+  setLive(live: Live) {
+    this.live = live;
+    let changed = false;
+    for (const record of this.records.values()) {
+      const { displays, unit } = record;
+      if (displays && drawDisplays(displays, unit.gear, unit.id, unit.values, unit.powered, live)) changed = true;
+    }
+    if (changed) this.invalidate();
   }
 
   // Enquadra a vista pedida com folga para os botões flutuantes.

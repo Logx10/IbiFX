@@ -158,5 +158,6 @@ void Recorder::diskThreadLoop()
     file.sampleRate = m_sampleRate;
     file.channels = {m_recorded};
 
-    wav::write(m_path, file);
+    // Gravação de verdade: com dither (ver WavFile.h).
+    wav::write(m_path, file, true);
 }

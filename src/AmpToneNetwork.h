@@ -8,7 +8,9 @@
 class AmpToneNetwork
 {
 public:
-    enum Circuit { Major = 3, Jubilee, Rectifier, Blackface };
+    // TopBoost vem antes de Blackface porque o ToneStack aceita os circuitos
+    // de Major até TopBoost; o Blackface só existe dentro do BlackfacePreamp.
+    enum Circuit { Major = 3, Jubilee, Rectifier, TopBoost, Blackface };
     struct InputLoad { double conductance, historyAmps; };
 
     void reset(double rate, int circuit, float bass, float mid, float treble, float volume = 1.0f);
@@ -38,6 +40,7 @@ private:
     void pot(int top, int wiper, int bottom, double resistance, double position);
     void configureFmv(double bass, double mid, double treble);
     void configureJubilee(double bass, double mid, double treble);
+    void configureTopBoost(double bass, double treble);
     void configureBlackface(double bass, double mid, double treble, double volume);
     void rebuild();
     void updateControls();

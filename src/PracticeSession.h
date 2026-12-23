@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "BackingTrackPlayer.h"
+#include "DrumMachine.h"
 #include "MasterTransport.h"
 #include "Metronome.h"
 #include "Recorder.h"
@@ -55,6 +56,16 @@ public:
     // --- Backing track ---
     void loadBackingTrack(const std::string& path);
     void setBackingTrackVolume(float volume);
+
+    // Velocidade de estudo da faixa (ver BackingTrackPlayer::setSpeed()).
+    // A posição e o trecho A–B são reescalados para continuarem no mesmo
+    // ponto da música. Chamar apenas com o áudio parado.
+    void setTrackSpeed(double speed);
+    double trackSpeed() const;
+    // Os dois passos de setTrackSpeed() (ver BackingTrackPlayer): o cálculo
+    // pode rodar com o áudio tocando; só a troca exige o áudio parado.
+    std::vector<float> renderTrackAtSpeed(double speed) const;
+    void adoptTrackSpeed(double speed, std::vector<float> samples);
     bool hasBackingTrack() const;
     std::uint64_t backingTrackLengthSamples() const;
 
@@ -77,6 +88,14 @@ public:
     bool isMetronomeEnabled() const;
     void setMetronomeVolume(float volume);
 
+    // --- Bateria (DrumMachine.h): grooves no tempo do metrônomo ---
+    void setDrumsEnabled(bool enabled);
+    bool isDrumsEnabled() const;
+    void setDrumStyle(int style);
+    int drumStyle() const;
+    void setDrumVolume(float volume);
+    float drumVolume() const;
+
     // --- Gravação da sessão ---
     void startRecording(const std::string& path);
     void stopRecording();
@@ -93,6 +112,7 @@ private:
     MasterTransport m_transport;
     BackingTrackPlayer m_backingTrack;
     Metronome m_metronome;
+    DrumMachine m_drums;
     Recorder m_recorder;
 
     // Atômico porque a interface liga/desliga com o áudio rodando. Desligar
@@ -101,4 +121,7 @@ private:
     // o clique em andamento na própria thread de áudio.
     std::atomic<bool> m_metronomeEnabled{true};
     bool m_metronomeWasEnabled = true;
+    // Mesma regra do metrônomo: a bateria começa desligada.
+    std::atomic<bool> m_drumsEnabled{false};
+    bool m_drumsWereEnabled = false;
 };

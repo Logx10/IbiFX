@@ -803,3 +803,40 @@ redução de ganho no WASM e raízes dos GLBs), typecheck, build e
 `verify:dist`. No Chrome: EQ com gráfico no visor e arraste girando os
 knobs da arte, ponteiro do compressor e barra/visor do Maximizer com
 leituras simuladas, 3D com os três racks, sem erros no console.
+
+## 23/12/2026 · Série 05: mais do SoundCraft, prática e Chime 30
+
+- Módulos novos portados do SoundCraft (MIT):
+  - `PlateReverb` (rede de 8 linhas da variante Plate);
+  - `Saturator` e `BitCrusher` (`HarmonicEffects.h`);
+  - `RingModulator` (`ModulationEffects.h`);
+  - `FrequencyShifter` (estéreo);
+  - `AutoPan` (estéreo);
+  - `ChannelStrip` (gate, compressor, EQ de 4 bandas; publica a redução de ganho).
+- Na biblioteca:
+  - entram como `stomp.saturator`, `stomp.bit-crusher`, `stomp.ring-modulator`, `rack.plate-reverb`, `rack.auto-pan`, `rack.frequency-shifter` e `rack.channel-strip`;
+  - as chaves nomeadas vêm de `nameChoices()`;
+  - o Auto Pan esconde os controles de disparo.
+- Amp `amp.chime-30`:
+  - nova rede `AmpToneNetwork::TopBoost`, a FMV sem Middle com 10k fixos, com os valores mais citados (R 100k, 50 pF, 2 × 22 nF, pots 1M log);
+  - os desenhos de fábrica variam, então é uma aproximação;
+  - EL84 sem realimentação, sem Presence; o Cut do original virou um High Cut depois da potência;
+  - o Streets Dotted Eighth passou a usar ele;
+  - amps sem arte agora aparecem na biblioteca e trocam o amp do rig ao clicar.
+- Prática (motor do app):
+  - **velocidade da faixa** de 50 % a 125 % sem mudar o tom: WSOLA do SoundCraft em `TimeStretch.h`; o cálculo roda com o som ligado e o dispositivo só reinicia para a troca; posição e trecho A–B são reescalados;
+  - **bateria de estudo**: `DrumMachine`, kit sintetizado do drums.rs, com seis grooves (Rock, Pop, Blues shuffle, Funk, Metal, Balada) no tempo do metrônomo.
+- Gravações em 16 bits com **dither TPDF** (`wav::write(..., true)` no Recorder).
+- O afinador já usava YIN; nada mudou nele.
+- 3D: as telas da Série 04 desenham ao vivo (`three/displays.ts`): a curva e o espectro do EQ, a barra e o LUFS do Maximizer, e o ponteiro do compressor gira com a redução real.
+- Arte pedida em `docs/assets-serie-05.md`.
+- **Timbre do microfone** no gabinete: IR só do microfone (como as da MicIRP), em série depois da caixa.
+  - `Cabinet::loadMicImpulseResponseFile`: a IR é aparada no que tem energia (até 50 ms), convolvida uma vez com a do mic A e a do mic B e normalizada de novo; o áudio não ganha custo.
+  - Preset nativo com a linha `irmic`; no app, `micColorPath`/`micColorName` e o botão "Timbre do mic" abaixo do mic B.
+
+Validação: 76/76 no CTest (testes novos de plate, harmônicos, efeitos criativos, channel strip, bateria, velocidade, dither, timbre do microfone e o Top Boost no teste dos amps), 96/96 testes Node (bateria e velocidade pelo motor nativo; timbre do microfone pelo WASM). No Chrome:
+- os cards novos na biblioteca;
+- o Chime 30 trocando o amp e puxando a caixa aberta;
+- a lista de presets mostrando "Chime 30 · Limpo";
+- os visores 3D com leituras simuladas;
+- nenhum erro no console.

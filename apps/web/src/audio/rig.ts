@@ -13,6 +13,10 @@ export type RigItem = {
   // controles Mic B, Atraso B e Fase B.
   micB?: File | null;
   micBName?: string;
+  // Timbre do microfone de um gabinete: IR .wav só do microfone (sem
+  // alto-falante), em série com as IRs da caixa.
+  micColor?: File | null;
+  micColorName?: string;
   // Efeitos no loop do amp, entre o pré e a potência. Só itens de topo têm loop.
   loop?: RigItem[];
   // Solo de um caminho paralelo (Split ou Branch). Vale só na sessão; o
@@ -21,7 +25,7 @@ export type RigItem = {
 };
 
 export type RigUpdate = { values?: Record<string, number>; bypassed?: boolean; oversampling?: number; file?: File | null;
-  micB?: File | null; micBName?: string; solo?: boolean };
+  micB?: File | null; micBName?: string; micColor?: File | null; micColorName?: string; solo?: boolean };
 
 // O NAM Model e os gabinetes sem IR de fábrica só tocam com um arquivo.
 export const needsFile = (item: RigItem) => (item.gearId === 'amp.nam' || item.gearId.startsWith('visual.')) && !item.file;
@@ -36,7 +40,7 @@ function fileId(file: File | null | undefined) {
   return fileIds.get(file)!;
 }
 export const rigKey = (items: readonly RigItem[]): string => items.map((item) =>
-  [item.instanceId, item.gearId, item.oversampling ?? '', fileId(item.file), fileId(item.micB),
+  [item.instanceId, item.gearId, item.oversampling ?? '', fileId(item.file), fileId(item.micB), fileId(item.micColor),
     item.loop ? `[${rigKey(item.loop)}]` : ''].join(':')).join('|');
 export const maxRigItems = 16;
 

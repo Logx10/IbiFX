@@ -116,6 +116,13 @@ std::vector<Entry> assemble(const Json& items, std::vector<Preset::ModuleState>&
                 throw std::runtime_error("Mic B só existe em gabinetes: " + entries[entry].model->id);
             if (module.type == "Cabinet") module.secondIrPath = item.at("micBPath").get<std::string>();
         }
+        // Timbre do microfone, em série: também só num gabinete.
+        if (item.contains("micColorPath"))
+        {
+            if (entries[entry].model->category != GearCategory::Cabinet || !item.at("micColorPath").is_string())
+                throw std::runtime_error("IR de microfone só existe em gabinetes: " + entries[entry].model->id);
+            if (module.type == "Cabinet") module.micIrPath = item.at("micColorPath").get<std::string>();
+        }
         module.bypassed = item.value("bypassed", false);
         // O modo do item vale para todos os módulos dele que sobreamostram.
         if (item.contains("oversampling"))
@@ -146,7 +153,7 @@ std::vector<Entry> assemble(const Json& items, std::vector<Preset::ModuleState>&
             {
                 const auto effect = open(inner);
                 if (!GearLibrary::loopable(*entries[effect].model) || inner.contains("loop") || inner.contains("filePath")
-                    || inner.contains("micBPath"))
+                    || inner.contains("micBPath") || inner.contains("micColorPath"))
                     throw std::runtime_error("Equipamento não permitido no loop: " + entries[effect].model->id);
                 for (std::size_t k = 0; k < entries[effect].slots.size(); ++k) place(effect, k);
             }

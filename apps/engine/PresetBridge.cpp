@@ -189,6 +189,10 @@ Json toRig(const std::string& text)
                 files.push_back({{"instanceId", instance}, {"kind", "ir"}, {"mic", "b"},
                                  {"name", std::filesystem::path(state.secondIrPath).filename().string()},
                                  {"path", state.secondIrPath}});
+            if (!state.micIrPath.empty())
+                files.push_back({{"instanceId", instance}, {"kind", "ir"}, {"mic", "color"},
+                                 {"name", std::filesystem::path(state.micIrPath).filename().string()},
+                                 {"path", state.micIrPath}});
         }
         if (any && !all) notes.push_back(model.name + ": bypass parcial do desktop virou o estado do primeiro módulo.");
         Json result{{"instanceId", instance}, {"gearId", model.id}, {"values", values},
@@ -238,9 +242,15 @@ std::string toPreset(const Json& rig)
         if (item.contains("micBName") && item.at("micBName").is_string() && !item.at("micBName").get<std::string>().empty())
             item["micBPath"] = item.at("micBName");
         item.erase("micBName");
+        item.erase("micColorPath");
+        if (item.contains("micColorName") && item.at("micColorName").is_string()
+            && !item.at("micColorName").get<std::string>().empty())
+            item["micColorPath"] = item.at("micColorName");
+        item.erase("micColorName");
         if (item.contains("loop") && item.at("loop").is_array())
             for (auto& inner : item.at("loop"))
-                for (const char* key : {"fileName", "filePath", "micBName", "micBPath"}) inner.erase(key);
+                for (const char* key : {"fileName", "filePath", "micBName", "micBPath", "micColorName", "micColorPath"})
+                    inner.erase(key);
     }
 
     Preset assembled;

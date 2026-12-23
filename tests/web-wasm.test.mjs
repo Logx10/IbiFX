@@ -169,6 +169,31 @@ test('o gabinete mistura um segundo microfone', () => {
   assert.equal(core.UTF8ToString(core._ibifx_last_error()), 'Mic B só existe em gabinetes: amp.brit-800');
 });
 
+test('o gabinete aceita um timbre de microfone em série', () => {
+  // IR de microfone sintética: um passa-baixa curto, 16 bits a 44,1 kHz, com
+  // meio segundo de silêncio como nos arquivos das bibliotecas.
+  const taps = [0.5, 0.3, 0.15, 0.05];
+  const frames = 22050;
+  const bytes = new DataView(new ArrayBuffer(44 + frames * 2));
+  const text = (at, value) => [...value].forEach((char, i) => bytes.setUint8(at + i, char.charCodeAt(0)));
+  text(0, 'RIFF'); bytes.setUint32(4, 36 + frames * 2, true); text(8, 'WAVEfmt ');
+  bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true);
+  bytes.setUint32(24, 44100, true); bytes.setUint32(28, 88200, true); bytes.setUint16(32, 2, true); bytes.setUint16(34, 16, true);
+  text(36, 'data'); bytes.setUint32(40, frames * 2, true);
+  taps.forEach((tap, i) => bytes.setInt16(44 + i * 2, Math.round(tap * 32767), true));
+  core.FS.writeFile('/mic.wav', new Uint8Array(bytes.buffer));
+
+  const plain = requireEngine([item('cab.factory.brit-4x12')]);
+  const colored = requireEngine([{ ...item('cab.factory.brit-4x12'), micColorPath: '/mic.wav' }]);
+  try {
+    const [a, b] = [render(plain), render(colored)];
+    assert.ok(Math.abs(b - a) > 1e-3 * a, 'o timbre muda o som');
+    assert.ok(b > a * 0.25 && b < a * 4, 'o volume fica na mesma faixa');
+  } finally { core._ibifx_destroy(plain); core._ibifx_destroy(colored); }
+  assert.equal(create([{ ...item('amp.brit-800', 'amp'), micColorPath: '/mic.wav' }]), 0);
+  assert.equal(core.UTF8ToString(core._ibifx_last_error()), 'IR de microfone só existe em gabinetes: amp.brit-800');
+});
+
 test('NAM inválido falha na preparação e a sessão seguinte continua funcionando', () => {
   core.FS.writeFile('/model.nam', '{}');
   assert.equal(create([item('amp.nam')]), 0);

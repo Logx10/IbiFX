@@ -53,6 +53,12 @@
 #include "TapeFinish.h"
 #include "StudioEQ.h"
 #include "StudioDynamics.h"
+#include "PlateReverb.h"
+#include "HarmonicEffects.h"
+#include "ChannelStrip.h"
+#include "ModulationEffects.h"
+#include "FrequencyShifter.h"
+#include "AutoPan.h"
 #include "ToneStack.h"
 #include "Wah.h"
 #include "YellowDrive.h"
@@ -112,6 +118,13 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "StudioEQ") return std::make_unique<StudioEQ>();
     if (type == "StudioCompressor") return std::make_unique<StudioCompressor>();
     if (type == "Maximizer") return std::make_unique<Maximizer>();
+    if (type == "PlateReverb") return std::make_unique<PlateReverb>();
+    if (type == "Saturator") return std::make_unique<Saturator>();
+    if (type == "BitCrusher") return std::make_unique<BitCrusher>();
+    if (type == "ChannelStrip") return std::make_unique<ChannelStrip>();
+    if (type == "RingModulator") return std::make_unique<RingModulator>();
+    if (type == "FrequencyShifter") return std::make_unique<FrequencyShifter>();
+    if (type == "AutoPan") return std::make_unique<AutoPan>();
     if (type == "PowerAmp") return std::make_unique<PowerAmp>();
     if (type == "Cabinet") return std::make_unique<Cabinet>();
     if (type == "NamModel") return std::make_unique<NamModel>();
@@ -249,6 +262,10 @@ std::unique_ptr<AudioModule> cloneModule(const AudioModule& source)
             static_cast<Cabinet&>(*copy).markSecondImpulseResponseMissing(cabinet->secondIrPath());
         else if (!cabinet->secondIrPath().empty())
             static_cast<Cabinet&>(*copy).loadSecondImpulseResponseFile(cabinet->secondIrPath());
+        if (cabinet->micImpulseResponseMissing())
+            static_cast<Cabinet&>(*copy).markMicImpulseResponseMissing(cabinet->micIrPath());
+        else if (!cabinet->micIrPath().empty())
+            static_cast<Cabinet&>(*copy).loadMicImpulseResponseFile(cabinet->micIrPath());
     }
     if (const auto* nam = dynamic_cast<const NamModel*>(&source))
     {
@@ -289,6 +306,7 @@ Preset capture(const std::string& name, const ModuleChain& chain)
         {
             state.irPath = cabinet->irPath();
             state.secondIrPath = cabinet->secondIrPath();
+            state.micIrPath = cabinet->micIrPath();
         }
         if (const auto* nam = dynamic_cast<const NamModel*>(&module))
             state.modelPath = nam->modelPath();
@@ -343,6 +361,12 @@ void apply(const Preset& preset, ModuleChain& chain, std::vector<std::string>* m
         {
             if (absent(state.secondIrPath)) cabinet->markSecondImpulseResponseMissing(state.secondIrPath);
             else cabinet->loadSecondImpulseResponseFile(state.secondIrPath);
+        }
+        if (auto* cabinet = dynamic_cast<Cabinet*>(module.get());
+            cabinet != nullptr && !state.micIrPath.empty())
+        {
+            if (absent(state.micIrPath)) cabinet->markMicImpulseResponseMissing(state.micIrPath);
+            else cabinet->loadMicImpulseResponseFile(state.micIrPath);
         }
         if (auto* nam = dynamic_cast<NamModel*>(module.get());
             nam != nullptr && !state.modelPath.empty())

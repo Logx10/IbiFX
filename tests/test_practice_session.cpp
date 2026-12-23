@@ -223,6 +223,34 @@ void testBpmRoundTrips()
     checkClose(session.bpm(), 140.0f, "bpm refletido");
 }
 
+// Mudar a velocidade mantém a posição e o trecho A–B no mesmo ponto da
+// música: a 0,5 tudo fica no dobro de amostras.
+void testSpeedRescalesPositions()
+{
+    std::cout << "velocidade reescala posicao e trecho A-B\n";
+
+    const auto path = tempPath("velocidade_backing.wav");
+    WavFile file;
+    file.sampleRate = 48000.0;
+    file.channels = {std::vector<float>(48000, 0.1f)};
+    wav::write(path.string(), file);
+
+    PracticeSession session;
+    session.prepare(48000.0);
+    session.loadBackingTrack(path.string());
+    session.setLoop(12000, 24000);
+    session.seek(6000);
+    std::vector<float> buffer(1, 0.0f);
+    session.process(buffer);
+    session.setTrackSpeed(0.5);
+    check(session.loopStartSamples() == 24000 && session.loopEndSamples() == 48000, "trecho A-B dobrou");
+    check(session.backingTrackLengthSamples() == 96000, "faixa dura o dobro");
+    session.process(buffer);
+    check(session.positionSamples() >= 12000 && session.positionSamples() <= 12004, "posicao dobrou");
+
+    removeIfExists(path);
+}
+
 int main()
 {
     std::cout << "\n=== testes do PracticeSession ===\n\n";
@@ -234,6 +262,7 @@ int main()
     testLoopWorksThroughSession();
     testRecordingCapturesTheMixedSignal();
     testBpmRoundTrips();
+    testSpeedRescalesPositions();
 
     return reportResults();
 }

@@ -50,7 +50,7 @@ ToneStack::ToneStack()
     // de presets serializa); updateCoefficients arredonda para o índice.
     // 0 = Bassman, o circuito que o módulo sempre teve — preset antigo soa
     // igual.
-    m_parameters.emplace_back("circuit", "Circuit", 0.0f, AmpToneNetwork::Rectifier, 0.0f);
+    m_parameters.emplace_back("circuit", "Circuit", 0.0f, AmpToneNetwork::TopBoost, 0.0f);
 }
 
 void ToneStack::setVoicing(bool deep, bool midShift, bool trebleShift)

@@ -1,7 +1,10 @@
 #include "PracticeSession.h"
 
+#include <cmath>
+#include <utility>
+
 PracticeSession::PracticeSession()
-    : m_metronome(m_transport)
+    : m_metronome(m_transport), m_drums(m_transport)
 {
 }
 
@@ -10,6 +13,7 @@ void PracticeSession::prepare(double sampleRate)
     m_transport.prepare(sampleRate);
     m_backingTrack.prepare(sampleRate);
     m_metronome.prepare(sampleRate);
+    m_drums.prepare(sampleRate);
     m_recorder.prepare(sampleRate);
 }
 
@@ -23,6 +27,36 @@ void PracticeSession::loadBackingTrack(const std::string& path)
 void PracticeSession::setBackingTrackVolume(float volume)
 {
     m_backingTrack.setVolume(volume);
+}
+
+void PracticeSession::setTrackSpeed(double speed)
+{
+    adoptTrackSpeed(speed, renderTrackAtSpeed(speed));
+}
+
+std::vector<float> PracticeSession::renderTrackAtSpeed(double speed) const
+{
+    return m_backingTrack.renderAtSpeed(speed);
+}
+
+void PracticeSession::adoptTrackSpeed(double speed, std::vector<float> samples)
+{
+    const double before = m_backingTrack.speed();
+    m_backingTrack.adoptSpeed(speed, std::move(samples));
+    const double scale = before / m_backingTrack.speed();
+    if (scale == 1.0)
+        return;
+    auto rescale = [scale](std::uint64_t samples) {
+        return static_cast<std::uint64_t>(std::llround(static_cast<double>(samples) * scale));
+    };
+    const std::uint64_t start = rescale(m_transport.loopStartSamples()), end = rescale(m_transport.loopEndSamples());
+    m_transport.setLoop(start, end);
+    m_transport.seek(rescale(m_transport.positionSamples()));
+}
+
+double PracticeSession::trackSpeed() const
+{
+    return m_backingTrack.speed();
 }
 
 bool PracticeSession::hasBackingTrack() const
@@ -110,6 +144,36 @@ void PracticeSession::setMetronomeVolume(float volume)
     m_metronome.setVolume(volume);
 }
 
+void PracticeSession::setDrumsEnabled(bool enabled)
+{
+    m_drumsEnabled.store(enabled, std::memory_order_relaxed);
+}
+
+bool PracticeSession::isDrumsEnabled() const
+{
+    return m_drumsEnabled.load(std::memory_order_relaxed);
+}
+
+void PracticeSession::setDrumStyle(int style)
+{
+    m_drums.setStyle(style);
+}
+
+int PracticeSession::drumStyle() const
+{
+    return m_drums.style();
+}
+
+void PracticeSession::setDrumVolume(float volume)
+{
+    m_drums.setVolume(volume);
+}
+
+float PracticeSession::drumVolume() const
+{
+    return m_drums.volume();
+}
+
 void PracticeSession::startRecording(const std::string& path)
 {
     m_recorder.start(path);
@@ -149,6 +213,13 @@ void PracticeSession::process(std::vector<float>& buffer)
     }
 
     m_metronomeWasEnabled = metronomeEnabled;
+
+    const bool drumsEnabled = m_drumsEnabled.load(std::memory_order_relaxed);
+    if (drumsEnabled)
+        m_drums.process(buffer, startPosition);
+    else if (m_drumsWereEnabled)
+        m_drums.reset();
+    m_drumsWereEnabled = drumsEnabled;
 
     // Grava o resultado já com backing track e clique somados — ver o
     // comentário no header sobre essa escolha.
