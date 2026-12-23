@@ -236,6 +236,7 @@
 .gear-chip { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 3px); z-index: 1; pointer-events: none;
   padding: 1px 5px; border-radius: 999px; background: #111315d9; border: 1px solid #c7b08a40; color: #e8d6b0;
   font-size: 10.5px; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gear-chip[data-above] { top: auto; bottom: 100%; transform: translate(-50%, -3px); }
 
 /* Cadeia no estilo rack de estúdio: arraste com espaço aberto ao vivo,
    amp e caixa fixos, pontos de divisão e roteamentos prontos. */

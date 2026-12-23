@@ -16,8 +16,9 @@ const web = fileURLToPath(new URL('../', import.meta.url));
 const root = resolve(web, '../..');
 const dist = resolve(web, process.argv[2] ?? 'dist');
 // Orçamento: as artes PNG pesam a maior parte. O motor fica bem abaixo.
-// Os modelos 3D (GLB com gzip) só baixam no modo 3D e têm orçamento próprio.
-const budgets = { total: 96 * 1024 * 1024, engine: 16 * 1024 * 1024, models: 48 * 1024 * 1024 };
+// Os modelos 3D (GLB com gzip) só baixam no modo 3D, um por equipamento, e têm
+// orçamento próprio: 72 MB desde a Série 05 (oito modelos novos, ~19 MB).
+const budgets = { total: 96 * 1024 * 1024, engine: 16 * 1024 * 1024, models: 72 * 1024 * 1024 };
 
 const problems = [];
 const fail = (message) => problems.push(message);

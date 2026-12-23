@@ -1,5 +1,7 @@
 # Série 05 · Assets a produzir
 
+> **Entregue e integrado em 23/12/2026.** A arte está em `assets/gear/serie-05/` (veja o README de lá). Este arquivo fica como o pedido original.
+
 Oito equipamentos novos aparecem hoje como cards de texto (sem arte). São um amp, três pedais e quatro racks. Todos funcionam sem arte. Esta é a lista para a arte.
 
 As regras de sempre continuam valendo:

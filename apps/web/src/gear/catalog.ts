@@ -2,6 +2,7 @@ import pedals from '../../../../assets/gear/serie-01/catalogo.json';
 import amplifiers from '../../../../assets/gear/serie-02/catalogo.json';
 import studio from '../../../../assets/gear/serie-03/catalogo.json';
 import mixing from '../../../../assets/gear/serie-04/catalogo.json';
+import series05 from '../../../../assets/gear/serie-05/catalogo.json';
 import engineCatalog from '../../public/audio/gear-catalog.json';
 import type { RigItem } from '../audio/rig';
 import type { LoopRules } from '../audio/routes';
@@ -21,6 +22,8 @@ export type GearParameter = {
   width?: number;
   travel?: number;
   asset?: string | string[];
+  // Série 05: alavanca (Off/On pintados no painel) ou seletor rotativo.
+  switchStyle?: string;
   decorative?: boolean;
   // Chave do controle na arte (PNG e GLB), quando difere da do motor.
   visualKey?: string;
@@ -30,7 +33,7 @@ export type GearAsset = {
   id: string;
   name: string;
   family: string;
-  series: 'serie-01' | 'serie-02' | 'serie-03' | 'serie-04';
+  series: 'serie-01' | 'serie-02' | 'serie-03' | 'serie-04' | 'serie-05';
   stereo?: boolean;
   meter?: number[];
   probe?: { index: number; parameters: string[] };
@@ -55,6 +58,8 @@ export type GearAsset = {
   meterRangeDb?: number[];
   // Ponteiro do VU: pivô em frações do quadro e ângulos CSS em graus.
   needle?: { pivot: number[]; radius: number; minDeg: number; restDeg: number };
+  // A arte imprime o nome embaixo do knob: o valor vai em cima.
+  chipAbove?: boolean;
 };
 
 const visualCatalog: GearAsset[] = [
@@ -72,6 +77,11 @@ const visualCatalog: GearAsset[] = [
   // Série 04: os visores são do motor ao vivo, não do medidor offline da
   // Série 03 (sem probe: os índices locais 0 a 2 não são os de lá).
   ...mixing.map((gear): GearAsset => ({ ...gear, series: 'serie-04', category: 'Rack' })),
+  ...series05.map((gear): GearAsset => ({
+    ...gear, series: 'serie-05',
+    chipAbove: !['stomp.saturator', 'stomp.bit-crusher'].includes(gear.id),
+    category: gear.category === 'Amp' ? 'Amplificadores' : gear.category === 'Stomp' ? 'Pedais' : 'Rack',
+  })),
 ];
 
 // O motor ainda aceita este ID em presets antigos. Mantemos seu endereço
@@ -174,7 +184,9 @@ export function createRigItem(gearId: string, instanceId: string = crypto.random
 export const gearCategories = ['Todos', 'Amplificadores', 'Gabinetes', 'Pedais', 'Rack'] as const;
 
 // PNGs entram no bundle. Os GLBs vão comprimidos para models/ (vite.config.ts) e a cena Blender fica fora.
-const images = import.meta.glob<string>('../../../../assets/gear/serie-*/*.*/**/*.png', {
+// O preview.png só serve de miniatura na Série 02; nas outras séries fica fora do pacote.
+const images = import.meta.glob<string>(['../../../../assets/gear/serie-*/*.*/**/*.png',
+  '!../../../../assets/gear/serie-0[13456789]/*.*/preview.png'], {
   eager: true, query: '?url', import: 'default',
 });
 const sharedImages = import.meta.glob<string>('../../../../assets/gear/serie-*/_shared/*.png', {

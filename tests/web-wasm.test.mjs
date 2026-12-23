@@ -169,6 +169,35 @@ test('o gabinete mistura um segundo microfone', () => {
   assert.equal(core.UTF8ToString(core._ibifx_last_error()), 'Mic B só existe em gabinetes: amp.brit-800');
 });
 
+test('a arte da Série 05 cobre cada controle do motor, e o Channel Strip mede a redução', async () => {
+  const series = JSON.parse(await readFile(new URL('../assets/gear/serie-05/catalogo.json', import.meta.url), 'utf8'));
+  assert.deepEqual(series.map((gear) => gear.id), ['amp.chime-30', 'stomp.saturator', 'stomp.bit-crusher', 'stomp.ring-modulator',
+    'rack.plate-reverb', 'rack.auto-pan', 'rack.frequency-shifter', 'rack.channel-strip']);
+  for (const visual of series) {
+    const model = catalog.find((entry) => entry.id === visual.id);
+    assert.ok(model, visual.id);
+    assert.equal(visual.controls.length, model.controls.length, visual.id);
+    for (const control of model.controls) {
+      const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === control.key);
+      assert.ok(piece, `${visual.id}/${control.key} sem peça visual`);
+      assert.equal(piece.label, control.label, `${visual.id}/${control.key}`);
+      assert.ok(Math.abs(piece.min - control.min) < 1e-5 && Math.abs(piece.max - control.max) < 1e-5, `${visual.id}/${control.key} faixa`);
+      assert.ok(Math.abs(piece.value - control.value) < 1e-5, `${visual.id}/${control.key} padrão`);
+      if (control.choices.length) {
+        assert.equal(piece.type, 'switch', `${visual.id}/${control.key} é chave`);
+        assert.equal(piece.asset.length, control.choices.length, `${visual.id}/${control.key}: uma imagem por posição`);
+      }
+    }
+  }
+  // Gate e compressor ligados, threshold baixo: o medidor do canal se move.
+  const engine = requireEngine([item('rack.channel-strip', 'strip', { '0:comp_on': 1, '0:comp_threshold': -50, '0:comp_ratio': 8 })]);
+  try {
+    render(engine, 80);
+    const reduction = core._ibifx_take_reduction(engine, 0);
+    assert.ok(reduction > 3, `channel strip reduz ${reduction} dB`);
+  } finally { core._ibifx_destroy(engine); }
+});
+
 test('o gabinete aceita um timbre de microfone em série', () => {
   // IR de microfone sintética: um passa-baixa curto, 16 bits a 44,1 kHz, com
   // meio segundo de silêncio como nos arquivos das bibliotecas.
