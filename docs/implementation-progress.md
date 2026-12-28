@@ -939,3 +939,14 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Presets salvos com as vozes 0 e 1 continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes dos canais e da potência, e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Carga do falante no Tweed '59 e no Brit 45
+
+- Os dois ganharam a carga do falante em 0,2 (a realimentação negativa segura o resto) e uma voz nova.
+- A régua do Tweed mudou: o Bassman da referência tem um Volume que o original não tem, e ele agora fica em 10. Com ele em 5, a potência da referência quase não satura, e o nosso parecia distorcer demais.
+- O V2 trabalha com metade do sinal, e a potência faz mais da distorção.
+- Brit 45: o brilho do Bright não sobra mais com Gain baixo, e o Normal sozinho sai uns 5 dB mais alto. O Both não tem referência.
+- Distância até a referência: Tweed de 0,7–1,4 para 0,3–0,7 dB; Brit 45 de 0,5–2,8 para 0,2–1,1 dB. De fábrica, os dois ficam 0,8 dB mais altos.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.

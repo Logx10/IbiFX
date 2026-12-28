@@ -273,6 +273,7 @@ int main()
     set(brown, "amp.brit-plexi", 2, "circuit", 0.0f);
     set(brown, "amp.brit-plexi", 3, "circuit", 1.0f);
     set(brown, "amp.brit-plexi", 5, "sagTime", 25.0f);
+    set(brown, "amp.brit-plexi", 5, "load", 0.0f);
     set(brown, "amp.brit-plexi", 1, "gain", 2.1f);
     set(brown, "amp.brit-plexi", 2, "gain", 0.87f);
     set(brown, "amp.brit-plexi", 3, "bass", 0.50f);

@@ -57,8 +57,16 @@ dividido entre os canais. Cada um tem 20 nF e volume de 1M; o Bright tem 100 pF
 por cima do volume. Os dois se juntam por 270k na grade de V2 (820 Ω sem
 capacitor), seguida do seguidor de cátodo.
 
-O ajuste de voz (`voice`) põe +6 dB em 1,8 kHz antes de distorcer e, depois do pré,
-tira 4 dB em 400 Hz e 2 dB acima de 5 kHz.
+**Ajuste** (`voice` 2, com `load` 0,2). O Bassman da referência tem um botão Volume que o
+original não tem, e as comparações antigas foram feitas com ele em 5, onde a potência
+quase não satura. Com ele em 10, a potência dela satura como a nossa. A régua agora é essa:
+
+- A carga do falante existe, mas é pequena: cerca de 2 dB no grave e no agudo. A
+  realimentação negativa segura o resto.
+- O pré manda metade do sinal ao V2 e devolve o nível antes da potência. O V2 criava
+  harmônicos pares cedo demais; na referência, quase toda a sujeira nasce na potência.
+- +6 dB largos em 1,7 kHz antes de distorcer; depois do pré, 4 dB a menos em 400 Hz, um
+  pouco mais de grave abaixo de 90 Hz e corte acima de 6,8 kHz.
 
 ## Brit 45
 
@@ -66,9 +74,17 @@ Era o Brit Plexi, e guarda o id `amp.brit-plexi`. Como o amp mais próximo na
 referência é um JTM45, o circuito passou a ser o dele. O JTM45 é um clone do Bassman
 5F6-A com ECC83 na entrada e mistura de 270k: usa a rede do Tweed '59 com a outra
 válvula, o EQ do Bassman (56k e 250 pF) e a queda de fonte da GZ34. Os valores que não
-achei publicados para o JTM45 são os do 5F6-A. Além do circuito, só uma correção
-medida: +3,5 dB em 1,1 kHz e a potência empurrada 3 vezes mais, de onde vem a sujeira
-dele. De fábrica, tudo em 5 e Gain em 3,5.
+achei publicados para o JTM45 são os do 5F6-A. De fábrica, tudo em 5 e Gain em 3,5.
+
+**Ajuste** (`voice` 2, com `load` 0,2):
+
+- A carga do falante e a divisão entre V2 e potência são as do Tweed '59.
+- **Bright:** o capacitor de brilho sobrava com Gain baixo. Do Gain 10 para o 3, o brilho
+  em 8 kHz crescia 14 dB no nosso e 1,6 dB na referência. Saiu, e entrou um brilho fixo de
+  4 dB acima de 2 kHz.
+- **Normal** sozinho chega 6 dB mais forte ao V2, como na referência, e sai uns 5 dB mais
+  alto que antes. Em Both, o nível dele é o de antes.
+- +6,5 dB largos em 1,1 kHz e a potência empurrada, de onde vem a sujeira dele.
 
 Presets salvos com o Brit Plexi mostram o nome novo e continuam com o circuito e o EQ
 do Plexi, gravados nos módulos deles.
@@ -127,15 +143,24 @@ posição de distorção mais parecida (no limpo, na mesma posição):
 | Brit 200, Normal | Major, 3 | 6,7 | 2,1 |
 | Brit 200, Both | Major, 5 | 5,5 | 1,8 |
 | Brit 200, Normal, alto | Major, 5 | 5,3 | 1,4 |
-| Tweed, Normal, limpo | Bassman, 5 | 2,5 | 0,8 |
-| Tweed, Normal, crunch | Bassman, 10 | 4,2 | 2,1 |
-| Tweed, Both, crunch | Bassman, 10 | 2,8 | 0,9 |
-| Tweed, Bright, crunch | Bassman, 10 | 2,1 | 1,3 |
-| Brit 45, Bright, crunch | JTM45, 5 | 8,8 | 1,9 |
-| Brit 45, Bright, alto | JTM45, 7 | 6,2 | 0,8 |
-| Brit 45, Normal, limpo | JTM45, 3 | 4,3 | 0,6 |
-| Brit 45, Normal, crunch | JTM45, 5 | 4,6 | 1,1 |
-| Brit 45, Normal, alto | JTM45, 7 | 2,9 | 1,2 |
+
+O Tweed '59 contra o Bassman com o Volume em 10, e o Brit 45 contra o JTM45, no mesmo
+Gain nas duas colunas. "Antes" é o primeiro ajuste:
+
+| Som | Referência | Nosso Gain | Antes | Agora |
+|---|---|---:|---:|---:|
+| Tweed, Normal | Bassman, 3 | 5 | 1,0 | 0,3 |
+| Tweed, Normal | Bassman, 5 | 7 | 1,4 | 0,5 |
+| Tweed, Normal | Bassman, 7 | 8 | 1,0 | 0,5 |
+| Tweed, Normal | Bassman, 10 | 9 | 0,7 | 0,7 |
+| Brit 45, Bright | JTM45, 3 | 3 | 2,8 | 0,5 |
+| Brit 45, Bright | JTM45, 5 | 4 | 1,9 | 0,6 |
+| Brit 45, Bright | JTM45, 7 | 7 | 0,7 | 0,4 |
+| Brit 45, Bright | JTM45, 10 | 10 | 1,4 | 0,6 |
+| Brit 45, Normal | JTM45, 3 | 2 | 0,5 | 0,2 |
+| Brit 45, Normal | JTM45, 5 | 5 | 1,9 | 0,3 |
+| Brit 45, Normal | JTM45, 7 | 7,5 | 2,2 | 0,7 |
+| Brit 45, Normal | JTM45, 10 | 10 | 1,5 | 1,1 |
 
 O Chime 30 com a carga do falante, no mesmo número do Gain (em 7,5 quando a referência
 está em 7, por causa do curso do botão). "Antes" é o primeiro ajuste:
@@ -165,13 +190,13 @@ O que ainda difere:
   é menor, sobretudo no Treble (11 dB contra 28 em 8 kHz), porque o EQ do
   original é outro e fica antes do Gain.
 - **Clean do Modern** distorce mais com nota forte: 9% contra 2% com o Gain em 7.
-- **Tweed '59** satura mais que a referência com o Gain alto, como antes.
+- **Tweed '59** tem o Gain mais longo: o 10 da referência fica no nosso 9, e dali para
+  cima ele satura mais.
 - **Brit 200:** a referência ainda distorce bem antes na mesma posição do botão: o
   3 dela equivale ao nosso 7. Foi mantido assim, porque ele é o amp de limpo firme.
 - **Tweed '59, Bright com Gain baixo:** mais agudo que a referência, que tem um
   canal só. É o capacitor de 100 pF do esquema.
 - **Brit 45, canal Both:** a referência não junta os dois canais, então segue o circuito.
-  O Bright com Gain bem baixo tem mais agudo que ela.
 - **American Clean:** as referências discordam entre si em vários dB. O nosso fica
   entre elas. O Vibrato não tem referência e segue só o esquema.
 

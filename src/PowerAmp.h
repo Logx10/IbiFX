@@ -88,7 +88,8 @@
 // CARGA DO FALANTE (parâmetro "load", fora do painel)
 // A impedância do falante não é plana: tem um pico na ressonância do grave e
 // sobe nos agudos. Numa potência de pentodos sem realimentação negativa, como
-// a do AC30, a tensão de saída acompanha essa curva. Isso acontece DEPOIS da
+// a do AC30, a tensão de saída acompanha essa curva; com realimentação, só um
+// pouco (0,2 no Tweed e no 45). Isso acontece DEPOIS da
 // distorção: o grave cresce sem embolar e os harmônicos saem mais abertos. Um
 // EQ antes da curva não dá o mesmo som. 0 (o padrão) é a saída plana; 1 é a
 // curva medida na referência, de +9 dB em 107 Hz. A demanda da fonte é lida

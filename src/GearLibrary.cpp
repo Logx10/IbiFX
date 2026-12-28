@@ -363,10 +363,10 @@ void addAmps(std::vector<GearModel>& models)
         "Crunch quente que 'respira' com a palhetada (muito sag). Dois canais, Bright e Normal, juntos ou separados.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kTweedVoice.input}}),
-         module("BritPreamp", {{"gain", kTweedVoice.gainAtHalf}, {"circuit", kTweedVoice.circuit}, {"voice", 1.0f}}),
+         module("BritPreamp", {{"gain", kTweedVoice.gainAtHalf}, {"circuit", kTweedVoice.circuit}, {"voice", 2.0f}}),
          module("ToneStack", {{"bass", 0.5f}, {"mid", 0.6f}, {"treble", 0.55f}, {"circuit", kTweedEq.circuit}}),
          module("Gain", {{"gain", kTweedVoice.powerMaster}}),
-         powerModule(kTweedFeel, {{"drive", kTweedVoice.powerDrive}}),
+         powerModule(kTweedFeel, {{"drive", kTweedVoice.powerDrive}, {"load", 0.2f}}),
          module("Gain", {{"gain", kTweedVoice.output}})}));
 
     // O id é o de quando ele era um Plexi: presets salvos guardam aquele circuito
@@ -375,10 +375,10 @@ void addAmps(std::vector<GearModel>& models)
         "O primeiro cabeçote britânico de rock, dos anos 60: 45 W, encorpado e aberto, com crunch de blues.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kPlexiVoice.input}}),
-         module("BritPreamp", {{"gain", 0.35f}, {"circuit", static_cast<float>(BritPreamp::Brit45)}}),
+         module("BritPreamp", {{"gain", 0.35f}, {"circuit", static_cast<float>(BritPreamp::Brit45)}, {"voice", 2.0f}}),
          module("ToneStack", {{"bass", 0.5f}, {"mid", 0.5f}, {"treble", 0.5f}, {"circuit", kTweedEq.circuit}}),
          module("Gain", {{"gain", kPlexiVoice.powerMaster}}),
-         powerModule(kBrit45Feel, {{"drive", kPlexiVoice.powerDrive}, {"presence", 0.5f}}),
+         powerModule(kBrit45Feel, {{"drive", kPlexiVoice.powerDrive}, {"presence", 0.5f}, {"load", 0.2f}}),
          module("Gain", {{"gain", 1.4f * kPlexiVoice.output}})}));
 
     // No espírito do combo britânico de 30 W com Top Boost: pré brilhante,

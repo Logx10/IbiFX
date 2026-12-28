@@ -33,7 +33,8 @@ const std::vector<Amp> kAmps{{"Modern", -1, 3}, {"American Clean", -2, 2}, {"Ple
                              {"American Clean novo", -2, 2, 1}, {"200 novo", BritPreamp::Major200, 3, 1},
                              {"Tweed novo", BritPreamp::Tweed59, 3, 1}, {"30, primeiro ajuste", BritPreamp::Chime30, 3, 1},
                              {"30 novo", BritPreamp::Chime30, 3, 2},
-                             {"45", BritPreamp::Brit45, 3}};
+                             {"Tweed com carga", BritPreamp::Tweed59, 3, 2},
+                             {"45", BritPreamp::Brit45, 3}, {"45 com carga", BritPreamp::Brit45, 3, 2}};
 
 std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain, int factor = 4)
 {
@@ -229,7 +230,9 @@ void testVoicingIsOptInForSavedPresets()
     const GearLibrary library;
     struct Case { const char* id; const char* type; const char* key; float expected = 1.0f; };
     for (const Case& item : {Case{"amp.american-clean", "BlackfacePreamp", "taper"}, Case{"amp.brit-200", "BritPreamp", "voice"},
-                             Case{"amp.tweed-59", "BritPreamp", "voice"}, Case{"amp.chime-30", "BritPreamp", "voice", 2.0f},
+                             Case{"amp.tweed-59", "BritPreamp", "voice", 2.0f}, Case{"amp.chime-30", "BritPreamp", "voice", 2.0f},
+                             Case{"amp.brit-plexi", "BritPreamp", "voice", 2.0f}, Case{"amp.brit-plexi", "PowerAmp", "load", 0.2f},
+                             Case{"amp.tweed-59", "PowerAmp", "load", 0.2f},
                              Case{"amp.chime-30", "PowerAmp", "load"}})
     {
         const std::string label = item.id;
@@ -311,8 +314,24 @@ void testVoiceShapesOnlyItsCircuits()
     check(lift(BritPreamp::Chime30, 6000.0) > lift(BritPreamp::Chime30, 900.0) + 6.0, "30: agudo aberto no Top Boost");
     for (const int circuit : {BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Brit45})
         check(run(circuit, 1.0f, 440.0, 0.1f) == run(circuit, 0.0f, 440.0, 0.1f), "os outros circuitos ignoram a voz");
-    for (const int circuit : {BritPreamp::Major200, BritPreamp::Tweed59})
-        check(run(circuit, 2.0f, 440.0, 0.1f) == run(circuit, 1.0f, 440.0, 0.1f), "a voz 2 so existe no 30");
+    check(run(BritPreamp::Major200, 2.0f, 440.0, 0.1f) == run(BritPreamp::Major200, 1.0f, 440.0, 0.1f), "o 200 nao tem voz 2");
+}
+
+void testBrit45ChannelsKeepTheirBalance()
+{
+    const auto level = [](int channel, float gain, int voice, double hertz) {
+        auto preamp = make({"45", BritPreamp::Brit45, 3, voice}, channel, gain);
+        auto signal = sine(0.0005f, hertz);
+        preamp->process(signal);
+        return 20.0 * std::log10(magnitude(signal, hertz));
+    };
+    const auto brightness = [&](float gain, int voice) {
+        return level(BritPreamp::Bright, gain, voice, 5000.0) - level(BritPreamp::Bright, gain, voice, 400.0);
+    };
+    check(std::fabs(brightness(0.3f, 2) - brightness(1.0f, 2)) < 3.0, "45: o brilho do Bright nao depende do Gain");
+    check(brightness(0.3f, 1) - brightness(1.0f, 1) > 6.0, "45: na voz de antes ele sobrava com Gain baixo");
+    const double lead = level(BritPreamp::Normal, 0.5f, 2, 400.0) - level(BritPreamp::Bright, 0.5f, 2, 400.0);
+    check(lead > 4.0 && lead < 8.0, "45: o Normal sozinho chega mais forte que o Bright");
 }
 
 // Sem o Top Boost, a mistura carrega o volume: aberto, ele corta mais o grave.
@@ -339,6 +358,7 @@ int main()
     testVoicingIsOptInForSavedPresets();
     testBlackfaceToneKnobsWorkAcrossTheirTravel();
     testVoiceShapesOnlyItsCircuits();
+    testBrit45ChannelsKeepTheirBalance();
     testBrilliantLosesBassAsTheVolumeOpens();
     testModernChannelsDistortInOrder();
     testVibratoAddsOneStage();
