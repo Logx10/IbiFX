@@ -13,6 +13,8 @@
 #include "AsymmetricClipper.h"
 #include "BlackfacePreamp.h"
 #include "BritPreamp.h"
+#include "JubileePreamp.h"
+#include "ModernPreamp.h"
 #include "Cabinet.h"
 #include "Chorus.h"
 #include "PitchShifter.h"
@@ -113,6 +115,8 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "Preamp") return std::make_unique<Preamp>();
     if (type == "BlackfacePreamp") return std::make_unique<BlackfacePreamp>();
     if (type == "BritPreamp") return std::make_unique<BritPreamp>();
+    if (type == "JubileePreamp") return std::make_unique<JubileePreamp>();
+    if (type == "ModernPreamp") return std::make_unique<ModernPreamp>();
     if (type == "IronheartPreamp") return std::make_unique<IronheartPreamp>();
     if (type == "IronheartMaster") return std::make_unique<IronheartMaster>();
     if (type == "ToneStack") return std::make_unique<ToneStack>();

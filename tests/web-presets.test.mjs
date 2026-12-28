@@ -74,7 +74,8 @@ test('cena salva durante a sessão entra no preset gravado', () => {
   const engine = engineFor({ ...opened, scenes: [] });
   try {
     assert.equal(core._ibifx_scene_mask(engine), 0);
-    assert.equal(core._ibifx_set_parameter(engine, 1, 0, 0.9), 1);
+    const volume = snapshot(engine)[1].controls.findIndex((control) => control.key === '0:volume');
+    assert.equal(core._ibifx_set_parameter(engine, 1, volume, 0.9), 1);
     drain(engine);
     assert.equal(core._ibifx_save_scene(engine, 3, 50), 1);
     const scenes = scenesOf(engine);

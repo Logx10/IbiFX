@@ -289,7 +289,7 @@ int main()
                                             "Puppets Thrash Rhythm");
     set(puppets, "stomp.gate", 0, "threshold", 0.012f);
     set(puppets, "stomp.gate", 0, "release", 0.08f);
-    set(puppets, "amp.modern-hi-gain", 2, "gain", 0.55f);
+    set(puppets, "amp.modern-hi-gain", 2, "gain", 0.334f);
     set(puppets, "amp.modern-hi-gain", 3, "bass", 0.55f);
     set(puppets, "amp.modern-hi-gain", 3, "mid", 0.42f);
     set(puppets, "amp.modern-hi-gain", 3, "treble", 0.62f);
@@ -344,7 +344,7 @@ int main()
     set(sandman, "route.split", 0, "level", 0.75f);
     set(sandman, "route.branch", 0, "pan", 0.35f);
     set(sandman, "route.branch", 0, "level", 0.75f);
-    set(sandman, "amp.modern-hi-gain", 2, "gain", 0.47f);
+    set(sandman, "amp.modern-hi-gain", 2, "gain", 0.2444f);
     set(sandman, "amp.modern-hi-gain", 3, "mid", 0.30f);
     set(sandman, "amp.modern-hi-gain", 3, "bass", 0.60f);
     set(sandman, "amp.brit-800", 2, "gain", 0.65f);

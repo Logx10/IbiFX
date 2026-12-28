@@ -30,9 +30,29 @@ constexpr double kMajorFirst = 345.0, kMajorSecond = 365.0;
 constexpr double kChimeSupply = 290.0;  // anotada nos dois desenhos
 constexpr double kChimePlateResistor = 220e3;
 
+// Tweed: 150 V na placa e 2,5 V no cátodo anotados no desenho; V2 a 325 V.
+constexpr double kTweedFirst = 302.0, kTweedSecond = 325.0;
+
+// Saída dos canais Normal e Brilliant do Chime 30. Sem o Top Boost, a potência
+// recebe direto o volume; os filtros descontam o ToneStack no meio do curso e
+// foram ajustados por medição (docs/canais-amps.md).
+constexpr double kNormalLevel = 36.0, kNormalLowHz = 300.0, kNormalLowDb = -3.6, kNormalMidHz = 330.0;
+constexpr double kNormalMidDb = -6.2, kNormalMidQ = 0.52, kNormalHighHz = 5500.0, kNormalHighDb = 6.9;
+constexpr double kBrilliantLevel = 25.0, kBrilliantLowHz = 150.0, kBrilliantLowDb = -1.0, kBrilliantMidHz = 850.0;
+constexpr double kBrilliantMidDb = 2.0, kBrilliantMidQ = 0.5, kBrilliantHighHz = 3000.0, kBrilliantHighDb = 1.0;
+
 double anode(double plateCathode, double gridCathode)
 {
     return IronheartTriodeStage::evaluate(plateCathode, gridCathode).amps;
+}
+
+// 12AY7: a mesma lei (Koren) com os parâmetros dela, mu de 44.
+double lowMuAnode(double plateCathode, double gridCathode)
+{
+    if (plateCathode <= 0.0) return 0.0;
+    const double x = 409.96 * (1.0 / 44.16 + gridCathode / std::sqrt(300.0 + plateCathode * plateCathode));
+    const double effective = plateCathode / 409.96 * (std::max(x, 0.0) + std::log1p(std::exp(-std::fabs(x))));
+    return 2.0 / 1192.4 * std::pow(effective, 1.113);
 }
 
 // Raiz de uma função crescente em [low, high].
@@ -68,44 +88,49 @@ Curve resample(const std::vector<Point>& points, double low, double high)
     return curve;
 }
 
-// Estágio comum. Varre Vgk e resolve a corrente. Com capacitor de cátodo, Vk
-// fica no repouso dentro da curva; sem ele, Vk segue a corrente e o controle
-// vira a tensão da grade. tail é a parte do resistor de cátodo que fica fora
-// do capacitor.
-Curve commonCathode(double supply, double cathodeResistor, bool bypassed,
-                    double plateResistor = kPlateResistor, double tail = 0.0)
+constexpr auto commonCathode = [](double supply, double resistor, bool bypassed,
+                                  double plateResistor = kPlateResistor, double tail = 0.0) {
+    return BritPreamp::commonCathode(supply, resistor, bypassed, plateResistor, tail);
+};
+
+constexpr auto withFollower = [](double supply, double resistor, bool bypassed,
+                                 double followerResistor = 100e3, double toneLoad = 56e3) {
+    return BritPreamp::withFollower(supply, resistor, bypassed, followerResistor, toneLoad);
+};
+
+// Resolvidas uma vez por processo, no domínio de controle.
+struct Curves
 {
-    const auto amps = [&](double gridCathode, double fixedCathode, double resistor) {
-        return root(0.0, supply / plateResistor, [&](double i) {
-            return i - anode(supply - fixedCathode - i * (plateResistor + resistor), gridCathode);
-        });
-    };
-    const double total = cathodeResistor + tail;
-    const double rest = root(0.0, 20.0, [&](double vk) { return vk - total * amps(-vk, 0.0, total); });
-    // Capacitor grande em parte do resistor: essa parte segura a tensão.
-    const double held = tail > 0.0 ? rest * cathodeResistor / total : 0.0;
-    std::vector<Point> points;
-    double limit = 0.0;
-    for (double vgk = -14.0; vgk < 3.0; vgk += 0.01)
-    {
-        const double moving = tail > 0.0 ? tail : cathodeResistor;
-        const double i = bypassed ? amps(vgk, rest, 0.0) : amps(vgk, held, moving);
-        const double control = bypassed ? vgk : vgk + held + i * moving;
-        if (vgk <= kGridStart) limit = control;
-        points.push_back({control, supply - i * plateResistor, i});
-    }
-    Curve curve = resample(points, points.front().control, points.back().control);
-    curve.cathodeVolts = rest;
-    curve.gridLimit = limit;
-    return curve;
+    Curve plexiFirst = commonCathode(kPlexiFirst, 820.0, true);
+    Curve plexiSecond = withFollower(kPlexiSecond, 820.0, true);
+    Curve leadFirst = commonCathode(kLeadFirst, 2700.0, true);
+    Curve leadCold = commonCathode(kLeadFirst, 10e3, false);
+    Curve leadSecond = withFollower(kLeadSecond, 820.0, false);
+    Curve majorFirst = commonCathode(kMajorFirst, 2700.0, true);
+    Curve majorNormal = commonCathode(kMajorFirst, 820.0, true);
+    // 470 ohms com 25 uF; o resto é 470 em paralelo com Presence e realimentação.
+    Curve majorSecond = commonCathode(kMajorSecond, 470.0, false, kPlateResistor, 426.0);
+    // As duas metades de V1 dividem 1,5k: cada uma vê o dobro.
+    Curve chimeFirst = commonCathode(kChimeSupply, 3000.0, true, kChimePlateResistor);
+    Curve chimeSecond = withFollower(kChimeSupply, 1500.0, true, 56e3, 100e3);
+    // Os dois triodos da 12AY7 dividem 820 ohms e 250 uF.
+    Curve tweedFirst = BritPreamp::commonCathode(kTweedFirst, 1640.0, true, kPlateResistor, 0.0, true);
+    Curve tweedSecond = withFollower(kTweedSecond, 820.0, false);
+};
+
+const Curves& curves()
+{
+    static const Curves all;
+    return all;
+}
 }
 
 // Segundo estágio ligado direto ao seguidor de cátodo. Varre a tensão de
 // placa: o seguidor limita em cima (puxa corrente de grade) e embaixo (o
 // EQ pede mais corrente do que o resistor do cátodo deixa passar). toneLoad é
 // a carga do EQ em AC.
-Curve withFollower(double supply, double cathodeResistor, bool bypassed,
-                   double followerResistor = 100e3, double toneLoad = 56e3)
+BritPreamp::Curve BritPreamp::withFollower(double supply, double cathodeResistor, bool bypassed,
+                                           double followerResistor, double toneLoad, double plateResistor)
 {
     const auto gridAmps = [](double vgk) {
         const double over = std::max(0.0, vgk - kGridStart);
@@ -123,7 +148,7 @@ Curve withFollower(double supply, double cathodeResistor, bool bypassed,
         for (double plate = supply - 0.02; plate > 8.0; plate -= 0.2)
         {
             const double vk = follower(plate, restVolts, load);
-            const double amps = (supply - plate) / kPlateResistor - gridAmps(plate - vk);
+            const double amps = (supply - plate) / plateResistor - gridAmps(plate - vk);
             if (amps <= 0.0) continue;
             const double cathode = fixedCathode >= 0.0 ? fixedCathode : amps * cathodeResistor;
             const double vgk = root(-14.0, 6.0, [&](double g) { return anode(plate - cathode, g) - amps; });
@@ -151,28 +176,37 @@ Curve withFollower(double supply, double cathodeResistor, bool bypassed,
     return curve;
 }
 
-// Resolvidas uma vez por processo, no domínio de controle.
-struct Curves
+// Estágio comum. Varre Vgk e resolve a corrente. Com capacitor de cátodo, Vk
+// fica no repouso dentro da curva; sem ele, Vk segue a corrente e o controle
+// vira a tensão da grade. tail é a parte do resistor de cátodo que fica fora
+// do capacitor.
+BritPreamp::Curve BritPreamp::commonCathode(double supply, double cathodeResistor, bool bypassed,
+                                            double plateResistor, double tail, bool lowMu)
 {
-    Curve plexiFirst = commonCathode(kPlexiFirst, 820.0, true);
-    Curve plexiSecond = withFollower(kPlexiSecond, 820.0, true);
-    Curve leadFirst = commonCathode(kLeadFirst, 2700.0, true);
-    Curve leadCold = commonCathode(kLeadFirst, 10e3, false);
-    Curve leadSecond = withFollower(kLeadSecond, 820.0, false);
-    Curve majorFirst = commonCathode(kMajorFirst, 2700.0, true);
-    Curve majorNormal = commonCathode(kMajorFirst, 820.0, true);
-    // 470 ohms com 25 uF; o resto é 470 em paralelo com Presence e realimentação.
-    Curve majorSecond = commonCathode(kMajorSecond, 470.0, false, kPlateResistor, 426.0);
-    // As duas metades de V1 dividem 1,5k: cada uma vê o dobro.
-    Curve chimeFirst = commonCathode(kChimeSupply, 3000.0, true, kChimePlateResistor);
-    Curve chimeSecond = withFollower(kChimeSupply, 1500.0, true, 56e3, 100e3);
-};
-
-const Curves& curves()
-{
-    static const Curves all;
-    return all;
-}
+    const auto amps = [&](double gridCathode, double fixedCathode, double resistor) {
+        return root(0.0, supply / plateResistor, [&](double i) {
+            const double plate = supply - fixedCathode - i * (plateResistor + resistor);
+            return i - (lowMu ? lowMuAnode(plate, gridCathode) : anode(plate, gridCathode));
+        });
+    };
+    const double total = cathodeResistor + tail;
+    const double rest = root(0.0, 20.0, [&](double vk) { return vk - total * amps(-vk, 0.0, total); });
+    // Capacitor grande em parte do resistor: essa parte segura a tensão.
+    const double held = tail > 0.0 ? rest * cathodeResistor / total : 0.0;
+    std::vector<Point> points;
+    double limit = 0.0;
+    for (double vgk = -14.0; vgk < 3.0; vgk += 0.01)
+    {
+        const double moving = tail > 0.0 ? tail : cathodeResistor;
+        const double i = bypassed ? amps(vgk, rest, 0.0) : amps(vgk, held, moving);
+        const double control = bypassed ? vgk : vgk + held + i * moving;
+        if (vgk <= kGridStart) limit = control;
+        points.push_back({control, supply - i * plateResistor, i});
+    }
+    Curve curve = resample(points, points.front().control, points.back().control);
+    curve.cathodeVolts = rest;
+    curve.gridLimit = limit;
+    return curve;
 }
 
 void BritPreamp::Curve::at(double control, double& plateVolts, double& amps) const
@@ -224,12 +258,12 @@ double BritPreamp::Stage::process(double grid)
     return plate - restPlate;
 }
 
-void BritPreamp::Network::prepare(const Values& circuit, double timeStep, double wiper)
+void BritPreamp::Network::prepare(const Values& circuit, double timeStep, double wiper, double second)
 {
     values = circuit;
     step = timeStep;
     sourceConductance = 1.0 / (values.source + step / values.coupling);
-    setWiper(wiper);
+    setWiper(wiper, second);
     reset();
 }
 
@@ -240,7 +274,7 @@ void BritPreamp::Network::reset()
 }
 
 // Capacitores por Euler implícito: sempre estável, mesmo com a grade batendo.
-void BritPreamp::Network::setWiper(double wiper)
+void BritPreamp::Network::setWiper(double wiper, double second)
 {
     // 1 ohm liga dois nós que no circuito são um só.
     const auto link = [this](double resistance, double farads) {
@@ -251,9 +285,9 @@ void BritPreamp::Network::setWiper(double wiper)
     const double ground = values.pot > 0.0 ? 1.0 / std::max(1.0, values.pot * wiper) : 0.0;
     const double wg = link(values.mixR, values.mixC);
     // O volume do outro canal: um divisor com a resistência dele em série.
-    const double leakResistance = values.leak + values.secondPot * wiper * (1.0 - wiper);
+    const double leakResistance = values.leak + values.secondPot * second * (1.0 - second);
     const double leakConductance = values.leak > 0.0 ? 1.0 / leakResistance : 0.0;
-    secondConductance = values.secondPot > 0.0 ? wiper * leakConductance : 0.0;
+    secondConductance = values.secondPot > 0.0 ? second * leakConductance : 0.0;
     const double leak = leakConductance + values.gridC / step;
 
     // Matriz tridiagonal; a inversa sai coluna por coluna.
@@ -303,8 +337,10 @@ double BritPreamp::Network::process(double sourceVolts, double gridLimit, double
 BritPreamp::BritPreamp()
 {
     m_parameters.emplace_back("gain", "Gain", 0.0f, 1.0f, 0.5f);
-    m_parameters.emplace_back("circuit", "Circuit", static_cast<float>(Plexi), static_cast<float>(Chime30),
+    m_parameters.emplace_back("circuit", "Circuit", static_cast<float>(Plexi), static_cast<float>(Tweed59),
                               static_cast<float>(Plexi));
+    m_parameters.emplace_back("channel", "Channel", static_cast<float>(Both), static_cast<float>(Normal),
+                              static_cast<float>(Both));
     prepare(48000.0, 0);
 }
 
@@ -316,23 +352,50 @@ const char* BritPreamp::name() const
 void BritPreamp::prepare(double sampleRate, int /*blockSize*/)
 {
     m_sampleRate = std::isfinite(sampleRate) && sampleRate > 0.0 ? sampleRate : 48000.0;
-    m_wiper.prepare(m_sampleRate, kDefaultRampSeconds, Preamp::gainTaper(m_parameters[0].value()));
+    for (SmoothedValue* wiper : {&m_wiper, &m_secondWiper})
+        wiper->prepare(m_sampleRate, kDefaultRampSeconds, Preamp::gainTaper(m_parameters[0].value()));
+    for (SmoothedValue& weight : m_weights) weight.prepare(m_sampleRate, kDefaultRampSeconds, 0.0f);
     reset();
 }
 
 int BritPreamp::circuitParameter() const
 {
     return std::clamp(static_cast<int>(std::lround(m_parameters[1].value())),
-                      static_cast<int>(Plexi), static_cast<int>(Chime30));
+                      static_cast<int>(Plexi), static_cast<int>(Tweed59));
+}
+
+int BritPreamp::channelParameter() const
+{
+    return std::clamp(static_cast<int>(std::lround(m_parameters[2].value())), 0, 2);
+}
+
+// Os destinos dos dois volumes e dos canais do Chime 30. No Plexi, no 200 e no
+// Tweed, trocar de canal é girar um volume até o zero: não precisa de fade.
+void BritPreamp::setWipers()
+{
+    const float wiper = Preamp::gainTaper(m_parameters[0].value());
+    const int channel = channelParameter();
+    const bool two = m_circuit == Plexi || m_circuit == Major200 || m_circuit == Tweed59;
+    m_wiper.setTarget(two && channel == Normal ? 0.0f : wiper);
+    m_secondWiper.setTarget(two && channel == Bright ? 0.0f : wiper);
+    for (std::size_t k = 0; k < m_weights.size(); ++k)
+        m_weights[k].setTarget(static_cast<int>(k) == (m_circuit == Chime30 ? channel : 0) ? 1.0f : 0.0f);
 }
 
 void BritPreamp::reset()
 {
     m_circuit = circuitParameter();
     const double step = 1.0 / (m_sampleRate * m_oversampler.factor());
-    const float wiper = Preamp::gainTaper(m_parameters[0].value());
-    m_wiper.snapTo(wiper);
-    m_currentWiper = wiper;
+    setWipers();
+    m_wiper.snapTo(m_wiper.target());
+    m_secondWiper.snapTo(m_secondWiper.target());
+    const float wiper = m_currentWiper = m_wiper.target();
+    const float second = m_currentSecond = m_secondWiper.target();
+    for (std::size_t k = 0; k < m_weights.size(); ++k)
+    {
+        m_currentWeights[k] = m_weights[k].target();
+        m_weights[k].snapTo(m_currentWeights[k]);
+    }
 
     const Curves& shape = curves();
     // Capacitâncias de grade: Miller com ~1,7 pF entre placa e grade. Na
@@ -343,7 +406,7 @@ void BritPreamp::reset()
         m_first.prepare(shape.plexiFirst, 820.0, 0.68e-6, step);
         m_second.prepare(shape.plexiSecond, 820.0, 0.68e-6, step);
         m_gainNetwork.prepare({.source = 38e3, .coupling = 3.3e-9, .pot = kPot, .bright = 4.7e-9,
-                               .mixR = 470e3, .mixC = 470e-12, .leak = 470e3, .gridC = 100e-12, .secondPot = kPot}, step, wiper);
+                               .mixR = 470e3, .mixC = 470e-12, .leak = 470e3, .gridC = 100e-12, .secondPot = kPot}, step, wiper, second);
         m_normal.prepare(shape.plexiFirst, 820.0, 330e-6, step);
         m_normalStep = step / (kPot * 22e-9);
     }
@@ -352,7 +415,7 @@ void BritPreamp::reset()
         m_first.prepare(shape.majorFirst, 2700.0, 0.68e-6, step);
         m_second.prepare(shape.majorSecond, 0.0, 0.0, step);
         m_gainNetwork.prepare({.source = 40e3, .coupling = 2.2e-9, .pot = kPot, .mixR = 470e3, .mixC = 500e-12,
-                               .leak = 470e3, .gridC = 80e-12, .secondPot = kPot}, step, wiper);
+                               .leak = 470e3, .gridC = 80e-12, .secondPot = kPot}, step, wiper, second);
         m_normal.prepare(shape.majorNormal, 820.0, 250e-6, step);
         m_normalStep = step / (kPot * 22e-9);
     }
@@ -362,6 +425,28 @@ void BritPreamp::reset()
         m_second.prepare(shape.chimeSecond, 1500.0, 25e-6, step);
         m_gainNetwork.prepare({.source = 52e3, .coupling = 500e-12, .pot = 500e3, .bright = 100e-12,
                                .gridC = 100e-12}, step, wiper);
+        // 220k somam os canais na entrada do inversor.
+        m_plain[0].volume.prepare({.source = 52e3, .coupling = 47e-9, .pot = 500e3, .mixR = 220e3, .leak = 1e6,
+                                   .gridC = 30e-12}, step, wiper);
+        m_plain[1].volume.prepare({.source = 52e3, .coupling = 500e-12, .pot = 500e3, .bright = 100e-12,
+                                   .mixR = 220e3, .leak = 1e6, .gridC = 30e-12}, step, wiper);
+        m_plain[0].level = kNormalLevel;
+        m_plain[0].voice[0].shelf(-1, kNormalLowHz, kNormalLowDb, step);
+        m_plain[0].voice[1].bell(kNormalMidHz, kNormalMidDb, kNormalMidQ, step);
+        m_plain[0].voice[2].shelf(1, kNormalHighHz, kNormalHighDb, step);
+        m_plain[1].level = kBrilliantLevel;
+        m_plain[1].voice[0].shelf(-1, kBrilliantLowHz, kBrilliantLowDb, step);
+        m_plain[1].voice[1].bell(kBrilliantMidHz, kBrilliantMidDb, kBrilliantMidQ, step);
+        m_plain[1].voice[2].shelf(1, kBrilliantHighHz, kBrilliantHighDb, step);
+    }
+    else if (m_circuit == Tweed59)
+    {
+        m_first.prepare(shape.tweedFirst, 1640.0, 125e-6, step);
+        m_second.prepare(shape.tweedSecond, 820.0, 0.0, step);
+        m_gainNetwork.prepare({.source = 20e3, .coupling = 20e-9, .pot = kPot, .bright = 100e-12, .mixR = 270e3,
+                               .leak = 270e3, .gridC = 70e-12, .secondPot = kPot}, step, wiper, second);
+        m_normal.prepare(shape.tweedFirst, 1640.0, 125e-6, step);
+        m_normalStep = step / (kPot * 20e-9);
     }
     else
     {
@@ -375,6 +460,38 @@ void BritPreamp::reset()
     }
     m_input = m_normalVolts = 0.0;
     m_oversampler.reset();
+}
+
+// Um canal parado guarda as tensões de quando foi desligado: volta do repouso.
+void BritPreamp::wakeChannel(std::size_t index)
+{
+    if (index == 0)
+    {
+        m_gainNetwork.reset();
+        m_second.reset();
+        return;
+    }
+    m_plain[index - 1].volume.reset();
+    for (auto& filter : m_plain[index - 1].voice) filter.reset();
+}
+
+// Só o canal escolhido é calculado; na troca, os dois por 20 ms.
+double BritPreamp::chimeSample(double plate)
+{
+    double mix = 0.0;
+    if (m_currentWeights[0] > 0.0f)
+        mix = m_currentWeights[0] * m_second.process(m_gainNetwork.process(plate, m_second.gridLimit()));
+    for (std::size_t k = 0; k < m_plain.size(); ++k)
+    {
+        if (m_currentWeights[k + 1] <= 0.0f) continue;
+        PlainChannel& channel = m_plain[k];
+        // Sinal trocado: sem V2, a fase sairia ao contrário do Top Boost.
+        // A grade do inversor fica dezenas de volts abaixo do cátodo: não conduz aqui.
+        double signal = -channel.level * channel.volume.process(plate, 1e6);
+        for (auto& filter : channel.voice) signal = filter.process(signal);
+        mix += m_currentWeights[k + 1] * signal;
+    }
+    return mix;
 }
 
 double BritPreamp::processSample(double input)
@@ -391,7 +508,7 @@ double BritPreamp::processSample(double input)
         signal = m_second.process(m_coldNetwork.process(signal, m_second.gridLimit()));
     }
     else if (m_circuit == Chime30)
-        signal = m_second.process(m_gainNetwork.process(signal, m_second.gridLimit()));
+        signal = chimeSample(signal);
     else
     {
         const double normal = m_normal.process(grid) - m_normalVolts;
@@ -406,13 +523,23 @@ void BritPreamp::process(std::vector<float>& buffer)
     // Trocar de amp numa cadeia de mesma forma só muda o parâmetro. As curvas
     // já estão prontas, então isto não aloca.
     if (circuitParameter() != m_circuit) reset();
-    m_wiper.setTarget(Preamp::gainTaper(m_parameters[0].value()));
+    setWipers();
     for (float& sample : buffer)
     {
-        if (const float wiper = m_wiper.nextValue(); wiper != m_currentWiper)
+        const float wiper = m_wiper.nextValue(), second = m_secondWiper.nextValue();
+        if (wiper != m_currentWiper || second != m_currentSecond)
         {
             m_currentWiper = wiper;
-            m_gainNetwork.setWiper(wiper);
+            m_currentSecond = second;
+            m_gainNetwork.setWiper(wiper, second);
+            if (m_circuit == Chime30)
+                for (auto& channel : m_plain) channel.volume.setWiper(wiper);
+        }
+        for (std::size_t k = 0; k < m_weights.size(); ++k)
+        {
+            const float before = m_currentWeights[k];
+            m_currentWeights[k] = m_weights[k].nextValue();
+            if (before <= 0.0f && m_currentWeights[k] > 0.0f) wakeChannel(k);
         }
         const float input = std::isfinite(sample) ? std::clamp(sample, -20.0f, 20.0f) : 0.0f;
         sample = m_oversampler.process(input, [this](float x) { return static_cast<float>(processSample(x)); });

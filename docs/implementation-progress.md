@@ -888,3 +888,23 @@ Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Conferência contra bisseção pura com a fórmula exata, em 40 trechos (três canais, ganhos, Boost, botões girando e troca de canal): diferença de até −132 dB do pico. A versão anterior chegava a −13 dB em amostras isoladas.
 
 Validação: 77/77 no CTest, 97/97 testes Node, ASan+UBSan em cinco testes do Ironheart e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Canais do Brit Silver
+
+- O Brit Silver ganhou a chave Channel (Lead, Rhythm e Rhythm Clip) e o Lead Master. Rhythm e Rhythm Clip seguem o esquema do 2555, no módulo novo `JubileePreamp`. Valores, fontes e medidas em [Canais do Brit Silver](canais-jubilee.md).
+- O Lead começou como a receita de antes. Depois da escuta, passou ao esquema: de 0,5 a 1,1 dB da referência, contra 2,0 a 6,6. Presets antigos abrem nele, convertidos.
+- `BritPreamp::commonCathode` e `BritPreamp::Stage` ficaram públicos, para o pré novo usar as mesmas curvas.
+
+Validação: 78/78 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Canais em seis amps e pré próprio no Modern e no Tweed
+
+- Chave Channel no Modern Hi-Gain (Clean, Vintage, Modern), Chime 30 (Top Boost, Normal, Brilliant), American Clean (Normal, Vibrato), Brit Plexi, Brit 200 e Tweed '59 (Both, Bright, Normal). Valores, fontes e medidas em [Canais dos amps](canais-amps.md).
+- O Modern Hi-Gain saiu do `Preamp` genérico e usa o `ModernPreamp`, do esquema de três canais. A distância de timbre até a referência caiu de 5,9 para 0,8 dB no canal Modern com o Gain em 5.
+- O Tweed '59 passou ao `BritPreamp`, com o circuito do 5F6-A.
+- Rhythm e Rhythm Clip do Brit Silver com mais corpo: +2 dB em 120 Hz e agudo fechando em 5,5 kHz.
+- Depois da segunda escuta (fim das notas rasgado): Rhythm sujando mais tarde, Modern e Vintage com menos grave antes da distorção, Modern e Clean mais baixos na entrada da potência.
+- American Clean, Plexi, Brit 200, Chime 30, Brit 800 e Ironheart saem iguais, amostra por amostra, no canal de fábrica.
+- Puppets Thrash Rhythm e Sandman Dual Amp refeitos com o Modern novo.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes dos prés e `tsc`. Falta a audição com guitarra.

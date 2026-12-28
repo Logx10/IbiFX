@@ -1,0 +1,226 @@
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "BlackfacePreamp.h"
+#include "BritPreamp.h"
+#include "ModernPreamp.h"
+#include "test_helpers.h"
+
+// Canais dos amps que seguem o painel do original (docs/canais-amps.md).
+namespace
+{
+constexpr double kRate = 48000.0;
+
+struct Amp
+{
+    std::string label;
+    int circuit;  // -1 Modern, -2 American Clean, o resto é o do BritPreamp
+    int channels;
+};
+const std::vector<Amp> kAmps{{"Modern", -1, 3}, {"American Clean", -2, 2}, {"Plexi", BritPreamp::Plexi, 3},
+                             {"200", BritPreamp::Major200, 3}, {"30", BritPreamp::Chime30, 3},
+                             {"Tweed", BritPreamp::Tweed59, 3}};
+
+std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain, int factor = 4)
+{
+    std::unique_ptr<OversampledModule> preamp;
+    if (amp.circuit == -1) preamp = std::make_unique<ModernPreamp>();
+    else if (amp.circuit == -2) preamp = std::make_unique<BlackfacePreamp>();
+    else
+    {
+        preamp = std::make_unique<BritPreamp>();
+        preamp->findParameter("circuit")->setValue(static_cast<float>(amp.circuit));
+    }
+    preamp->findParameter("channel")->setValue(static_cast<float>(channel));
+    preamp->findParameter(amp.circuit == -2 ? "volume" : "gain")->setValue(gain);
+    preamp->setOversampling(factor);
+    preamp->prepare(kRate, 128);
+    return preamp;
+}
+
+std::vector<float> sine(float level, double hertz, std::size_t length = 24000)
+{
+    std::vector<float> signal(length);
+    for (std::size_t n = 0; n < length; ++n)
+        signal[n] = level * static_cast<float>(std::sin(6.283185307179586 * hertz * static_cast<double>(n) / kRate));
+    return signal;
+}
+
+std::vector<float> render(const Amp& amp, int channel, float gain, float level, double hertz, int factor = 4)
+{
+    auto signal = sine(level, hertz);
+    make(amp, channel, gain, factor)->process(signal);
+    return signal;
+}
+
+double magnitude(const std::vector<float>& signal, double hertz)
+{
+    double re = 0.0, im = 0.0;
+    for (std::size_t n = 12000; n < signal.size(); ++n)
+    {
+        const double phase = 6.283185307179586 * hertz * static_cast<double>(n) / kRate;
+        re += signal[n] * std::cos(phase);
+        im += signal[n] * std::sin(phase);
+    }
+    return std::hypot(re, im) / 6000.0;
+}
+
+double gainDb(const Amp& amp, int channel, float gain, double hertz)
+{
+    return 20.0 * std::log10(magnitude(render(amp, channel, gain, 0.0005f, hertz), hertz) / 0.0005);
+}
+
+double distortion(const std::vector<float>& signal)
+{
+    double sum = 0.0;
+    for (int k = 2; k < 10; ++k) sum += std::pow(magnitude(signal, 220.0 * k), 2.0);
+    return std::sqrt(sum) / magnitude(signal, 220.0);
+}
+
+const Amp& find(const char* label)
+{
+    return *std::find_if(kAmps.begin(), kAmps.end(), [&](const Amp& amp) { return amp.label == label; });
+}
+
+void testModernChannelsDistortInOrder()
+{
+    std::cout << "Modern: Clean limpa, Vintage e Modern saturam\n";
+    const Amp& modern = find("Modern");
+    const double clean = distortion(render(modern, ModernPreamp::Clean, 0.5f, 0.1f, 220.0));
+    const double vintage = distortion(render(modern, ModernPreamp::Vintage, 0.5f, 0.1f, 220.0));
+    const double lead = distortion(render(modern, ModernPreamp::Modern, 0.5f, 0.1f, 220.0));
+    std::cout << "  " << clean << ' ' << vintage << ' ' << lead << '\n';
+    check(clean < 0.02, "Clean segue limpo com o Gain no meio");
+    check(vintage > 5.0 * clean && lead > 5.0 * clean, "os outros dois distorcem");
+}
+
+// Conta à mão: 153k contra 3,3M tira 27 dB; V4B, com 100k na placa e os 440k
+// da mistura, devolve 35. O Normal sai direto de V2B.
+void testVibratoAddsOneStage()
+{
+    std::cout << "American Clean: o Vibrato tem uma valvula a mais\n";
+    const Amp& amp = find("American Clean");
+    const double extra = gainDb(amp, 1, 0.5f, 1000.0) - gainDb(amp, 0, 0.5f, 1000.0);
+    std::cout << "  " << extra << " dB\n";
+    check(std::fabs(extra - 8.0) < 1.5, "uns 8 dB a mais");
+}
+
+void testBrightAndNormalAreSeparateVolumes()
+{
+    std::cout << "Plexi, 200 e Tweed: Bright magro, Normal cheio, Both soma\n";
+    for (const char* label : {"Plexi", "200", "Tweed"})
+    {
+        const Amp& amp = find(label);
+        const auto tilt = [&](int channel) { return gainDb(amp, channel, 0.4f, 4000.0) - gainDb(amp, channel, 0.4f, 200.0); };
+        check(tilt(BritPreamp::Bright) > tilt(BritPreamp::Normal) + 2.0, amp.label + ": Bright tem mais agudo");
+        // No grave: de 500 Hz para cima, os capacitores do Bright giram a fase e
+        // os canais do Plexi já não somam.
+        const double both = gainDb(amp, BritPreamp::Both, 0.4f, 200.0);
+        check(both > gainDb(amp, BritPreamp::Bright, 0.4f, 200.0) + 0.5
+                  && both > gainDb(amp, BritPreamp::Normal, 0.4f, 200.0) + 0.5, amp.label + ": os dois juntos somam");
+    }
+}
+
+void testChimeWithoutTopBoostIsCleaner()
+{
+    std::cout << "30: sem Top Boost, uma valvula a menos\n";
+    const Amp& amp = find("30");
+    const double boosted = distortion(render(amp, BritPreamp::TopBoost, 0.6f, 0.1f, 220.0));
+    for (const int channel : {BritPreamp::ChimeNormal, BritPreamp::ChimeBrilliant})
+        check(distortion(render(amp, channel, 0.6f, 0.1f, 220.0)) < 0.5 * boosted, "canal sem Top Boost distorce menos");
+    const auto tilt = [&](int channel) { return gainDb(amp, channel, 0.4f, 1000.0) - gainDb(amp, channel, 0.4f, 120.0); };
+    check(tilt(BritPreamp::ChimeBrilliant) > tilt(BritPreamp::ChimeNormal) + 3.0, "Brilliant tem menos grave que Normal");
+}
+
+void testEveryChannelIsWellBehaved()
+{
+    std::cout << "todos os canais: silencio, reset, entrada invalida, Gain zero, oversampling\n";
+    for (const Amp& amp : kAmps)
+        for (int channel = 0; channel < amp.channels; ++channel)
+        {
+            const std::string label = amp.label + " canal " + std::to_string(channel);
+            const auto preamp = make(amp, channel, 0.6f);
+            std::vector<float> silence(4800, 0.0f);
+            preamp->process(silence);
+            check(std::all_of(silence.begin(), silence.end(), [](float x) { return std::fabs(x) < 1e-6f; }),
+                  label + ": silencio continua silencio");
+            std::vector<float> loud(9600);
+            for (std::size_t n = 0; n < loud.size(); ++n) loud[n] = n % 97 < 48 ? 20.0f : -20.0f;
+            loud[100] = std::numeric_limits<float>::quiet_NaN();
+            loud[200] = std::numeric_limits<float>::infinity();
+            preamp->process(loud);
+            check(std::all_of(loud.begin(), loud.end(), [](float x) { return std::isfinite(x) && std::fabs(x) < 400.0f; }),
+                  label + ": sinal absurdo, NaN e infinito nao escapam");
+            preamp->reset();
+            std::vector<float> after(480, 0.01f), fresh(480, 0.01f);
+            preamp->process(after);
+            make(amp, channel, 0.6f)->process(fresh);
+            check(after == fresh, label + ": reset volta ao repouso");
+            check(gainDb(amp, channel, 0.0f, 1000.0) < gainDb(amp, channel, 0.5f, 1000.0) - 40.0, label + ": Gain em zero cala");
+            const double two = magnitude(render(amp, channel, 0.5f, 0.05f, 220.0, 2), 220.0);
+            const double eight = magnitude(render(amp, channel, 0.5f, 0.05f, 220.0, 8), 220.0);
+            check(std::fabs(20.0 * std::log10(two / eight)) < 0.3, label + ": 2x e 8x dao o mesmo nivel");
+        }
+}
+
+// Trocar de canal tocando: o maior degrau não passa muito do que cada canal já
+// tem sozinho, o som não some no meio, e termina no som do canal novo.
+void testSwitchingWhilePlaying()
+{
+    std::cout << "troca de canal sem estalo\n";
+    constexpr std::size_t kLength = 48000, kSwitch = 19200;
+    for (const Amp& amp : kAmps)
+        for (int from = 0; from < amp.channels; ++from)
+            for (int to = 0; to < amp.channels; ++to)
+            {
+                if (from == to) continue;
+                const auto step = [](const std::vector<float>& x, std::size_t a, std::size_t b) {
+                    float largest = 0.0f;
+                    for (std::size_t n = a + 1; n < b; ++n) largest = std::max(largest, std::fabs(x[n] - x[n - 1]));
+                    return largest;
+                };
+                const auto peak = [](const std::vector<float>& x, std::size_t a, std::size_t b) {
+                    float largest = 0.0f;
+                    for (std::size_t n = a; n < b; ++n) largest = std::max(largest, std::fabs(x[n]));
+                    return largest;
+                };
+                auto before = sine(0.05f, 220.0, kLength), after = before, live = before;
+                make(amp, from, 0.4f)->process(before);
+                make(amp, to, 0.4f)->process(after);
+                const auto preamp = make(amp, from, 0.4f);
+                std::vector<float> head(live.begin(), live.begin() + kSwitch), tail(live.begin() + kSwitch, live.end());
+                preamp->process(head);
+                preamp->findParameter("channel")->setValue(static_cast<float>(to));
+                preamp->process(tail);
+                std::copy(head.begin(), head.end(), live.begin());
+                std::copy(tail.begin(), tail.end(), live.begin() + kSwitch);
+
+                const std::string label = amp.label + " " + std::to_string(from) + "->" + std::to_string(to);
+                const float natural = std::max(step(before, 4800, kLength), step(after, 4800, kLength));
+                check(step(live, kSwitch - 480, kSwitch + 4800) < 1.5f * natural, label + ": sem estalo");
+                const float quiet = std::min(peak(before, 24000, kLength), peak(after, 24000, kLength));
+                bool alive = true;
+                for (std::size_t n = kSwitch; n < kSwitch + 2400; n += 240) alive = alive && peak(live, n, n + 240) > 0.4f * quiet;
+                check(alive, label + ": o som nao some no meio");
+                float difference = 0.0f;
+                for (std::size_t n = kLength - 2400; n < kLength; ++n) difference = std::max(difference, std::fabs(live[n] - after[n]));
+                check(difference < 0.05f * peak(after, 24000, kLength), label + ": termina no canal novo");
+            }
+}
+}
+
+int main()
+{
+    testModernChannelsDistortInOrder();
+    testVibratoAddsOneStage();
+    testBrightAndNormalAreSeparateVolumes();
+    testChimeWithoutTopBoostIsCleaner();
+    testEveryChannelIsWellBehaved();
+    testSwitchingWhilePlaying();
+    return reportResults();
+}

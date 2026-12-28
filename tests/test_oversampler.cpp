@@ -243,7 +243,7 @@ void testEveryModuleAcceptsEveryFactor()
                            "RodentFilter", "RodentDrive", "OrangeTurbo", "YellowDrive", "CleanBoost",
                            "RoundFuzz", "GreenSiberian", "BakersfieldFuzz", "AsymmetricClipper", "NoiseGate",
                            "Compressor", "HighPass", "LowPass", "Delay", "Reverb", "Chorus", "Rotovibe", "Wah",
-                           "Phaser", "Flanger", "Preamp", "BlackfacePreamp", "BritPreamp", "IronheartPreamp",
+                           "Phaser", "Flanger", "Preamp", "BlackfacePreamp", "BritPreamp", "ModernPreamp", "IronheartPreamp",
                            "IronheartMaster", "ToneStack", "GraphicEQ", "PowerAmp", "Cabinet", "NamModel",
                            "Limiter"};
 
@@ -333,7 +333,7 @@ void testEveryModuleAcceptsEveryFactor()
         check(same, std::string(type) + ": trocar o modo e preparar de novo soa como um modulo novo");
         check(invalid, std::string(type) + ": fator 3 recusado");
     }
-    check(oversampled == 18, "18 tipos de modulo sobreamostram (" + std::to_string(oversampled) + ")");
+    check(oversampled == 19, "19 tipos de modulo sobreamostram (" + std::to_string(oversampled) + ")");
 }
 
 int main()

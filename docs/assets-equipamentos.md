@@ -39,17 +39,37 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 
 ## Amps
 
-Todos os amps têm o mesmo painel; só os Brit têm Presence.
+Todos os amps têm o mesmo painel; só os Brit têm Presence. Channel, Bright e
+Lead Master não existem na arte e aparecem só no painel de controles. Os canais
+estão em [Canais dos amps](canais-amps.md).
 
 | Nome no IbiFX | Id | Provável referência | Knobs |
 |---|---|---|---|
-| American Clean | `amp.american-clean` | Fender Twin Reverb AB763, canal Normal | Volume, Bass, Middle, Treble, Sag, Power Master, Output |
-| Tweed '59 | `amp.tweed-59` | Fender '59 Bassman | Gain, Bass, Middle, Treble, Sag, Master |
-| Brit Plexi | `amp.brit-plexi` | Marshall 1959 Super Lead "Plexi" *(inferido)* | Gain, Bass, Middle, Treble, Presence, Sag, Master |
-| Brit 200 | `amp.brit-200` | Marshall Major 200 W (rig do John Frusciante): Plexi com muito headroom | Gain, Bass, Middle, Treble, Presence, Sag, Master |
-| Brit Silver | `amp.brit-silver` | Marshall Silver Jubilee 2555 (rig do John Frusciante): clipagem assimétrica por LED/diodo entre os estágios do preamp | Gain, Bass, Middle, Treble, Presence, Sag, Master |
+| American Clean | `amp.american-clean` | Fender Twin Reverb AB763, canais Normal e Vibrato | Channel, Volume, Bass, Middle, Treble, Bright, Sag, Power Master, Output |
+| Tweed '59 | `amp.tweed-59` | Fender '59 Bassman | Channel, Gain, Bass, Middle, Treble, Sag, Master |
+| Brit Plexi | `amp.brit-plexi` | Marshall 1959 Super Lead "Plexi" *(inferido)* | Channel, Gain, Bass, Middle, Treble, Presence, Sag, Master |
+| Brit 200 | `amp.brit-200` | Marshall Major 200 W (rig do John Frusciante): Plexi com muito headroom | Channel, Gain, Bass, Middle, Treble, Presence, Sag, Master |
+| Brit Silver | `amp.brit-silver` | Marshall Silver Jubilee 2555 (rig do John Frusciante): clipagem assimétrica por LED/diodo entre os estágios do preamp; [três canais](canais-jubilee.md) | Channel, Gain, Lead Master, Bass, Middle, Treble, Presence, Sag, Power Master, Output |
 | Brit 800 | `amp.brit-800` | Marshall JCM800 2203 *(inferido)* | Gain, Bass, Middle, Treble, Presence, Sag, Master |
-| Modern Hi-Gain | `amp.modern-hi-gain` | Mesa Dual Rectifier / EVH 5150 *(inferido)* | Gain, Bass, Middle, Treble, Sag, Master |
+| Modern Hi-Gain | `amp.modern-hi-gain` | Mesa Dual Rectifier de três canais | Channel, Gain, Bass, Middle, Treble, Sag, Master |
+
+### Arte pendente dos canais
+
+Os canais já funcionam pelo painel de controles. Falta a chave no desenho:
+
+| Amp | Peças novas |
+|---|---|
+| Modern Hi-Gain | chave de 3 posições: Clean, Vintage, Modern |
+| Chime 30 | chave de 3 posições: Top Boost, Normal, Brilliant |
+| Tweed '59, Brit Plexi, Brit 200 | chave de 3 posições: Both, Bright, Normal |
+| Brit Silver | chave de 3 posições (Lead, Rhythm, Rhythm Clip) e knob Lead Master |
+| American Clean | chaves de 2 posições: Channel (Normal, Vibrato) e Bright |
+
+- A frente dos sete amps precisa ser refeita: os nomes dos knobs fazem parte da
+  imagem, e o Brit Silver, por exemplo, não tem espaço livre na fileira.
+- Peças que talvez sirvam: `toggle-off/on` da série 02, `toggle-0/1` e
+  `select-3-*` da série 05.
+- Fazer só depois que os canais forem aprovados na escuta.
 
 ## Rack
 

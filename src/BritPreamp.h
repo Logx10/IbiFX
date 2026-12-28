@@ -5,9 +5,10 @@
 
 #include "OversampledModule.h"
 #include "SmoothedValue.h"
+#include "VoiceFilter.h"
 
-// BritPreamp — os prés do Brit Plexi, Brit 800, Brit 200 e Chime 30, estágio
-// por estágio.
+// BritPreamp — os prés do Brit Plexi, Brit 800, Brit 200, Chime 30 e Tweed '59,
+// estágio por estágio.
 //
 // O Preamp genérico repete a mesma curva três vezes. Aqui cada válvula tem o
 // ponto de operação dela, e entre elas ficam os resistores e capacitores do
@@ -21,12 +22,23 @@
 //          alimenta o EQ; o canal normal entra somado em V2
 //   30:    V1 (placa de 220k) -> 500 pF -> Volume com bright de 100 pF -> V2
 //          -> seguidor
+//   Tweed: V1 (12AY7) -> 20 nF -> Volume com bright de 100 pF -> 270k -> V2
+//          -> seguidor; o canal normal entra somado em V2
+//
+// CANAIS (parâmetro channel)
+// - Plexi, 200 e Tweed têm dois volumes que se somam em V2. "Both" gira os
+//   dois; "Bright" e "Normal" fecham o outro, como no painel.
+// - O 30 tem o Top Boost no canal Brilliant. "Normal" e "Brilliant" são os
+//   canais sem ele: uma válvula, o volume e a potência, sem Treble e Bass. O
+//   ToneStack continua na cadeia, então a saída desses canais compensa a curva
+//   dele no meio do curso.
+// - O 800 tem um canal só, e ignora o parâmetro.
 //
 // O QUE ISSO MUDA NO SOM
 // - Gain baixo soa aberto: o bright leva os agudos por fora do knob. Subir o
 //   Gain engrossa o som, em vez de só distorcer mais.
-// - O Plexi e o 200 estão com os dois canais ligados juntos, o velho truque do
-//   cabo entre as entradas: o brilhante sozinho é magro. O Gain gira os dois.
+// - Em "Both", os dois canais estão ligados juntos, o velho truque do cabo
+//   entre as entradas: o brilhante sozinho é magro. O Gain gira os dois.
 // - No 800, V1B quase não conduz em repouso (cold clipper): corta um lado da
 //   onda bem antes do outro. É a mordida dele.
 // - A grade que passa a conduzir carrega o capacitor de acoplamento, e o
@@ -42,7 +54,10 @@
 class BritPreamp : public OversampledModule
 {
 public:
-    enum Circuit { Plexi = 0, Lead800, Major200, Chime30 };
+    enum Circuit { Plexi = 0, Lead800, Major200, Chime30, Tweed59 };
+    // A ordem é gravada nos presets; zero é o som de antes dos canais.
+    enum Channel { Both = 0, Bright, Normal };
+    enum ChimeChannel { TopBoost = 0, ChimeNormal, ChimeBrilliant };
 
     BritPreamp();
 
@@ -64,7 +79,11 @@ public:
         void at(double control, double& plateVolts, double& amps) const;
     };
 
-private:
+    // Estágio de cátodo comum. Resolve a válvula ponto a ponto: só no domínio
+    // de controle. tail é a parte do resistor de cátodo fora do capacitor.
+    static Curve commonCathode(double supply, double cathodeResistor, bool bypassed,
+                               double plateResistor, double tail = 0.0, bool lowMu = false);
+
     // Válvula com cátodo: a tensão do cátodo só é estado quando há capacitor.
     struct Stage
     {
@@ -78,6 +97,12 @@ private:
         double gridLimit() const;
         double process(double grid);  // volts AC na saída
     };
+
+    // Segundo estágio ligado direto a um seguidor de cátodo; plate da curva é o
+    // cátodo do seguidor. toneLoad é a carga do EQ em AC.
+    static Curve withFollower(double supply, double cathodeResistor, bool bypassed,
+                              double followerResistor = 100e3, double toneLoad = 56e3,
+                              double plateResistor = 100e3);
 
     // Rede entre dois estágios: acoplamento, nó A, nó B (topo do pot),
     // cursor W e grade G. A corrente de grade volta para os capacitores.
@@ -98,19 +123,38 @@ private:
         std::array<double, 4> node{};
         std::array<std::array<double, 4>, 4> inverse{};
 
-        void prepare(const Values& circuit, double timeStep, double wiper);
-        void setWiper(double wiper);
+        // second: cursor do outro canal, quando há secondPot.
+        void prepare(const Values& circuit, double timeStep, double wiper, double second);
+        void prepare(const Values& circuit, double timeStep, double wiper) { prepare(circuit, timeStep, wiper, wiper); }
+        void setWiper(double wiper, double second);
+        void setWiper(double wiper) { setWiper(wiper, wiper); }
         void reset();
         double process(double sourceVolts, double gridLimit, double secondVolts = 0.0);
     };
 
+private:
     int circuitParameter() const;
+    int channelParameter() const;
+    void setWipers();
+    double chimeSample(double plate);
+    void wakeChannel(std::size_t index);
     double processSample(double input);
 
     Stage m_first, m_normal, m_cold, m_second;
     Network m_gainNetwork, m_coldNetwork;
-    SmoothedValue m_wiper;
-    float m_currentWiper = -1.0f;
+    SmoothedValue m_wiper, m_secondWiper;
+    float m_currentWiper = -1.0f, m_currentSecond = -1.0f;
+
+    // Chime 30: quanto de cada canal está na saída, e os dois sem Top Boost.
+    struct PlainChannel
+    {
+        Network volume;
+        std::array<VoiceFilter, 3> voice;
+        double level = 0.0;
+    };
+    std::array<SmoothedValue, 3> m_weights;
+    std::array<float, 3> m_currentWeights{1.0f, 0.0f, 0.0f};
+    std::array<PlainChannel, 2> m_plain;
     int m_circuit = Plexi;
     double m_sampleRate = 48000.0;
     double m_inputStep = 1.0, m_input = 0.0;

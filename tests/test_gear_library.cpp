@@ -304,9 +304,10 @@ void testAmpFeelMigration()
 // novo com os knobs na proporcao de fabrica, tambem nas cenas.
 void testBritPreampMigration()
 {
-    std::cout << "Plexi, 800, Brit 200 e Chime 30 antigos passam ao BritPreamp\n";
+    std::cout << "amps com o Preamp antigo passam ao pre do circuito\n";
     const GearLibrary library;
-    for (const std::string id : {"amp.brit-plexi", "amp.brit-800", "amp.brit-200", "amp.chime-30"})
+    for (const std::string id : {"amp.brit-plexi", "amp.brit-800", "amp.brit-200", "amp.chime-30", "amp.tweed-59",
+                                 "amp.modern-hi-gain"})
         for (const bool four : {true, false})
         {
             const auto& voice = *GearLibrary::britVoicing(id);
@@ -334,10 +335,12 @@ void testBritPreampMigration()
             const std::string label = id + (four ? " (formato 4)" : " (formato 5)");
             const auto& m = migrated.modules;
             const auto& slots = migrated.scenes[1]->slots;
-            check(m[first + 2].type == "BritPreamp" && slots[first + 2].type == "BritPreamp", label + ": troca o pre, tambem na cena");
+            const bool modern = id == "amp.modern-hi-gain";
+            const std::string type = modern ? "ModernPreamp" : "BritPreamp";
+            check(m[first + 2].type == type && slots[first + 2].type == type, label + ": troca o pre, tambem na cena");
             check(m[first + 2].bypassed, label + ": preserva o bypass");
             check(std::fabs(saved(m[first + 2].parameters, "gain") - voice.gainAtHalf) < 1e-3f, label + ": Gain com a mesma sujeira");
-            checkClose(saved(m[first + 2].parameters, "circuit"), voice.circuit, label + ": circuito do amp");
+            checkClose(saved(m[first + 2].parameters, modern ? "channel" : "circuit"), voice.circuit, label + ": circuito do amp");
             checkClose(saved(m[first].parameters, "frequency"), GearLibrary::kBritHighPass, label + ": o grave passa ao circuito");
             check(std::fabs(saved(m[first + 4].parameters, "gain") - voice.powerMaster * 1.5f) < 1e-4f, label + ": Power Master na proporcao");
             checkClose(saved(m[first + 3].parameters, "bass"), 0.33f, label + ": EQ intacto");
@@ -347,6 +350,71 @@ void testBritPreampMigration()
             const auto once = preset::serialize(migrated);
             check(preset::serialize(preset::deserialize(once)) == once, label + ": reabrir nao converte outra vez");
         }
+}
+
+// O Brit Silver de um canal so abre no Lead, com a sujeira e o volume parecidos,
+// tambem nas cenas. Receita mexida a mao fica como esta.
+void testBritSilverMigration()
+{
+    std::cout << "Brit Silver antigo passa ao JubileePreamp no Lead\n";
+    const GearLibrary library;
+    const std::string id = "amp.brit-silver";
+    const auto& feel = *GearLibrary::ampFeel(id);
+    const auto current = library.buildSignalChain({"stomp.clean-boost", id}, "Antigo");
+    const std::size_t first = current.chainItems[0].moduleCount;
+    auto old = current;
+    const auto put = [&](std::size_t at, const char* type, std::vector<std::pair<std::string, float>> parameters) {
+        old.modules[first + at].type = type;
+        old.modules[first + at].parameters = std::move(parameters);
+    };
+    put(0, "HighPass", {{"frequency", 100.0f}});
+    put(1, "Gain", {{"gain", 2.0f}});
+    put(2, "Preamp", {{"interstage", 8000.0f}, {"drive", feel.drive}, {"stage2", feel.stage2},
+                      {"stage3", feel.stage3}, {"gain", 0.7f}});
+    put(3, "AsymmetricClipper", {{"drive", 3.0f}, {"bias", 0.25f}});
+    Scene scene;
+    scene.name = "Base";
+    for (const auto& module : old.modules) scene.slots.push_back({module.type, false, false, module.parameters});
+    store(scene.slots[first + 2].parameters, "gain", 0.2f);
+    old.scenes[1] = scene;
+
+    const auto migrated = preset::deserialize(preset::serialize(old));
+    const auto& m = migrated.modules;
+    const auto& slots = migrated.scenes[1]->slots;
+    check(m[first + 2].type == "JubileePreamp" && slots[first + 2].type == "JubileePreamp", "troca o pre, tambem na cena");
+    checkClose(saved(m[first + 2].parameters, "channel"), 0.0f, "abre no Lead");
+    checkClose(saved(m[first + 2].parameters, "gain"), 0.55f, "Gain com a mesma sujeira");
+    checkClose(saved(slots[first + 2].parameters, "gain"), 0.1f, "Gain da cena com a mesma sujeira");
+    const auto once = preset::serialize(migrated);
+    check(preset::serialize(preset::deserialize(once)) == once, "reabrir nao converte outra vez");
+
+    const auto play = [](Preset preset) {
+        preset.scenes = {};
+        ModuleChain chain;
+        preset::apply(preset, chain);
+        chain.prepare(48000.0, 128);
+        std::vector<float> out, block(128);
+        for (int n = 0; n < 24000; n += 128)
+        {
+            for (int k = 0; k < 128; ++k)
+                block[static_cast<std::size_t>(k)] = 0.2f * static_cast<float>(std::sin(0.0288 * (n + k)) * std::exp(-1e-4 * (n + k)));
+            chain.process(block);
+            out.insert(out.end(), block.begin(), block.end());
+        }
+        return out;
+    };
+    const auto rms = [](const std::vector<float>& signal) {
+        double sum = 0.0;
+        for (const float x : signal) sum += static_cast<double>(x) * x;
+        return std::sqrt(sum / static_cast<double>(signal.size()));
+    };
+    const double change = 20.0 * std::log10(rms(play(migrated)) / rms(play(old)));
+    std::cout << "  volume " << change << " dB\n";
+    check(std::fabs(change) < 3.0, "volume parecido com o de antes");
+
+    store(old.modules[first + 3].parameters, "bias", 0.1f);
+    const auto edited = preset::deserialize(preset::serialize(old));
+    check(edited.modules[first + 2].type == "Preamp", "receita mexida a mao fica como esta");
 }
 }
 
@@ -2054,6 +2122,7 @@ int main()
     testBlackfacePresetMigration();
     testAmpFeelMigration();
     testBritPreampMigration();
+    testBritSilverMigration();
     testRigModelsMatchBuildPreset();
     testEmptyRigIsJustTheLimiter();
     testUnknownOrMisplacedGearThrows();

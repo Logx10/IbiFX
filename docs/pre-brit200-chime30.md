@@ -29,7 +29,8 @@ O OS/065 e o OS/010 trazem tensões, e o modelo de válvula foi conferido com el
 
 Escolhas nossas:
 
-- **Brit 200 com os dois canais ligados juntos**, como no Plexi.
+- **Brit 200 com os dois canais ligados juntos**, como no Plexi. A chave
+  Channel, criada depois, separa os dois; ver [Canais dos amps](canais-amps.md).
 - **Tensões do pré do Brit 200** calculadas (345 e 365 V); o desenho não traz.
 - **Entrada da potência do Brit 200** quatro vezes mais alta que antes. A conta
   vai do ganho da ECC82 e da realimentação até o corte das KT88.

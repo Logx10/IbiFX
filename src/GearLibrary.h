@@ -146,7 +146,7 @@ public:
     // para manter a posição relativa do que foi salvo.
     struct BritVoicing
     {
-        float circuit;
+        float circuit;  // no Modern, o canal
         float previousHighPass, previousInput, previousPowerMaster, previousPowerDrive, previousOutput;
         float input, powerMaster, powerDrive, output;
         // Posição do Gain novo que distorce como o antigo no meio do curso.

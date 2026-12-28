@@ -9,7 +9,8 @@
 namespace
 {
 constexpr double kRate = 48000.0;
-constexpr int kCircuits[]{BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Major200, BritPreamp::Chime30};
+constexpr int kCircuits[]{BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Major200, BritPreamp::Chime30,
+                        BritPreamp::Tweed59};
 
 std::vector<float> render(int circuit, float gain, float volts, double hertz, int factor = 4)
 {
@@ -49,8 +50,9 @@ double harmonic(const std::vector<float>& signal, int order)
 
 // Contas a mao com 12AX7: Plexi 35,5 + 36 dB com -6 da mistura e ~+5 do canal
 // normal; 800 35,6 + 17,7 + 32 com -3,3 e -6; 200 35 + 34 com -6 e ~+6 do
-// canal normal; 30 36 + 35 com -1,5 dos 500 pF. Menos 32 dB da escala de
-// saida (40 V = 1).
+// canal normal; 30 36 + 35 com -1,5 dos 500 pF; Tweed 29,5 da 12AY7 + 31,5 de
+// V2 sem capacitor no catodo, com -6 e +6 dos dois canais. Menos 32 dB da
+// escala de saida (40 V = 1).
 void testOpenGainMatchesTheCircuit()
 {
     std::cout << "ganho aberto confere com a conta do circuito\n";
@@ -58,6 +60,8 @@ void testOpenGainMatchesTheCircuit()
     check(std::fabs(gainDb(BritPreamp::Lead800, 1.0f, 1000.0) - 45.0) < 3.0, "800 com Gain em 1");
     check(std::fabs(gainDb(BritPreamp::Major200, 1.0f, 1000.0) - 37.0) < 3.0, "200 com Gain em 1");
     check(std::fabs(gainDb(BritPreamp::Chime30, 1.0f, 1000.0) - 37.5) < 3.0, "30 com Gain em 1");
+    std::cout << "  Tweed " << gainDb(BritPreamp::Tweed59, 1.0f, 1000.0) << " dB\n";
+    check(std::fabs(gainDb(BritPreamp::Tweed59, 1.0f, 1000.0) - 29.0) < 3.0, "Tweed com Gain em 1");
 }
 
 void testBrightCapacitorFadesAsGainOpens()
@@ -126,7 +130,7 @@ void testCircuitChangesWithoutPrepare()
     for (std::size_t n = 0; n < signal.size(); ++n)
         signal[n] = 0.1f * static_cast<float>(std::sin(6.283185307179586 * 220.0 * static_cast<double>(n) / kRate));
     const auto dry = signal;
-    for (const int circuit : {BritPreamp::Lead800, BritPreamp::Major200, BritPreamp::Chime30})
+    for (const int circuit : {BritPreamp::Lead800, BritPreamp::Major200, BritPreamp::Chime30, BritPreamp::Tweed59})
     {
         preamp.findParameter("circuit")->setValue(static_cast<float>(circuit));
         signal = dry;

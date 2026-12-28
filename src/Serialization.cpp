@@ -574,12 +574,13 @@ float makeupAt(const std::array<float, 5>& makeupDb, float gain)
 }
 
 // Posição do Gain novo com a sujeira do antigo: 0 e 1 não mudam.
-float britGain(const GearLibrary::BritVoicing& voice, float gain)
+float circuitGain(float gainAtHalf, float gain)
 {
-    return gain <= 0.5f ? 2.0f * gain * voice.gainAtHalf : std::lerp(voice.gainAtHalf, 1.0f, 2.0f * gain - 1.0f);
+    return gain <= 0.5f ? 2.0f * gain * gainAtHalf : std::lerp(gainAtHalf, 1.0f, 2.0f * gain - 1.0f);
 }
 
-// Plexi, 800, Brit 200 e Chime 30 com o Preamp genérico passam ao BritPreamp.
+// Plexi, 800, Brit 200, Chime 30 e Tweed com o Preamp genérico passam ao
+// BritPreamp, e o Modern ao ModernPreamp, no canal que soa como o antigo.
 // Os outros knobs ficam na mesma proporção do valor de fábrica.
 void migrateBritPreamp(Preset& preset)
 {
@@ -624,12 +625,79 @@ void migrateBritPreamp(Preset& preset)
                 level(entry->slots[out].parameters, entry->slots[pre].parameters);
 
         const auto replace = [&](std::string& type, Parameters& parameters) {
-            parameters = {{"gain", britGain(*voice, valueIn(parameters, "gain", gain))}, {"circuit", voice->circuit}};
-            type = "BritPreamp";
+            const bool modern = id == "amp.modern-hi-gain";
+            parameters = {{"gain", circuitGain(voice->gainAtHalf, valueIn(parameters, "gain", gain))},
+                          {modern ? "channel" : "circuit", voice->circuit}};
+            type = modern ? "ModernPreamp" : "BritPreamp";
         };
         for (auto& entry : preset.scenes)
             if (entry && pre < entry->slots.size()) replace(entry->slots[pre].type, entry->slots[pre].parameters);
         replace(modules[pre].type, modules[pre].parameters);
+    });
+}
+
+// O Brit Silver de um canal só passa ao JubileePreamp no Lead, com o Gain na
+// posição de sujeira parecida e o Output compensado. Quem mexeu à mão num módulo
+// sem botão fica como está.
+void migrateJubileePreamp(Preset& preset)
+{
+    forEachAmp(preset, [&preset](const std::string& id, std::size_t first, std::size_t count) {
+        auto& modules = preset.modules;
+        const auto typeAt = [&](std::size_t at, const char* type) { return modules[at].type == type; };
+        if (id != "amp.brit-silver") return;
+        std::size_t pre = first;
+        while (pre < first + count && !typeAt(pre, "Preamp")) ++pre;
+        if (pre < first + 2 || pre + 1 >= first + count || !typeAt(pre - 2, "HighPass") || !typeAt(pre - 1, "Gain")
+            || !typeAt(pre + 1, "AsymmetricClipper"))
+            return;
+
+        const auto& feel = *GearLibrary::ampFeel(id);
+        struct Fixed { std::size_t at; const char* key; float value; };
+        const std::array<Fixed, 8> factory{{{pre - 2, "frequency", 100.0f}, {pre - 1, "gain", 2.0f},
+                                            {pre, "drive", feel.drive}, {pre, "stage2", feel.stage2},
+                                            {pre, "stage3", feel.stage3}, {pre, "interstage", 8000.0f},
+                                            {pre + 1, "drive", 3.0f}, {pre + 1, "bias", 0.25f}}};
+        const auto same = [&](std::size_t at, const Parameters& parameters) {
+            return std::all_of(factory.begin(), factory.end(), [&](const Fixed& fixed) {
+                return fixed.at != at || std::fabs(valueIn(parameters, fixed.key, fixed.value) - fixed.value)
+                                             <= 1e-3f * fixed.value;
+            });
+        };
+        for (std::size_t at = pre - 2; at <= pre + 1; ++at)
+        {
+            if (!same(at, modules[at].parameters)) return;
+            for (const auto& entry : preset.scenes)
+                if (entry && at < entry->slots.size() && !same(at, entry->slots[at].parameters)) return;
+        }
+
+        // Mesma sujeira e mesmo volume percebido do pré antigo, por medição.
+        constexpr float kGainAtHalf = 0.25f;
+        constexpr std::array<float, 5> kMakeupDb{-6.2f, -2.4f, -0.1f, 0.5f, 1.5f};
+        const float gain = valueIn(modules[pre].parameters, "gain", 0.5f);
+        std::size_t out = pre;
+        while (out < first + count && !typeAt(out, "PowerAmp")) ++out;
+        if (++out >= first + count || !typeAt(out, "Gain")) return;
+        const float savedOutput = valueIn(modules[out].parameters, "gain", 1.0f);
+        const auto level = [&](Parameters& output, const Parameters& preamp) {
+            storeIn(output, "gain", valueIn(output, "gain", savedOutput)
+                                        * makeupAt(kMakeupDb, valueIn(preamp, "gain", gain)));
+        };
+        level(modules[out].parameters, modules[pre].parameters);
+        for (auto& entry : preset.scenes)
+            if (entry && out < entry->slots.size()) level(entry->slots[out].parameters, entry->slots[pre].parameters);
+
+        const auto replace = [&](std::size_t at, std::string& type, Parameters& parameters) {
+            type = at == pre ? "JubileePreamp" : "Gain";
+            if (at == pre) parameters = {{"gain", circuitGain(kGainAtHalf, valueIn(parameters, "gain", gain))},
+                                          {"channel", 0.0f}, {"lead", 0.5f}};
+            else parameters = {{"gain", 1.0f}};
+        };
+        for (std::size_t at = pre - 2; at <= pre + 1; ++at)
+        {
+            for (auto& entry : preset.scenes)
+                if (entry && at < entry->slots.size()) replace(at, entry->slots[at].type, entry->slots[at].parameters);
+            replace(at, modules[at].type, modules[at].parameters);
+        }
     });
 }
 
@@ -1060,6 +1128,7 @@ Preset deserialize(const std::string& text)
     if (result.sourceFormat < 2) migrateEquipment(result);
     if (result.sourceFormat < 5) migrateAmpFeel(result);
     migrateBritPreamp(result);  // reconhece o pré antigo pelo tipo do módulo
+    migrateJubileePreamp(result);
     // O Wah antigo se reconhece pelo parâmetro resonance, em qualquer formato.
     migrateWahModules(result);
     validateScenes(result);
