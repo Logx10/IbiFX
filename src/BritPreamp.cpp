@@ -41,6 +41,15 @@ constexpr double kNormalMidDb = -6.2, kNormalMidQ = 0.52, kNormalHighHz = 5500.0
 constexpr double kBrilliantLevel = 25.0, kBrilliantLowHz = 150.0, kBrilliantLowDb = -1.0, kBrilliantMidHz = 850.0;
 constexpr double kBrilliantMidDb = 2.0, kBrilliantMidQ = 0.5, kBrilliantHighHz = 3000.0, kBrilliantHighDb = 1.0;
 
+// Voz do 200: menos grave e mais agudo antes de distorcer, e mais ganho. Voz do
+// Tweed: médio-agudo na frente e menos médio-grave. Ajustadas por medição.
+constexpr double kMajorInput = 2.6, kMajorOutput = 1.0;
+constexpr double kMajorLowHz = 300.0, kMajorLowDb = -6.0, kMajorHighHz = 1500.0, kMajorHighDb = 8.5;
+constexpr double kMajorBodyHz = 100.0, kMajorBodyDb = -4.0, kMajorAirHz = 6000.0, kMajorAirDb = 0.0;
+constexpr double kTweedOutput = 1.0;
+constexpr double kTweedMidHz = 1800.0, kTweedMidDb = 6.0, kTweedMidQ = 0.7;
+constexpr double kTweedBodyHz = 400.0, kTweedBodyDb = -4.0, kTweedBodyQ = 0.5, kTweedAirHz = 5000.0, kTweedAirDb = -2.0;
+
 double anode(double plateCathode, double gridCathode)
 {
     return IronheartTriodeStage::evaluate(plateCathode, gridCathode).amps;
@@ -341,6 +350,7 @@ BritPreamp::BritPreamp()
                               static_cast<float>(Plexi));
     m_parameters.emplace_back("channel", "Channel", static_cast<float>(Both), static_cast<float>(Normal),
                               static_cast<float>(Both));
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: a voz de antes
     prepare(48000.0, 0);
 }
 
@@ -369,6 +379,33 @@ int BritPreamp::channelParameter() const
     return std::clamp(static_cast<int>(std::lround(m_parameters[2].value())), 0, 2);
 }
 
+bool BritPreamp::voiced() const
+{
+    return (m_circuit == Major200 || m_circuit == Tweed59) && m_parameters[3].value() >= 0.5f;
+}
+
+void BritPreamp::prepareVoice()
+{
+    m_voiced = voiced();
+    m_voice = {};
+    if (!m_voiced) return;
+    const double step = 1.0 / m_sampleRate;
+    if (m_circuit == Major200)
+    {
+        m_voice.input = kMajorInput;
+        m_voice.output = kMajorOutput;
+        m_voice.before[0].shelf(-1, kMajorLowHz, kMajorLowDb, step);
+        m_voice.before[1].shelf(1, kMajorHighHz, kMajorHighDb, step);
+        m_voice.after[0].shelf(-1, kMajorBodyHz, kMajorBodyDb, step);
+        m_voice.after[1].shelf(1, kMajorAirHz, kMajorAirDb, step);
+        return;
+    }
+    m_voice.output = kTweedOutput;
+    m_voice.before[0].bell(kTweedMidHz, kTweedMidDb, kTweedMidQ, step);
+    m_voice.after[0].bell(kTweedBodyHz, kTweedBodyDb, kTweedBodyQ, step);
+    m_voice.after[1].shelf(1, kTweedAirHz, kTweedAirDb, step);
+}
+
 // Os destinos dos dois volumes e dos canais do Chime 30. No Plexi, no 200 e no
 // Tweed, trocar de canal é girar um volume até o zero: não precisa de fade.
 void BritPreamp::setWipers()
@@ -386,6 +423,7 @@ void BritPreamp::reset()
 {
     m_circuit = circuitParameter();
     const double step = 1.0 / (m_sampleRate * m_oversampler.factor());
+    prepareVoice();
     setWipers();
     m_wiper.snapTo(m_wiper.target());
     m_secondWiper.snapTo(m_secondWiper.target());
@@ -522,7 +560,7 @@ void BritPreamp::process(std::vector<float>& buffer)
 {
     // Trocar de amp numa cadeia de mesma forma só muda o parâmetro. As curvas
     // já estão prontas, então isto não aloca.
-    if (circuitParameter() != m_circuit) reset();
+    if (circuitParameter() != m_circuit || voiced() != m_voiced) reset();
     setWipers();
     for (float& sample : buffer)
     {
@@ -541,7 +579,11 @@ void BritPreamp::process(std::vector<float>& buffer)
             m_currentWeights[k] = m_weights[k].nextValue();
             if (before <= 0.0f && m_currentWeights[k] > 0.0f) wakeChannel(k);
         }
-        const float input = std::isfinite(sample) ? std::clamp(sample, -20.0f, 20.0f) : 0.0f;
+        float input = std::isfinite(sample) ? std::clamp(sample, -20.0f, 20.0f) : 0.0f;
+        if (m_voiced)
+            input = static_cast<float>(m_voice.input * m_voice.before[1].process(m_voice.before[0].process(input)));
         sample = m_oversampler.process(input, [this](float x) { return static_cast<float>(processSample(x)); });
+        if (m_voiced)
+            sample = static_cast<float>(m_voice.output * m_voice.after[1].process(m_voice.after[0].process(sample)));
     }
 }

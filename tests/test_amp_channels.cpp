@@ -8,7 +8,11 @@
 
 #include "BlackfacePreamp.h"
 #include "BritPreamp.h"
+#include "GearLibrary.h"
 #include "ModernPreamp.h"
+#include "ModuleChain.h"
+#include "Preset.h"
+#include "Serialization.h"
 #include "test_helpers.h"
 
 // Canais dos amps que seguem o painel do original (docs/canais-amps.md).
@@ -21,10 +25,13 @@ struct Amp
     std::string label;
     int circuit;  // -1 Modern, -2 American Clean, o resto é o do BritPreamp
     int channels;
+    bool voiced = false;
 };
 const std::vector<Amp> kAmps{{"Modern", -1, 3}, {"American Clean", -2, 2}, {"Plexi", BritPreamp::Plexi, 3},
                              {"200", BritPreamp::Major200, 3}, {"30", BritPreamp::Chime30, 3},
-                             {"Tweed", BritPreamp::Tweed59, 3}};
+                             {"Tweed", BritPreamp::Tweed59, 3},
+                             {"American Clean novo", -2, 2, true}, {"200 novo", BritPreamp::Major200, 3, true},
+                             {"Tweed novo", BritPreamp::Tweed59, 3, true}};
 
 std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain, int factor = 4)
 {
@@ -36,6 +43,7 @@ std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain,
         preamp = std::make_unique<BritPreamp>();
         preamp->findParameter("circuit")->setValue(static_cast<float>(amp.circuit));
     }
+    if (auto* voice = preamp->findParameter(amp.circuit == -2 ? "taper" : "voice")) voice->setValue(amp.voiced ? 1.0f : 0.0f);
     preamp->findParameter("channel")->setValue(static_cast<float>(channel));
     preamp->findParameter(amp.circuit == -2 ? "volume" : "gain")->setValue(gain);
     preamp->setOversampling(factor);
@@ -212,10 +220,82 @@ void testSwitchingWhilePlaying()
                 check(difference < 0.05f * peak(after, 24000, kLength), label + ": termina no canal novo");
             }
 }
+
+// Presets antigos não têm taper nem voice: precisam abrir com o som de antes.
+void testVoicingIsOptInForSavedPresets()
+{
+    const GearLibrary library;
+    struct Case { const char* id; const char* type; const char* key; };
+    for (const Case& item : {Case{"amp.american-clean", "BlackfacePreamp", "taper"}, Case{"amp.brit-200", "BritPreamp", "voice"},
+                             Case{"amp.tweed-59", "BritPreamp", "voice"}})
+    {
+        const std::string label = item.id;
+        auto current = library.buildSignalChain({item.id}, "Voz");
+        const auto valueOf = [&](const Preset& preset) {
+            ModuleChain chain;
+            preset::apply(preset, chain);
+            for (std::size_t i = 0; i < preset.modules.size(); ++i)
+                if (preset.modules[i].type == item.type) return chain.moduleAt(i).findParameter(item.key)->value();
+            return -1.0f;
+        };
+        check(valueOf(preset::deserialize(preset::serialize(current))) == 1.0f, label + ": o amp novo guarda o ajuste ao salvar");
+        for (auto& module : current.modules)
+            std::erase_if(module.parameters, [&](const auto& parameter) { return parameter.first == item.key; });
+        check(valueOf(preset::deserialize(preset::serialize(current))) == 0.0f, label + ": preset antigo abre com o som de antes");
+    }
+}
+
+void testBlackfaceToneKnobsWorkAcrossTheirTravel()
+{
+    const auto level = [](const char* knob, float position, float taper, double hertz) {
+        BlackfacePreamp preamp;
+        for (const char* key : {"bass", "mid", "treble"}) preamp.findParameter(key)->setValue(0.5f);
+        preamp.findParameter("taper")->setValue(taper);
+        preamp.findParameter(knob)->setValue(position);
+        preamp.prepare(kRate, 128);
+        auto signal = sine(0.0005f, hertz);
+        preamp.process(signal);
+        return 20.0 * std::log10(magnitude(signal, hertz));
+    };
+    for (const auto& [knob, hertz] : {std::pair{"treble", 3000.0}, {"mid", 500.0}})
+    {
+        const double first = level(knob, 0.5f, 1.0f, hertz) - level(knob, 0.0f, 1.0f, hertz);
+        const double second = level(knob, 1.0f, 1.0f, hertz) - level(knob, 0.5f, 1.0f, hertz);
+        const double before = level(knob, 1.0f, 0.0f, hertz) - level(knob, 0.5f, 0.0f, hertz);
+        check(first > second && second > 2.0, std::string(knob) + ": age nas duas metades do curso");
+        check(before > second + 3.0, std::string(knob) + ": o curso de antes disparava no fim");
+    }
+}
+
+// A voz nova do 200 e do Tweed. Nos outros circuitos o parâmetro não faz nada.
+void testVoiceShapesOnlyMajorAndTweed()
+{
+    const auto run = [](int circuit, float voice, double hertz, float level) {
+        BritPreamp preamp;
+        preamp.findParameter("circuit")->setValue(static_cast<float>(circuit));
+        preamp.findParameter("gain")->setValue(0.4f);
+        preamp.findParameter("voice")->setValue(voice);
+        preamp.prepare(kRate, 128);
+        auto signal = sine(level, hertz);
+        preamp.process(signal);
+        return signal;
+    };
+    const auto lift = [&](int circuit, double hertz) {
+        return 20.0 * std::log10(magnitude(run(circuit, 1.0f, hertz, 0.0005f), hertz)
+                                 / magnitude(run(circuit, 0.0f, hertz, 0.0005f), hertz));
+    };
+    check(lift(BritPreamp::Major200, 4000.0) - lift(BritPreamp::Major200, 100.0) > 12.0, "200: menos grave e mais agudo antes da distorcao");
+    check(lift(BritPreamp::Tweed59, 1800.0) - lift(BritPreamp::Tweed59, 400.0) > 4.0, "Tweed: medio-agudo na frente");
+    for (const int circuit : {BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Chime30})
+        check(run(circuit, 1.0f, 440.0, 0.1f) == run(circuit, 0.0f, 440.0, 0.1f), "os outros circuitos ignoram a voz");
+}
 }
 
 int main()
 {
+    testVoicingIsOptInForSavedPresets();
+    testBlackfaceToneKnobsWorkAcrossTheirTravel();
+    testVoiceShapesOnlyMajorAndTweed();
     testModernChannelsDistortInOrder();
     testVibratoAddsOneStage();
     testBrightAndNormalAreSeparateVolumes();

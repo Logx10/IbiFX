@@ -55,6 +55,9 @@ constexpr GearLibrary::BritVoicing kLeadVoice{BritPreamp::Lead800, 120.0f, 2.0f,
 constexpr GearLibrary::BritVoicing kMajorVoice{BritPreamp::Major200, 90.0f, 1.5f, kMajorEq.powerMaster, 0.8f,
                                                kMajorEq.output * kMajorFeel.level, 2.0f, 4.0f, 0.8f, 0.733f, 0.35f,
                                                {-2.8f, -1.7f, 0.0f, -1.2f, -0.4f}};
+// A voz nova do pré empurra mais a potência; o Output traz o volume de volta. Os
+// presets antigos continuam com kMajorVoice.
+constexpr float kMajorVoicedOutput = 0.525f * kMajorVoice.output;
 constexpr GearLibrary::BritVoicing kChimeVoice{BritPreamp::Chime30, 70.0f, 1.6f, 4.0f, 2.4f,
                                                0.55f * kChimeFeel.level, 2.0f, 4.0f, 2.4f, 0.214f, 0.35f,
                                                {-4.7f, -3.4f, 0.0f, 1.4f, 3.9f}};
@@ -346,7 +349,7 @@ void addAmps(std::vector<GearModel>& models)
     models.push_back(gear("amp.american-clean", "American Clean", GearCategory::Amp, "Clean",
         "Limpo grande e cristalino, com EQ e Volume entre as duas válvulas do pré. O canal Vibrato tem uma a mais e quebra antes.",
         {module("BlackfacePreamp", {{"volume", BlackfacePreamp::kDefaultVolume},
-                                     {"bass", 0.6f}, {"mid", 0.35f}, {"treble", 0.7f}, {"bright", 1.0f}}),
+                                     {"bass", 0.5f}, {"mid", 0.5f}, {"treble", 0.5f}, {"bright", 1.0f}, {"taper", 1.0f}}),
          module("Gain", {{"gain", 3.0f}}),
          powerModule(kAmericanCleanFeel, {{"drive", 0.8f}}),
          module("Gain", {{"gain", 0.714f * kAmericanCleanFeel.level}})}));
@@ -357,7 +360,7 @@ void addAmps(std::vector<GearModel>& models)
         "Crunch quente que 'respira' com a palhetada (muito sag). Dois canais, Bright e Normal, juntos ou separados.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kTweedVoice.input}}),
-         module("BritPreamp", {{"gain", kTweedVoice.gainAtHalf}, {"circuit", kTweedVoice.circuit}}),
+         module("BritPreamp", {{"gain", kTweedVoice.gainAtHalf}, {"circuit", kTweedVoice.circuit}, {"voice", 1.0f}}),
          module("ToneStack", {{"bass", 0.5f}, {"mid", 0.6f}, {"treble", 0.55f}, {"circuit", kTweedEq.circuit}}),
          module("Gain", {{"gain", kTweedVoice.powerMaster}}),
          powerModule(kTweedFeel, {{"drive", kTweedVoice.powerDrive}}),
@@ -424,11 +427,11 @@ void addAmps(std::vector<GearModel>& models)
         "Plexi de 200 W: limpo grande e firme, quebra só quando empurrado.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kMajorVoice.input}}),
-         module("BritPreamp", {{"gain", kMajorVoice.gainAtHalf}, {"circuit", kMajorVoice.circuit}}),
+         module("BritPreamp", {{"gain", 0.3f}, {"circuit", kMajorVoice.circuit}, {"voice", 1.0f}}),
          module("ToneStack", {{"bass", 0.4f}, {"mid", 0.6f}, {"treble", 0.65f}, {"circuit", kMajorEq.circuit}}),
          module("Gain", {{"gain", kMajorVoice.powerMaster}}),
          powerModule(kMajorFeel, {{"drive", kMajorVoice.powerDrive}, {"presence", 0.4f}}),
-         module("Gain", {{"gain", kMajorVoice.output}})}));
+         module("Gain", {{"gain", kMajorVoicedOutput}})}));
 
     // Os três canais seguem o esquema do 2555 (JubileePreamp.h). O EQ também,
     // com Bass duplo e ramos de Mid próprios. Os Gain em 1 ocupam o lugar dos módulos

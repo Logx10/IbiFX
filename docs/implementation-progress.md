@@ -908,3 +908,15 @@ Validação: 78/78 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Puppets Thrash Rhythm e Sandman Dual Amp refeitos com o Modern novo.
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes dos prés e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · American Clean, Brit 200 e Tweed ajustados por medição
+
+- American Clean: Middle e Treble com curso linear. O botão agia só no fim. Bass, Middle e Treble de fábrica em 5.
+- Brit 200: menos grave e mais agudo antes de distorcer, mais entrada. Gain de fábrica em 3, com a sujeira e o volume de antes.
+- Tweed '59: mais médio-agudo e menos médio-grave.
+- A distância de timbre até a referência caiu nos 11 sons comparados: de 2,1–7,8 dB para 0,8–2,3 dB. Tabela em [Canais dos amps](canais-amps.md).
+- Presets salvos abrem idênticos, conferidos amostra por amostra nos 18 do repositório. Os de fábrica seguem com o som de antes.
+- American Clean de fábrica cerca de 4 dB mais alto que antes, pelo agudo que faltava.
+- Dois testes de alcance dos botões mudaram: o Middle do American é medido em 500 Hz, onde fica a cava com os botões no meio, e o Brit 200 com um tom 2,6 vezes menor.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.

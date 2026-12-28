@@ -183,6 +183,7 @@ int main()
     set(texas, "amp.american-clean", 0, "mid", 0.55f);
     set(texas, "amp.american-clean", 0, "treble", 0.62f);
     set(texas, "amp.american-clean", 0, "bright", 0.0f);
+    set(texas, "amp.american-clean", 0, "taper", 0.0f);  // afinado com o curso de antes
     set(texas, "amp.american-clean", 2, "sag", 0.36f);
     set(texas, "stomp.spring-room", 0, "decay", 0.40f);
     set(texas, "stomp.spring-room", 0, "mix", 0.16f);
@@ -205,6 +206,8 @@ int main()
     set(numb, "stomp.green-siberian", 0, "sustain", 0.72f);
     set(numb, "stomp.green-siberian", 0, "tone", 0.55f);
     set(numb, "stomp.green-siberian", 0, "volume", 0.45f);
+    set(numb, "amp.brit-200", 2, "gain", 0.35f);
+    set(numb, "amp.brit-200", 2, "voice", 0.0f);  // afinado com a voz de antes
     set(numb, "amp.brit-200", 3, "bass", 0.40f);
     set(numb, "amp.brit-200", 3, "mid", 0.62f);
     set(numb, "amp.brit-200", 3, "treble", 0.55f);
@@ -319,6 +322,8 @@ int main()
     set(spirit, "stomp.orange-turbo", 0, "tone", 0.40f);
     set(spirit, "stomp.orange-turbo", 0, "level", 0.45f);
     set(spirit, "stomp.orange-turbo", 0, "mode", 0.0f);
+    set(spirit, "amp.brit-200", 2, "gain", 0.35f);
+    set(spirit, "amp.brit-200", 2, "voice", 0.0f);
     set(spirit, "amp.brit-200", 3, "bass", 0.55f);
     set(spirit, "amp.brit-200", 3, "mid", 0.50f);
     set(spirit, "amp.brit-200", 3, "treble", 0.55f);
@@ -375,6 +380,7 @@ int main()
     set(gravity, "amp.american-clean", 0, "mid", 0.50f);
     set(gravity, "amp.american-clean", 0, "treble", 0.55f);
     set(gravity, "amp.american-clean", 0, "bright", 0.0f);
+    set(gravity, "amp.american-clean", 0, "taper", 0.0f);
     set(gravity, "stomp.spring-room", 0, "mix", 0.14f);
     set(gravity, "rack.hall", 0, "decay", 0.70f);
     set(gravity, "rack.hall", 0, "mix", 0.14f);

@@ -57,6 +57,7 @@ public:
     enum Circuit { Plexi = 0, Lead800, Major200, Chime30, Tweed59 };
     // A ordem é gravada nos presets; zero é o som de antes dos canais.
     enum Channel { Both = 0, Bright, Normal };
+    // Voicing: 0 é o som de antes do ajuste do 200 e do Tweed (docs/canais-amps.md).
     enum ChimeChannel { TopBoost = 0, ChimeNormal, ChimeBrilliant };
 
     BritPreamp();
@@ -136,9 +137,21 @@ private:
     int circuitParameter() const;
     int channelParameter() const;
     void setWipers();
+    bool voiced() const;
+    void prepareVoice();
     double chimeSample(double plate);
     void wakeChannel(std::size_t index);
     double processSample(double input);
+
+    // Ajuste de voz do 200 e do Tweed: filtros antes da primeira válvula, que
+    // decidem o que distorce, e depois do pré. Rodam na taxa do motor.
+    struct Voice
+    {
+        std::array<VoiceFilter, 2> before, after;
+        double input = 1.0, output = 1.0;
+    };
+    Voice m_voice;
+    bool m_voiced = false;
 
     Stage m_first, m_normal, m_cold, m_second;
     Network m_gainNetwork, m_coldNetwork;

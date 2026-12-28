@@ -26,6 +26,7 @@ BlackfacePreamp::BlackfacePreamp()
     m_parameters.emplace_back("treble", "Treble", 0.0f, 1.0f, 0.7f);
     m_parameters.emplace_back("bright", "Bright", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: desligada
     m_parameters.emplace_back("channel", "Channel", 0.0f, 1.0f, 0.0f);  // 0 Normal, 1 Vibrato
+    m_parameters.emplace_back("taper", "Tone Taper", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o curso de antes
     prepare(48000.0, 0);
 }
 
@@ -59,7 +60,7 @@ void BlackfacePreamp::reset()
     m_first.reset();
     m_second.reset();
     m_tone.reset(m_internalRate, AmpToneNetwork::Blackface, m_parameters[1].value(), m_parameters[2].value(),
-                 m_parameters[3].value(), m_parameters[0].value(), m_parameters[4].value() >= 0.5f);
+                 m_parameters[3].value(), m_parameters[0].value(), m_parameters[4].value() >= 0.5f, linearTone());
     m_gridVoltage = m_couplingHistory = 0.0;
     m_currentVibrato = m_parameters[5].value() >= 0.5f ? 1.0f : 0.0f;
     m_vibrato.snapTo(m_currentVibrato);
@@ -99,7 +100,7 @@ float BlackfacePreamp::processSample(float input)
 void BlackfacePreamp::process(std::vector<float>& buffer)
 {
     m_tone.setTargets(m_parameters[1].value(), m_parameters[2].value(), m_parameters[3].value(), m_parameters[0].value(),
-                      m_parameters[4].value() >= 0.5f);
+                      m_parameters[4].value() >= 0.5f, linearTone());
     m_vibrato.setTarget(m_parameters[5].value() >= 0.5f ? 1.0f : 0.0f);
     for (float& sample : buffer)
     {

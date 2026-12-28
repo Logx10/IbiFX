@@ -46,16 +46,31 @@ dividido entre os canais. Cada um tem 20 nF e volume de 1M; o Bright tem 100 pF
 por cima do volume. Os dois se juntam por 270k na grade de V2 (820 Ω sem
 capacitor), seguida do seguidor de cátodo.
 
+O ajuste de voz (`voice`) põe +6 dB em 1,8 kHz antes de distorcer e, depois do pré,
+tira 4 dB em 400 Hz e 2 dB acima de 5 kHz.
+
 ## Brit Plexi e Brit 200
 
 O circuito é o mesmo de antes. A chave fecha o volume do canal que não está em
 uso, e a mistura continua carregada pelos dois, como no amp. Bright sai magro;
 Normal, cheio.
 
+O Brit 200 tem um ajuste de voz por medição (parâmetro interno `voice`): 6 dB a
+menos de grave e 8,5 dB a mais de agudo antes de distorcer, 2,6 vezes mais entrada
+e 4 dB a menos em 100 Hz depois do pré. O Gain de fábrica foi de 3,5 para 3, com a
+mesma sujeira e o mesmo volume.
+
 ## American Clean
 
 O **Vibrato** passa por mais uma válvula depois do EQ e sai cerca de 8 dB mais
 alto. Tremolo e reverb do original não entram: há módulos próprios para eles.
+
+**Curso dos botões.** Middle e Treble eram logarítmicos: quase não agiam até a
+metade e disparavam no fim (Treble de 5 a 10: +17 dB, contra +5 na referência).
+Com tudo no meio, sobrava grave e faltava agudo. Medindo botão por botão três
+amps americanos da referência, a mesma rede de EQ do esquema explica os três, com
+erro abaixo de 1 dB, se Middle e Treble forem lineares. É o parâmetro interno
+`taper`. Bass continua logarítmico. De fábrica, os três ficam em 5.
 
 ## Fontes
 
@@ -78,8 +93,27 @@ comparado com o cursor na mesma resistência. Diferença de timbre em dB:
 | Chime, Normal | 0,9 | 0,9 | 0,9 | 1,2 |
 | Chime, Brilliant | 1,4 | 1,6 | 2,5 | 3,5 |
 | Chime, Top Boost (sem mudança) | 4,6 | 3,6 | 2,7 | 3,3 |
-| Tweed, Normal | 2,8 | 2,6 | 2,7 | 2,7 |
-| Tweed, Bright | 5,1 | 3,8 | 2,6 | 2,8 |
+
+American Clean, Brit 200 e Tweed '59, antes e depois do ajuste, com o Gain na
+posição de distorção mais parecida (no limpo, na mesma posição):
+
+| Som | Referência | Antes | Agora |
+|---|---|---:|---:|
+| American Clean, limpo, sem Bright | Showman, 5 | 5,9 | 1,3 |
+| American Clean, limpo, com Bright | Twin, 5 | 7,8 | 2,3 |
+| American Clean, no limite, com Bright | Twin, 7 | 7,4 | 1,5 |
+| Brit 200, Bright | Major, 3 | 4,7 | 1,3 |
+| Brit 200, Normal | Major, 3 | 6,7 | 2,1 |
+| Brit 200, Both | Major, 5 | 5,5 | 1,8 |
+| Brit 200, Normal, alto | Major, 5 | 5,3 | 1,4 |
+| Tweed, Normal, limpo | Bassman, 5 | 2,5 | 0,8 |
+| Tweed, Normal, crunch | Bassman, 10 | 4,2 | 2,1 |
+| Tweed, Both, crunch | Bassman, 10 | 2,8 | 0,9 |
+| Tweed, Bright, crunch | Bassman, 10 | 2,1 | 1,3 |
+
+A versão de teste da referência troca equipamentos bloqueados por outro, sem
+avisar. Deluxe Reverb, Princeton, Super Reverb e Vibroverb saem todos com o mesmo
+som, e por isso não foram usados.
 
 O pré anterior do Modern ficava entre 3,7 e 7,5 dB da referência.
 
@@ -92,12 +126,13 @@ O que ainda difere:
 - **Clean do Modern** distorce mais com nota forte: 9% contra 2% com o Gain em 7.
 - **Chime 30** distorce mais cedo que a referência nos três canais.
 - **Tweed '59** satura mais que a referência com o Gain alto, como antes.
-- **Brit 200:** a referência tem muito mais ganho na mesma posição do botão. A
-  comparação serviu só para ver o sentido de cada canal.
+- **Brit 200:** a referência ainda distorce bem antes na mesma posição do botão: o
+  3 dela equivale ao nosso 7. Foi mantido assim, porque ele é o amp de limpo firme.
+- **Tweed '59, Bright com Gain baixo:** mais agudo que a referência, que tem um
+  canal só. É o capacitor de 100 pF do esquema.
 - **Brit Plexi:** sem referência direta. O amp mais próximo lá é outro modelo.
-- **American Clean:** o canal Normal está a cerca de 8 dB da referência, com
-  mais grave e menos agudo. Não foi mexido. O Vibrato não tem referência e segue
-  só o esquema.
+- **American Clean:** as referências discordam entre si em vários dB. O nosso fica
+  entre elas. O Vibrato não tem referência e segue só o esquema.
 
 Escolhas nossas:
 
@@ -118,6 +153,11 @@ Presets antigos do Modern e do Tweed abrem com o pré novo, Gain convertido para
 a mesma quantidade de distorção e volume compensado, também nas cenas. O timbre
 deles muda, sobretudo no Modern. Nos outros amps, presets antigos abrem no canal
 de fábrica com o som idêntico.
+
+American Clean, Brit 200 e Tweed salvos antes do ajuste de voz abrem com o som e o
+curso de botões que tinham: sem `taper` e `voice` no arquivo, valem os antigos.
+Conferido amostra por amostra nos 18 presets do repositório. Para usar o ajuste num
+rig salvo, troque o amp por um novo.
 
 Uso de um núcleo, com o amp inteiro: Modern 2,0% (Clean 1,7%), Chime 30, Tweed e
 Plexi 1,6%, American Clean 3,2%.

@@ -208,7 +208,9 @@ void testToneControlsThroughPowerAmp(const GearLibrary& library)
             }
             return std::hypot(real, imag);
         };
-        for (const auto& [knob, hz] : {std::pair{"bass", 120.0}, {"mid", 750.0}, {"treble", 3000.0}})
+        // No Twin com os botões no meio, a cava que o Middle preenche fica perto de 500 Hz.
+        const double midHz = id == "amp.american-clean" ? 500.0 : 750.0;
+        for (const auto& [knob, hz] : {std::pair{"bass", 120.0}, {"mid", midHz}, {"treble", 3000.0}})
         {
             // A rede Top Boost não tem Middle.
             if (id == "amp.chime-30" && std::string(knob) == "mid") continue;
@@ -223,7 +225,9 @@ void testToneControlsThroughPowerAmp(const GearLibrary& library)
             // qualquer posição. Com guitarra, os knobs têm o alcance medido em
             // docs/canais-amps.md.
             const double loud = id == "amp.modern-hi-gain" ? 0.3 : 0.5;
-            if (brit) check(swingAt(0.12f) > loud, id + ": " + knob + " ainda age com som forte");
+            // O pré do 200 entra 2,6 vezes mais alto: o mesmo aperto pede um tom menor.
+            const float loudLevel = id == "amp.brit-200" ? 0.12f / 2.6f : 0.12f;
+            if (brit) check(swingAt(loudLevel) > loud, id + ": " + knob + " ainda age com som forte");
             const double swing = swingAt(id == "amp.modern-hi-gain" ? 0.003f : brit ? 0.01f : 0.12f);
             check(swing > 2.1, id + " varia mais de 2,1 dB em " + knob + " depois da potencia");
         }

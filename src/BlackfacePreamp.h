@@ -13,6 +13,11 @@
 // reverb: 3,3M com 10 pF em volta seguram o sinal antes dela. O resultado são
 // uns 8 dB a mais, que fazem a potência quebrar antes. O tremolo e o reverb do
 // original não estão aqui: há pedais para os dois.
+//
+// CURSO DE MIDDLE E TREBLE (parâmetro taper, fora do painel)
+// 1 é o curso linear, em que o meio do knob é o meio do efeito. 0 é a curva
+// logarítmica de antes, que quase não agia até a metade e disparava no fim:
+// presets antigos não têm o parâmetro e abrem com ela, iguais ao que eram.
 class BlackfacePreamp : public OversampledModule
 {
 public:
@@ -27,6 +32,7 @@ public:
 private:
     float processSample(float input);
     double vibratoSample(double plate);
+    bool linearTone() const { return m_parameters[6].value() >= 0.5f; }
 
     AmpToneNetwork m_tone;
     IronheartTriodeStage m_first, m_second, m_third;
