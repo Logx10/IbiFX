@@ -143,10 +143,11 @@ bool recipeSets(const Preset::ModuleState& state, const std::string& parameterId
 void addStomps(std::vector<GearModel>& models)
 {
     models.push_back(gear("stomp.gate", "Noise Gate", GearCategory::Stomp, "Dynamics",
-        "Supressor com detector rápido e VCA. Release ajusta a queda do sinal abaixo do limiar.",
-        {module("NoiseGate", {{"threshold", 0.005f}, {"release", 0.15f}})}));
+        "Silencia o ruído entre as notas. Suba o Threshold até o ruído sumir com as cordas abafadas; Release é o tempo para fechar.",
+        {module("NoiseGate", {{"threshold", 0.03f}, {"release", 0.406f}, {"voice", 1.0f}})}));
     // A faixa total do parâmetro vai até 0.3 para casos extremos, mas esse
-    // painel concentra o knob nos níveis baixos usados por uma DI passiva.
+    // painel concentra o knob nos níveis baixos usados por uma DI passiva. Com
+    // voice = 1 os dois valores são posições do botão (ver NoiseGate.h).
     models.back().controls = {control("Threshold", 0, "threshold", 0.0f, 0.05f),
                               control("Release", 0, "release", 0.01f, 1.0f)};
 
@@ -236,7 +237,7 @@ void addStomps(std::vector<GearModel>& models)
     // O seletor do DS-2 troca o caminho antes do ganho e a rede de saída.
     models.push_back(gear("stomp.orange-turbo", "Orange Turbo", GearCategory::Stomp, "Distortion",
         "Distorção de diodos com Tone ativo e dois modos Turbo. O modo II realça os médios.",
-        {module("OrangeTurbo", {{"distortion", 0.5f}, {"tone", 0.5f}, {"level", 0.25f}, {"mode", 1.0f}})}));
+        {module("OrangeTurbo", {{"distortion", 0.8f}, {"tone", 0.5f}, {"level", 0.25f}, {"mode", 1.0f}, {"taper", 1.0f}})}));
     models.back().controls = {control("Dist", 0, "distortion", 0.0f, 1.0f),
                               control("Tone", 0, "tone", 0.0f, 1.0f),
                               control("Level", 0, "level", 0.0f, 1.0f),
@@ -251,8 +252,8 @@ void addStomps(std::vector<GearModel>& models)
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
 
     models.push_back(gear("stomp.bakersfield-fuzz", "Bakersfield Fuzz", GearCategory::Stomp, "Fuzz",
-        "Fuzz de silício dos anos 60. Depth mistura as saídas dos dois transistores em oposição de fase.",
-        {module("BakersfieldFuzz", {{"voice", 1.0f}})}));
+        "Fuzz dos anos 60, áspero e cortante: a nota estoura no ataque e some rápido. Depth muda o corpo e o brilho.",
+        {module("BakersfieldFuzz", {{"depth", 0.5f}, {"volume", 0.5f}, {"voice", 2.0f}})}));
     models.back().controls = {control("Depth", 0, "depth", 0.0f, 1.0f),
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
 

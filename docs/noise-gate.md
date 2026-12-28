@@ -1,16 +1,20 @@
 # Noise Gate: preservar sustain e reduzir chiado
 
-Posicione **Noise Gate antes da distorção/amp**. Ajuste Threshold começando
-baixo, subindo só até controlar o ruído com as cordas abafadas. Se as notas
-fracas não abrem o gate, abaixe o Threshold: Release não altera o nível
-necessário para reconhecer uma nota.
+Posicione **Noise Gate antes da distorção/amp**. Depois de um fuzz ou drive o
+ruído já está alto demais para separar da nota.
 
-Release é um tempo: **0,1 segundo = 100 ms**. Quanto maior, mais lentamente
-o gate atenua a cauda. Na skin do pedal, o tooltip agora mostra milissegundos
-em vez de uma escala normalizada de 0 a 10. A faixa de 10 a 1000 ms e os
-valores dos presets existentes foram preservados. Para testar bends,
-comece em 150–300 ms e ajuste ouvindo o resultado; esses valores não são uma
-calibração para sua guitarra.
+1. Abafe as cordas e suba o Threshold até o ruído sumir.
+2. Toque uma nota longa. Se ela morrer cedo, abaixe um pouco o Threshold.
+3. Release é o tempo para fechar: baixo para base cortada, alto para solo.
+
+De fábrica, Threshold no 6 cala ruído de até −50 dBFS na entrada. Nos dois botões o
+painel mostra de 0 a 10. Threshold vai de −70 a −15 dBFS de pico, e Release de 10 a
+1000 ms, com 100 ms no meio. Threshold no zero desliga o gate.
+
+Pedal inserido antes desta versão, ou salvo em preset, continua com o gate antigo.
+Para usar o novo, coloque o pedal de novo na cadeia. O texto abaixo é o histórico
+do gate antigo; o novo está em
+[Revisão dos pedais](plano-revisao-pedais.md#noise-gate).
 
 ## Correção do corte de notas
 

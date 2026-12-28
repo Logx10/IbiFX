@@ -1128,6 +1128,62 @@ void testFuzzSustainVoices()
     }
 }
 
+// Voz 2 do Bakersfield: transistor quase em corte. A nota fraca quase nao ganha, a media
+// dispara e a forte satura, em qualquer taxa.
+void testBakersfieldStarvedVoice()
+{
+    std::cout << "voz 2 do Bakersfield: corta a nota fraca e estoura no ataque\n";
+    const GearLibrary library;
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto run = [&](float amplitude, float depth, int block) {
+            ModuleChain chain;
+            preset::apply(library.buildSignalChain({"stomp.bakersfield-fuzz"}, "Fuzz"), chain);
+            chain.moduleAt(0).findParameter("depth")->setValue(depth);
+            WavFile input;
+            input.sampleRate = rate;
+            auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = amplitude * static_cast<float>(std::sin(6.283185307179586 * 392.0 * n / rate));
+            return offline::processFile(input, chain, block).channels.front();
+        };
+        const auto gain = [&](float amplitude, float depth) {
+            const auto samples = run(amplitude, depth, 128);
+            double energy = 0.0;
+            for (std::size_t n = samples.size() / 2; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+            return 10.0 * std::log10(4.0 * energy / samples.size()) - 20.0 * std::log10(amplitude);
+        };
+        const double weak = gain(0.001f, 0.5f), middle = gain(0.063f, 0.5f), strong = gain(0.5f, 0.5f);
+        check(std::abs(weak - 9.7) < 1.5, "ganho em sinal fraco acompanha a medida");
+        check(middle > weak + 5.0 && strong < middle - 8.0, "a nota media dispara e a forte satura");
+        check(run(0.25f, 0.3f, 128) == run(0.25f, 0.3f, 64), "a voz independe do tamanho do bloco");
+    }
+}
+
+// Curso novo do Dist: no meio o pedal ainda distorce pouco, e a forca fica para o fim.
+void testOrangeTurboGradualTravel()
+{
+    std::cout << "Orange Turbo: Dist gradual\n";
+    const GearLibrary library;
+    const auto level = [&](float at, float taper) {
+        ModuleChain chain;
+        preset::apply(library.buildSignalChain({"stomp.orange-turbo"}, "Turbo"), chain);
+        chain.moduleAt(0).findParameter("distortion")->setValue(at);
+        chain.moduleAt(0).findParameter("taper")->setValue(taper);
+        WavFile input;
+        input.sampleRate = 48000.0;
+        auto& signal = input.channels.emplace_back(9600);
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = 0.0001f * static_cast<float>(std::sin(6.283185307179586 * 1000.0 * n / 48000.0));
+        const auto samples = offline::processFile(input, chain, 128).channels.front();
+        double energy = 0.0;
+        for (std::size_t n = 4800; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 10.0 * std::log10(energy);
+    };
+    check(level(0.5f, 1.0f) < level(0.5f, 0.0f) - 8.0, "no meio do curso ha bem menos ganho que antes");
+    check(level(1.0f, 1.0f) - level(0.5f, 1.0f) > 2.0 * (level(0.5f, 1.0f) - level(0.0f, 1.0f)), "a segunda metade guarda a forca");
+}
+
 // A voz nova so vale para pedal novo: sem o parametro, o preset abre com o som de antes.
 void testPedalVoicingIsOptInForSavedPresets()
 {
@@ -1135,7 +1191,8 @@ void testPedalVoicingIsOptInForSavedPresets()
     const GearLibrary library;
     struct Case { const char* id; std::size_t module; const char* key; float voice; double minimumDb; };
     for (const Case& item : {Case{"stomp.round-fuzz", 0, "voice", 2.0f, 9.9}, Case{"stomp.green-siberian", 0, "voice", 2.0f, 11.0},
-                             Case{"stomp.bakersfield-fuzz", 0, "voice", 1.0f, 15.9}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.bakersfield-fuzz", 0, "voice", 2.0f, 15.9}, Case{"stomp.gate", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.orange-turbo", 0, "taper", 1.0f, -100.0}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.black-rodent", 1, "taper", 1.0f, -100.0}})
     {
         const std::string label = item.id;
@@ -1159,7 +1216,7 @@ void testPedalVoicingIsOptInForSavedPresets()
         const auto old = run(current);
         check(fresh.first == item.voice && old.first == 0.0f, label + ": pedal novo guarda a voz e preset antigo fica sem ela");
         check(fresh.second - old.second > item.minimumDb, label + ": a voz nova sobe o volume");
-        if (label != "stomp.black-rodent")
+        if (item.minimumDb > 0.0)
             check(fresh.second > 20.0 * std::log10(0.1 / std::numbers::sqrt2), label + ": no ajuste de fabrica sai mais alto que a entrada");
     }
 }
@@ -1499,6 +1556,7 @@ void testBakersfieldFuzzCircuitAndPresetMigration()
     const auto run = [&](double rate, int block, double hz, float peak, float depth) {
         preset::apply(recipe, chain);
         chain.moduleAt(0).findParameter("depth")->setValue(depth);
+        chain.moduleAt(0).findParameter("voice")->setValue(1.0f);
         WavFile input;
         input.sampleRate = rate;
         auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
@@ -2231,6 +2289,8 @@ int main()
     testBlackRodentDriveFollowsFeedbackNetwork();
     testPedalVoicingIsOptInForSavedPresets();
     testFuzzSustainVoices();
+    testBakersfieldStarvedVoice();
+    testOrangeTurboGradualTravel();
     testOrangeTurboModesAndPresetMigration();
     testYellowDriveCircuitAndPresetMigration();
     testCleanBoostHeadroomAndPresetMigration();

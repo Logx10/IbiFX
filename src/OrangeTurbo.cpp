@@ -60,6 +60,7 @@ OrangeTurbo::OrangeTurbo()
     m_parameters.emplace_back("tone", "Tone", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("level", "Level", 0.0f, 1.0f, 0.25f);
     m_parameters.emplace_back("mode", "Turbo", 0.0f, 1.0f, 1.0f);
+    m_parameters.emplace_back("taper", "Dist Taper", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o curso de antes
     siliconCurve();
     prepare(48000.0, 0);
 }
@@ -172,6 +173,10 @@ void OrangeTurbo::reset()
 
 void OrangeTurbo::updateDistortion(float value)
 {
+    // Curso por medição (docs/plano-revisao-pedais.md): a distorção cresce devagar até o
+    // meio e guarda a força para o fim. No curso antigo, o 2 já era quase tudo.
+    m_gradual = gradual();
+    if (m_gradual) value = 0.10f + 0.15f * value + 0.45f * value * value * value * value * value;
     const double resistance = 1000.0 + 250000.0 * std::expm1(std::log(81.0) * value) / 80.0;
     m_feedbackGain = resistance / 1000.0;
     const double rate = m_rate * m_oversampler.factor();
@@ -223,7 +228,7 @@ void OrangeTurbo::process(std::vector<float>& buffer)
 
     for (float& sample : buffer)
     {
-        if (m_distortion.isSmoothing()) updateDistortion(m_distortion.nextValue());
+        if (m_distortion.isSmoothing() || gradual() != m_gradual) updateDistortion(m_distortion.nextValue());
         if (m_tone.isSmoothing()) updateTone(m_tone.nextValue());
         const double mode = m_mode.nextValue();
         const double drive = m_oversampler.process(std::isfinite(sample) ? sample : 0.0f,

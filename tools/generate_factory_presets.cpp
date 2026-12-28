@@ -302,6 +302,7 @@ int main()
                                             "Puppets Thrash Rhythm");
     set(puppets, "stomp.gate", 0, "threshold", 0.012f);
     set(puppets, "stomp.gate", 0, "release", 0.08f);
+    set(puppets, "stomp.gate", 0, "voice", 0.0f);  // afinado com o gate de antes
     set(puppets, "amp.modern-hi-gain", 2, "gain", 0.334f);
     set(puppets, "amp.modern-hi-gain", 3, "bass", 0.55f);
     set(puppets, "amp.modern-hi-gain", 3, "mid", 0.42f);
@@ -332,6 +333,7 @@ int main()
     set(spirit, "stomp.orange-turbo", 0, "tone", 0.40f);
     set(spirit, "stomp.orange-turbo", 0, "level", 0.45f);
     set(spirit, "stomp.orange-turbo", 0, "mode", 0.0f);
+    set(spirit, "stomp.orange-turbo", 0, "taper", 0.0f);  // Dist no curso de antes
     set(spirit, "amp.brit-200", 2, "gain", 0.35f);
     set(spirit, "amp.brit-200", 2, "voice", 0.0f);
     set(spirit, "amp.brit-200", 3, "bass", 0.55f);
@@ -355,6 +357,8 @@ int main()
                                              "rack.studio-compressor", "rack.maximizer"},
                                             "Sandman Dual Amp");
     set(sandman, "stomp.gate", 0, "threshold", 0.010f);
+    set(sandman, "stomp.gate", 0, "release", 0.15f);
+    set(sandman, "stomp.gate", 0, "voice", 0.0f);
     set(sandman, "route.split", 0, "pan", -0.35f);
     set(sandman, "route.split", 0, "level", 0.75f);
     set(sandman, "route.branch", 0, "pan", 0.35f);

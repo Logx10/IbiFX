@@ -218,6 +218,9 @@ export function parameterText(control: GearParameter, value: number) {
     const steps = Math.round(value);
     return steps === 0 ? 'Original' : `${steps > 0 ? '+' : '−'}${Math.abs(steps)} ${Math.abs(steps) === 1 ? 'semitom' : 'semitons'}`;
   }
+  // No Noise Gate os dois valores são posições do botão: mostra de 0 a 10.
+  if ((control.id === 'threshold' && control.min === 0 && control.max < 0.06) || (control.id === 'release' && control.max === 1))
+    return (10 * (value - control.min) / (control.max - control.min)).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   return control.choices?.[Math.round(value - control.min)]
     ?? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(value);
 }

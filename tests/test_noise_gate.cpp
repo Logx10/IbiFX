@@ -184,8 +184,53 @@ void testBendWithAmplitudeBeatingKeepsSustain()
 }
 }
 
+// Voz 1: posicoes do painel. Threshold no 6 e Release no 4 sao os valores de fabrica.
+void testGatedVoiceSilencesRealNoise()
+{
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto render = [&](const std::vector<float>& input, float threshold, float release, int blockSize) {
+            NoiseGate gate;
+            gate.findParameter("voice")->setValue(1.0f);
+            gate.setThreshold(0.05f * threshold);
+            gate.setRelease(0.01f + 0.99f * release);
+            gate.prepare(rate, blockSize);
+            std::vector<float> output;
+            for (std::size_t start = 0; start < input.size(); start += blockSize)
+            {
+                std::vector<float> block(input.begin() + start, input.begin() + std::min(input.size(), start + blockSize));
+                gate.process(block);
+                output.insert(output.end(), block.begin(), block.end());
+            }
+            return output;
+        };
+
+        // Nota, pausa so com zumbido de -50 dBFS RMS, e a nota de novo.
+        auto input = tone(rate, 220.0, 0.1f, 0.3);
+        for (const auto& part : {tone(rate, 120.0, 0.0045f, 0.5), tone(rate, 220.0, 0.1f, 0.3)})
+            input.insert(input.end(), part.begin(), part.end());
+        const auto at = [&](double seconds) { return static_cast<std::size_t>(seconds * rate); };
+        const auto output = render(input, 0.6f, 0.4f, 128);
+        check(gain(input, output, at(0.05), at(0.3)) > 0.9999, "a nota passa inteira");
+        check(gain(input, output, at(0.45), at(0.8)) == 0.0, "o ruido some por completo 150 ms depois da nota");
+        check(gain(input, output, at(0.8), at(0.81)) > 0.95, "o ataque seguinte abre logo");
+        check(output == render(input, 0.6f, 0.4f, 64), "o fechamento independe do bloco");
+        check(render(input, 0.0f, 0.4f, 128) == input, "Threshold no minimo desliga o gate");
+
+        const auto slow = render(input, 0.6f, 0.8f, 128);
+        check(gain(input, slow, at(0.4), at(0.45)) > 10.0 * gain(input, output, at(0.4), at(0.45)), "Release alto alonga a saida");
+        const auto low = render(input, 0.2f, 0.4f, 128);
+        check(gain(input, low, at(0.45), at(0.8)) > 0.99, "Threshold abaixo do ruido nao corta nada");
+
+        // Corda grave pouco acima do limiar (o detector tira 6 dB de 41 Hz): ele segura entre os ciclos.
+        const auto bass = tone(rate, 41.0, 0.035f, 0.5);
+        check(gain(bass, render(bass, 0.6f, 0.0f, 128), at(0.1), at(0.5)) > 0.999, "corda grave nao treme com Release minimo");
+    }
+}
+
 int main()
 {
+    testGatedVoiceSilencesRealNoise();
     testSilenceResetAndSettings();
     testFastAttackAndWeakNotes();
     testDecayFollowsTheCapacitor();

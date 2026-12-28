@@ -688,7 +688,33 @@ Os dois passam a sair de fábrica com `voice` = 2. O valor 1 continua como está
 | Green Siberian, dinâmica com Sustain em 5 (referência: 4,6 dB) | 7,6 dB | 4,7 dB |
 | Round Fuzz, dinâmica com Fuzz em 5 (referência: 15,7 dB) | 20,8 dB | 16,4 dB |
 
-Pendente: a dinâmica do Bakersfield (a referência corta as notas fracas) e o curso do Dist no Orange Turbo. Falta a audição com guitarra.
+### Terceiro ajuste: Bakersfield Fuzz e Orange Turbo
+
+- Bakersfield Fuzz, `voice` = 2: por decisão do projeto, passa a seguir a referência. Ela é um transistor quase em corte, sem memória: a nota fraca quase não ganha (9,7 dB), a média dispara (18 dB) e a forte satura. A voz usa dois passa-altas, uma curva exponencial com joelho macio, um passa-alta e um passa-baixa de saída, ajustados aos harmônicos de 56 tons por posição do Depth. Depth e Volume de fábrica ficam em 0,5. As vozes 0 e 1 mantêm o circuito de silício do esquema.
+- Orange Turbo, `taper` = 1: o Dist cresce devagar até o meio e guarda a força para o fim, nos dois modos. O fim do curso novo equivale a 7 no antigo. O Dist de fábrica vai para 0,8. O timbre continua o do DS-2; a referência é um DS-1.
+
+| Dentro do amp limpo, mesmos botões | Antes | Agora |
+| --- | ---: | ---: |
+| Bakersfield, diferença até a referência, Depth em 0, 5 e 10 | 4,3, 5,5 e 4,9 dB | 0,8, 0,7 e 0,7 dB |
+| Orange Turbo, idem, Dist em 2,5, 5, 7,5 e 10 | 2,5, 3,1, 4,0 e 4,6 dB | 2,4, 2,4, 2,5 e 3,1 dB |
+
+### Noise Gate
+
+O gate foi testado com a DI somada a zumbido de 60 Hz e chiado. Três defeitos explicam por que ele parecia não funcionar:
+
+1. Só fechava com o pico do ruído uns 8 dB abaixo do Threshold. No ajuste de fábrica, um ruído de −50 dBFS RMS não era cortado.
+2. O Threshold era linear em amplitude: quase todos os ruídos de guitarra cabiam no primeiro décimo do botão.
+3. O fechamento era lento. Com Release em 0,5 não havia tempo de fechar entre as frases.
+
+A voz 1 (`voice` = 1) segura o pico por 25 ms, abre no Threshold, fecha 4 dB abaixo e cai em linha reta em dB até o silêncio total. O detector ouve de 72 Hz a 3 kHz. Os dois botões viram posições: Threshold de −70 a −15 dBFS de pico e Release de 10 a 1000 ms para cair 60 dB, por igual no curso. De fábrica, Threshold no 6 e Release no 4 (63 ms). O painel mostra de 0 a 10.
+
+| Ruído de −50 dBFS na entrada, ajuste de fábrica | Antes | Agora |
+| --- | ---: | ---: |
+| Corte do ruído na pausa, só o gate | 0 dB | silêncio total |
+| Ruído na pausa depois do Modern Hi-Gain (sem gate: −34 dBFS) | −34 dBFS | silêncio total |
+| Perda na nota forte | 0 dB | 0 dB |
+
+Falta a audição com guitarra.
 
 ## Critério para concluir cada rodada
 

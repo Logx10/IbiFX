@@ -26,7 +26,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Round Fuzz | `stomp.round-fuzz` | Dallas-Arbiter Fuzz Face de germânio, com dois AC128 | Fuzz, Level, Bias |
 | Orange Turbo | `stomp.orange-turbo` | Boss DS-2 Turbo Distortion, placa ET 7510952000 | Dist, Tone, Level, Turbo I/II |
 | Green Siberian | `stomp.green-siberian` | Sovtek Big Muff Pi V7C “Green Russian” Tall Font, com clipagem de diodos em dois estágios e Tone passivo | Sustain, Tone, Volume |
-| Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzz-Rite de silício. Depth mistura as saídas em oposição de fase dos dois estágios de emissor comum | Depth, Volume |
+| Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzz-Rite. Depth mistura as saídas em oposição de fase dos dois estágios de emissor comum | Depth, Volume |
 | Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante); mesmo módulo do Blue Chorus, com BBD de 1.024 estágios e LFO triangular | Rate, Depth, Mix |
 | Chapel Reverb | `stomp.chapel-reverb` | Electro-Harmonix Holy Grail, modo hall (By the Way, Stadium Arcadium); FDN de oito linhas com RT60 de 0,4 a 4 s | Decay, Damping, Mix |
 | Chrome Wah | `stomp.chrome-wah` | Ibanez WH-10 (rig do John Frusciante): sinal seco mais passa-banda, Depth de +6 a +12 dB, faixas de guitarra e baixo | Pedal, Depth, Range |

@@ -978,3 +978,13 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do catálogo e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Noise Gate novo, Bakersfield Fuzz e Orange Turbo
+
+- Noise Gate: voz nova, com limiar de abrir e de fechar e silêncio total na pausa. O antigo não cortava ruído de −50 dBFS no ajuste de fábrica. Threshold e Release agora usam o curso todo do botão.
+- Bakersfield Fuzz: voz 2, que corta a nota fraca como a referência. A diferença caiu de até 5,5 para até 0,8 dB dentro do amp.
+- Orange Turbo: o Dist cresce devagar até o meio.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#noise-gate) e uso em [Noise Gate](noise-gate.md).
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes do catálogo e do gate, e `tsc`. Falta a audição com guitarra.
