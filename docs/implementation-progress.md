@@ -970,3 +970,11 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Números e pendências em [Revisão dos pedais](plano-revisao-pedais.md#volume-dos-fuzzes-e-voz-do-black-rodent).
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do catálogo e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Mais sustain no Round Fuzz e no Green Siberian
+
+- Round Fuzz: voz 2, com a entrada 5 dB mais forte.
+- Green Siberian: voz 2, com até 19 dB a mais no Sustain e o grave saturando junto com o resto. A diferença até a referência, com o pedal sozinho, caiu de 2,9 para 1,0 dB no meio do curso.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do catálogo e `tsc`. Falta a audição com guitarra.

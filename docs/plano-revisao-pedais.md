@@ -675,7 +675,20 @@ A voz nova do Black Rodent segue a medição, não o esquema. A rede do esquema 
 
 As três primeiras linhas são a diferença de timbre até a referência. Com Volume no máximo e sinal muito forte, os fuzzes agora passam de 0 dBFS, como os drives já passavam; quem limita é o amp ou o fim da cadeia.
 
-Pendente: mais ganho no Round Fuzz, mais sustain no Green Siberian, a dinâmica do Bakersfield (a referência corta as notas fracas) e o curso do Dist no Orange Turbo. Falta a audição com guitarra.
+### Segundo ajuste: Round Fuzz e Green Siberian
+
+Os dois passam a sair de fábrica com `voice` = 2. O valor 1 continua como está na tabela acima.
+
+- Round Fuzz: a entrada fica 5 dB mais forte. A nota sustenta mais e o Fuzz satura mais cedo no curso.
+- Green Siberian: o Sustain ganha até 19 dB a mais entre 2,5 e 7,5. Só o ganho piorava o som, porque o grave passava limpo pelos 47 nF em série com os diodos. Nessa voz a malha leva 1 µF, como nos Muffs americanos. O Sustain de fábrica vai de 2,9 para 5, e o Tone continua o do Tall Font.
+
+| Pedal sozinho, mesma DI e mesmos botões | Antes | Agora |
+| --- | ---: | ---: |
+| Green Siberian, diferença até a referência, Sustain em 5 e 10 | 2,9 e 3,8 dB | 1,0 e 1,3 dB |
+| Green Siberian, dinâmica com Sustain em 5 (referência: 4,6 dB) | 7,6 dB | 4,7 dB |
+| Round Fuzz, dinâmica com Fuzz em 5 (referência: 15,7 dB) | 20,8 dB | 16,4 dB |
+
+Pendente: a dinâmica do Bakersfield (a referência corta as notas fracas) e o curso do Dist no Orange Turbo. Falta a audição com guitarra.
 
 ## Critério para concluir cada rodada
 

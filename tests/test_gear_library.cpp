@@ -1093,15 +1093,50 @@ void testBlackRodentDriveFollowsFeedbackNetwork()
     }
 }
 
+// Voz 2: o Round Fuzz recebe a guitarra 5 dB mais forte, e o Green Siberian segura a
+// nota fraca e satura o grave junto com o medio.
+void testFuzzSustainVoices()
+{
+    std::cout << "voz 2 do Round Fuzz e do Green Siberian: mais sustain\n";
+    const GearLibrary library;
+    const auto level = [&](const char* id, const char* gain, float position, float voice, double hz, float amplitude) {
+        ModuleChain chain;
+        preset::apply(library.buildSignalChain({id}, "Fuzz"), chain);
+        chain.moduleAt(0).findParameter(gain)->setValue(position);
+        chain.moduleAt(0).findParameter("voice")->setValue(voice);
+        WavFile input;
+        input.sampleRate = 48000.0;
+        auto& signal = input.channels.emplace_back(24000);
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = amplitude * static_cast<float>(std::sin(6.283185307179586 * hz * n / 48000.0));
+        const auto samples = offline::processFile(input, chain, 128).channels.front();
+        double energy = 0.0;
+        for (std::size_t n = 12000; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 10.0 * std::log10(energy / 12000.0);
+    };
+    for (float at : {0.0f, 0.5f, 1.0f})
+        checkClose(static_cast<float>(level("stomp.round-fuzz", "fuzz", at, 2.0f, 330.0, 0.01f)),
+                   static_cast<float>(level("stomp.round-fuzz", "fuzz", at, 1.0f, 330.0, 0.0178f)), "Round Fuzz: entrada 5 dB mais forte");
+    const auto muff = [&](float at, float voice, double hz, float amplitude) { return level("stomp.green-siberian", "sustain", at, voice, hz, amplitude); };
+    for (float at : {0.5f, 1.0f})
+    {
+        const double drop = muff(at, 2.0f, 330.0, 0.25f) - muff(at, 2.0f, 330.0, 0.001f);
+        check(drop < 2.5 && drop < muff(at, 1.0f, 330.0, 0.25f) - muff(at, 1.0f, 330.0, 0.001f) - 1.0,
+              "Green Siberian: a nota 48 dB mais fraca sai quase no mesmo volume");
+        check(muff(at, 2.0f, 98.0, 0.4f) - muff(at, 2.0f, 392.0, 0.4f) < 4.0
+              && muff(at, 1.0f, 98.0, 0.4f) - muff(at, 1.0f, 392.0, 0.4f) > 5.0, "Green Siberian: o grave satura junto com o medio");
+    }
+}
+
 // A voz nova so vale para pedal novo: sem o parametro, o preset abre com o som de antes.
 void testPedalVoicingIsOptInForSavedPresets()
 {
     std::cout << "volume novo dos fuzzes e voz nova do Black Rodent nao mudam presets salvos\n";
     const GearLibrary library;
-    struct Case { const char* id; std::size_t module; const char* key; double minimumDb; };
-    for (const Case& item : {Case{"stomp.round-fuzz", 0, "voice", 9.9}, Case{"stomp.green-siberian", 0, "voice", 12.4},
-                             Case{"stomp.bakersfield-fuzz", 0, "voice", 15.9}, Case{"stomp.black-rodent", 0, "voice", -100.0},
-                             Case{"stomp.black-rodent", 1, "taper", -100.0}})
+    struct Case { const char* id; std::size_t module; const char* key; float voice; double minimumDb; };
+    for (const Case& item : {Case{"stomp.round-fuzz", 0, "voice", 2.0f, 9.9}, Case{"stomp.green-siberian", 0, "voice", 2.0f, 11.0},
+                             Case{"stomp.bakersfield-fuzz", 0, "voice", 1.0f, 15.9}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.black-rodent", 1, "taper", 1.0f, -100.0}})
     {
         const std::string label = item.id;
         auto current = library.buildSignalChain({item.id}, "Voz");
@@ -1122,7 +1157,7 @@ void testPedalVoicingIsOptInForSavedPresets()
         const auto fresh = run(current);
         std::erase_if(current.modules[item.module].parameters, [&](const auto& parameter) { return parameter.first == item.key; });
         const auto old = run(current);
-        check(fresh.first == 1.0f && old.first == 0.0f, label + ": pedal novo guarda a voz e preset antigo fica sem ela");
+        check(fresh.first == item.voice && old.first == 0.0f, label + ": pedal novo guarda a voz e preset antigo fica sem ela");
         check(fresh.second - old.second > item.minimumDb, label + ": a voz nova sobe o volume");
         if (label != "stomp.black-rodent")
             check(fresh.second > 20.0 * std::log10(0.1 / std::numbers::sqrt2), label + ": no ajuste de fabrica sai mais alto que a entrada");
@@ -1971,6 +2006,7 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
             const float value = knob.label == "Fuzz" ? knob.minValue : knob.maxValue;
             chain.moduleAt(knob.moduleOffset).findParameter(knob.parameterId)->setValue(value);
         }
+        if (voice > chain.moduleAt(0).findParameter("voice")->maxValue()) voice = 1.0f;
         chain.moduleAt(0).findParameter("voice")->setValue(voice);
 
         WavFile input;
@@ -1997,7 +2033,7 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
     {
         // A voz nova passa da escala no Volume maximo, como os drives: quem limita e o
         // amp ou o fim da cadeia. O teto e a excursao que a bateria de 9 V permite.
-        for (const auto& [voice, ceiling] : {std::pair{0.0f, 1.0f}, std::pair{1.0f, 4.5f}})
+        for (const auto& [voice, ceiling] : {std::pair{0.0f, 1.0f}, std::pair{1.0f, 4.5f}, std::pair{2.0f, 4.5f}})
         {
             const auto output = signal(id, 0.9f, {82.0, 330.0, 880.0, 1600.0, 3200.0, 6400.0}, voice);
             const auto& samples = output.channels.front();
@@ -2194,6 +2230,7 @@ int main()
     testBlackRodentFilterFollowsRatCircuit();
     testBlackRodentDriveFollowsFeedbackNetwork();
     testPedalVoicingIsOptInForSavedPresets();
+    testFuzzSustainVoices();
     testOrangeTurboModesAndPresetMigration();
     testYellowDriveCircuitAndPresetMigration();
     testCleanBoostHeadroomAndPresetMigration();

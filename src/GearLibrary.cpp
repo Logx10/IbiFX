@@ -221,7 +221,7 @@ void addStomps(std::vector<GearModel>& models)
 
     models.push_back(gear("stomp.round-fuzz", "Round Fuzz", GearCategory::Stomp, "Fuzz",
         "Fuzz de dois transistores de germânio com realimentação e Bias ajustável.",
-        {module("RoundFuzz", {{"level", 0.6f}, {"voice", 1.0f}})}));
+        {module("RoundFuzz", {{"level", 0.6f}, {"voice", 2.0f}})}));
     models.back().controls = {control("Fuzz", 0, "fuzz", 0.0f, 1.0f),
                               control("Level", 0, "level", 0.0f, 1.0f),
                               control("Bias", 0, "bias", 0.0f, 1.0f)};
@@ -245,7 +245,7 @@ void addStomps(std::vector<GearModel>& models)
 
     models.push_back(gear("stomp.green-siberian", "Green Siberian", GearCategory::Stomp, "Fuzz",
         "Fuzz russo Tall Font com duas malhas de diodos e Tone passivo entre graves e agudos.",
-        {module("GreenSiberian", {{"voice", 1.0f}})}));
+        {module("GreenSiberian", {{"sustain", 0.5f}, {"voice", 2.0f}})}));
     models.back().controls = {control("Sustain", 0, "sustain", 0.0f, 1.0f),
                               control("Tone", 0, "tone", 0.0f, 1.0f),
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
