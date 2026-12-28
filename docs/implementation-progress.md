@@ -929,3 +929,13 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Os 18 presets do repositório saem iguais, amostra por amostra.
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Carga do falante no Chime 30, e Brilliant ajustado
+
+- O PowerAmp ganhou o parâmetro interno `load`: a curva de impedância do falante depois da distorção. Só o Chime 30 usa. Zero, o padrão, é a saída de antes.
+- Brilliant: o volume passou a sentir a carga da mistura e perdeu o capacitor de brilho, que é do Top Boost. Com o Gain no máximo, a distância até a referência caiu de 4,1 para 0,9 dB.
+- Top Boost e Normal usam a mesma potência e tiveram a voz refeita: ficaram entre 0,3 e 1,1 dB.
+- De fábrica, 1,7 dB mais baixo que no primeiro ajuste, com o mesmo Output.
+- Presets salvos com as vozes 0 e 1 continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes dos canais e da potência, e `tsc`. Falta a audição com guitarra.

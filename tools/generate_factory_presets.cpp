@@ -239,6 +239,7 @@ int main()
     // Bass contido e a potência no limite da quebra.
     set(streets, "amp.chime-30", 2, "gain", 0.31f);
     set(streets, "amp.chime-30", 2, "voice", 0.0f);  // afinado com a voz de antes
+    set(streets, "amp.chime-30", 5, "load", 0.0f);
     set(streets, "amp.chime-30", 3, "bass", 0.35f);
     set(streets, "amp.chime-30", 3, "treble", 0.50f);
     set(streets, "amp.chime-30", 6, "frequency", 5500.0f);

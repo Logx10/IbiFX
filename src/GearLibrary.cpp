@@ -391,10 +391,10 @@ void addAmps(std::vector<GearModel>& models)
         "Limpo brilhante e cristalino que quebra cedo, com médio-agudo para frente. Normal e Brilliant são os canais sem Top Boost.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kChimeVoice.input}}),
-         module("BritPreamp", {{"gain", 0.45f}, {"circuit", kChimeVoice.circuit}, {"voice", 1.0f}}),
+         module("BritPreamp", {{"gain", 0.45f}, {"circuit", kChimeVoice.circuit}, {"voice", 2.0f}}),
          module("ToneStack", {{"bass", 0.4f}, {"mid", 0.5f}, {"treble", 0.6f}, {"circuit", static_cast<float>(AmpToneNetwork::TopBoost)}}),
          module("Gain", {{"gain", kChimeVoice.powerMaster}}),
-         powerModule(kChimeFeel, {{"drive", kChimeVoice.powerDrive}}),
+         powerModule(kChimeFeel, {{"drive", kChimeVoice.powerDrive}, {"load", 1.0f}}),
          module("LowPass", {{"frequency", 9000.0f}}),
          module("Gain", {{"gain", 2.2f * kChimeVoice.output}})}));
 

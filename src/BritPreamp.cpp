@@ -55,6 +55,17 @@ constexpr double kTweedBodyHz = 400.0, kTweedBodyDb = -4.0, kTweedBodyQ = 0.5, k
 constexpr double kChimeInput = 0.65;
 constexpr double kTopBoostMidHz = 900.0, kTopBoostMidDb = -8.0, kTopBoostMidQ = 0.4;
 constexpr double kTopBoostHighHz = 3500.0, kTopBoostHighDb = 4.0;
+// Voz 2 do Chime 30, para a potência com a carga do falante (PowerAmp, "load").
+// O que a voz 1 fazia antes da distorção para imitar o falante saiu daqui, e o
+// grave do Brilliant chega fraco à potência, como manda o capacitor de 500 pF.
+constexpr double kLoadedTopBoostBright = 180e-12;  // 100 no desenho; medido, age como 180
+constexpr double kLoadedTopBoostLevel = 0.769, kLoadedTopBoostMidHz = 1130.0, kLoadedTopBoostMidDb = -8.0;
+constexpr double kLoadedTopBoostMidQ = 0.25, kLoadedTopBoostHighHz = 3600.0, kLoadedTopBoostHighDb = -6.5;
+constexpr double kLoadedNormalLevel = 23.0, kLoadedNormalLowHz = 498.0, kLoadedNormalLowDb = -7.8, kLoadedNormalMidHz = 336.0;
+constexpr double kLoadedNormalMidDb = 1.7, kLoadedNormalMidQ = 0.93, kLoadedNormalHighHz = 2790.0, kLoadedNormalHighDb = -4.2;
+constexpr double kLoadedMix = 99e3;  // 220k em paralelo com 220k e 1M
+constexpr double kLoadedBrilliantLevel = 53.5, kLoadedBrilliantLowHz = 500.0, kLoadedBrilliantLowDb = -4.5, kLoadedBrilliantMidHz = 618.0;
+constexpr double kLoadedBrilliantMidDb = 1.7, kLoadedBrilliantMidQ = 0.58, kLoadedBrilliantHighHz = 2980.0, kLoadedBrilliantHighDb = -3.7;
 constexpr double kBrit45Input = 1.2, kBrit45Output = 3.0;
 constexpr double kBrit45MidHz = 1100.0, kBrit45MidDb = 3.5, kBrit45MidQ = 0.6, kBrit45AirHz = 3000.0, kBrit45AirDb = 0.0;
 
@@ -359,7 +370,7 @@ BritPreamp::BritPreamp()
                               static_cast<float>(Plexi));
     m_parameters.emplace_back("channel", "Channel", static_cast<float>(Both), static_cast<float>(Normal),
                               static_cast<float>(Both));
-    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: a voz de antes
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 2.0f, 0.0f);  // ausente em presets antigos: a voz de antes
     prepare(48000.0, 0);
 }
 
@@ -388,18 +399,20 @@ int BritPreamp::channelParameter() const
     return std::clamp(static_cast<int>(std::lround(m_parameters[2].value())), 0, 2);
 }
 
-bool BritPreamp::voiced() const
+int BritPreamp::voiceParameter() const
 {
     // O 45 nasceu com a voz dele: não há preset antigo para preservar.
-    if (m_circuit == Brit45) return true;
-    return (m_circuit == Major200 || m_circuit == Tweed59 || m_circuit == Chime30) && m_parameters[3].value() >= 0.5f;
+    if (m_circuit == Brit45) return 1;
+    const int voice = std::clamp(static_cast<int>(std::lround(m_parameters[3].value())), 0, 2);
+    if (m_circuit == Chime30) return voice;
+    return m_circuit == Major200 || m_circuit == Tweed59 ? std::min(voice, 1) : 0;
 }
 
 void BritPreamp::prepareVoice()
 {
-    m_voiced = voiced();
+    m_voiceRevision = voiceParameter();
     m_voice = {};
-    if (!m_voiced) return;
+    if (m_voiceRevision == 0) return;
     const double step = 1.0 / m_sampleRate;
     if (m_circuit == Major200)
     {
@@ -493,19 +506,43 @@ void BritPreamp::reset()
         m_plain[1].volume.prepare({.source = 52e3, .coupling = 500e-12, .pot = 500e3, .bright = 100e-12,
                                    .mixR = 220e3, .leak = 1e6, .gridC = 30e-12}, step, wiper);
         m_topBoostVoice = {};
-        if (m_voiced)
+        m_topBoostLevel = m_voiceRevision == 2 ? kLoadedTopBoostLevel : 1.0;
+        if (m_voiceRevision == 2)
         {
-            m_topBoostVoice[0].bell(kTopBoostMidHz, kTopBoostMidDb, kTopBoostMidQ, step);
-            m_topBoostVoice[1].shelf(1, kTopBoostHighHz, kTopBoostHighDb, step);
+            m_gainNetwork.prepare({.source = 52e3, .coupling = 500e-12, .pot = 500e3, .bright = kLoadedTopBoostBright,
+                                   .gridC = 100e-12}, step, wiper);
+            m_topBoostVoice[0].bell(kLoadedTopBoostMidHz, kLoadedTopBoostMidDb, kLoadedTopBoostMidQ, step);
+            m_topBoostVoice[1].shelf(1, kLoadedTopBoostHighHz, kLoadedTopBoostHighDb, step);
+            m_plain[0].level = kLoadedNormalLevel;
+            m_plain[0].voice[0].shelf(-1, kLoadedNormalLowHz, kLoadedNormalLowDb, step);
+            m_plain[0].voice[1].bell(kLoadedNormalMidHz, kLoadedNormalMidDb, kLoadedNormalMidQ, step);
+            m_plain[0].voice[2].shelf(1, kLoadedNormalHighHz, kLoadedNormalHighDb, step);
+            // Sem o Top Boost não há capacitor de brilho no volume, e os 220k dos
+            // outros dois canais vão a terra pelos volumes fechados: com o Gain
+            // aberto, essa carga corta mais o grave.
+            m_plain[1].volume.prepare({.source = 52e3, .coupling = 500e-12, .pot = 500e3, .mixR = 220e3, .leak = kLoadedMix,
+                                       .gridC = 30e-12}, step, wiper);
+            m_plain[1].level = kLoadedBrilliantLevel;
+            m_plain[1].voice[0].shelf(-1, kLoadedBrilliantLowHz, kLoadedBrilliantLowDb, step);
+            m_plain[1].voice[1].bell(kLoadedBrilliantMidHz, kLoadedBrilliantMidDb, kLoadedBrilliantMidQ, step);
+            m_plain[1].voice[2].shelf(1, kLoadedBrilliantHighHz, kLoadedBrilliantHighDb, step);
         }
-        m_plain[0].level = kNormalLevel;
-        m_plain[0].voice[0].shelf(-1, kNormalLowHz, kNormalLowDb, step);
-        m_plain[0].voice[1].bell(kNormalMidHz, kNormalMidDb, kNormalMidQ, step);
-        m_plain[0].voice[2].shelf(1, kNormalHighHz, kNormalHighDb, step);
-        m_plain[1].level = kBrilliantLevel;
-        m_plain[1].voice[0].shelf(-1, kBrilliantLowHz, kBrilliantLowDb, step);
-        m_plain[1].voice[1].bell(kBrilliantMidHz, kBrilliantMidDb, kBrilliantMidQ, step);
-        m_plain[1].voice[2].shelf(1, kBrilliantHighHz, kBrilliantHighDb, step);
+        else
+        {
+            if (m_voiceRevision == 1)
+            {
+                m_topBoostVoice[0].bell(kTopBoostMidHz, kTopBoostMidDb, kTopBoostMidQ, step);
+                m_topBoostVoice[1].shelf(1, kTopBoostHighHz, kTopBoostHighDb, step);
+            }
+            m_plain[0].level = kNormalLevel;
+            m_plain[0].voice[0].shelf(-1, kNormalLowHz, kNormalLowDb, step);
+            m_plain[0].voice[1].bell(kNormalMidHz, kNormalMidDb, kNormalMidQ, step);
+            m_plain[0].voice[2].shelf(1, kNormalHighHz, kNormalHighDb, step);
+            m_plain[1].level = kBrilliantLevel;
+            m_plain[1].voice[0].shelf(-1, kBrilliantLowHz, kBrilliantLowDb, step);
+            m_plain[1].voice[1].bell(kBrilliantMidHz, kBrilliantMidDb, kBrilliantMidQ, step);
+            m_plain[1].voice[2].shelf(1, kBrilliantHighHz, kBrilliantHighDb, step);
+        }
     }
     else if (m_circuit == Tweed59 || m_circuit == Brit45)
     {
@@ -552,7 +589,7 @@ double BritPreamp::chimeSample(double plate)
     double mix = 0.0;
     if (m_currentWeights[0] > 0.0f)
     {
-        const double shaped = m_voiced ? m_topBoostVoice[1].process(m_topBoostVoice[0].process(plate)) : plate;
+        const double shaped = m_voiceRevision > 0 ? m_topBoostLevel * m_topBoostVoice[1].process(m_topBoostVoice[0].process(plate)) : plate;
         mix = m_currentWeights[0] * m_second.process(m_gainNetwork.process(shaped, m_second.gridLimit()));
     }
     for (std::size_t k = 0; k < m_plain.size(); ++k)
@@ -596,7 +633,7 @@ void BritPreamp::process(std::vector<float>& buffer)
 {
     // Trocar de amp numa cadeia de mesma forma só muda o parâmetro. As curvas
     // já estão prontas, então isto não aloca.
-    if (circuitParameter() != m_circuit || voiced() != m_voiced) reset();
+    if (circuitParameter() != m_circuit || voiceParameter() != m_voiceRevision) reset();
     setWipers();
     for (float& sample : buffer)
     {
@@ -616,10 +653,10 @@ void BritPreamp::process(std::vector<float>& buffer)
             if (before <= 0.0f && m_currentWeights[k] > 0.0f) wakeChannel(k);
         }
         float input = std::isfinite(sample) ? std::clamp(sample, -20.0f, 20.0f) : 0.0f;
-        if (m_voiced)
+        if (m_voiceRevision > 0)
             input = static_cast<float>(m_voice.input * m_voice.before[1].process(m_voice.before[0].process(input)));
         sample = m_oversampler.process(input, [this](float x) { return static_cast<float>(processSample(x)); });
-        if (m_voiced)
+        if (m_voiceRevision > 0)
             sample = static_cast<float>(m_voice.output * m_voice.after[1].process(m_voice.after[0].process(sample)));
     }
 }

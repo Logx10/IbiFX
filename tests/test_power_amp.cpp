@@ -343,6 +343,45 @@ void testOutputCouplingRemovesDcAndPreservesBass()
     checkClose(legacy.findParameter("coupling")->value(), 0.0f, "preset antigo mantem acoplamento desligado");
 }
 
+// A carga do falante vem depois da curva: o grave cresce até com a potência
+// no teto, e a distorção não muda de lugar.
+void testSpeakerLoadShapesTheOutputAfterTheCurve()
+{
+    const auto run = [](float load, double hertz, float level) {
+        PowerAmp amp;
+        amp.setSag(0.0f);
+        amp.setDrive(2.0f);
+        if (load >= 0.0f) amp.findParameter("load")->setValue(load);
+        amp.prepare(48000.0, 128);
+        amp.reset();
+        std::vector<float> signal(48000);
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = level * static_cast<float>(std::sin(6.283185307179586 * hertz * static_cast<double>(n) / 48000.0));
+        amp.process(signal);
+        return signal;
+    };
+    const auto fundamental = [](const std::vector<float>& signal, double hertz) {
+        double re = 0.0, im = 0.0;
+        for (std::size_t n = 24000; n < signal.size(); ++n)
+        {
+            const double phase = 6.283185307179586 * hertz * static_cast<double>(n) / 48000.0;
+            re += signal[n] * std::cos(phase);
+            im += signal[n] * std::sin(phase);
+        }
+        return std::hypot(re, im);
+    };
+    const auto lift = [&](double hertz, float level) {
+        return 20.0 * std::log10(fundamental(run(1.0f, hertz, level), hertz) / fundamental(run(0.0f, hertz, level), hertz));
+    };
+    check(run(-1.0f, 220.0, 0.5f) == run(0.0f, 220.0, 0.5f), "sem o parametro, a saida e plana como antes");
+    for (const float level : {0.001f, 2.0f})
+    {
+        check(std::fabs(lift(107.0, level) - 9.3) < 0.7, "ressonancia do falante, limpo ou no teto");
+        check(std::fabs(lift(400.0, level)) < 0.7, "o medio passa igual");
+        check(lift(4000.0, level) > 5.0, "o agudo sobe com a bobina");
+    }
+}
+
 int main()
 {
     std::cout << "\n=== testes do PowerAmp ===\n\n";
@@ -362,6 +401,7 @@ int main()
     testPresenceDefaultsToNeutral();
     testLiveControlsRampWithoutSteps();
     testOutputCouplingRemovesDcAndPreservesBass();
+    testSpeakerLoadShapesTheOutputAfterTheCurve();
 
     return reportResults();
 }

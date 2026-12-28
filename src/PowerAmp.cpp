@@ -21,6 +21,11 @@ constexpr float kPi = 3.14159265f;
 // Quanto a tensão pode cair com Sag no máximo e a potência a pleno — ver
 // "QUANTO CAI" no .h.
 constexpr float kMaxSupplyDrop = 0.75f;
+
+// Ver "CARGA DO FALANTE" no .h. A subida dos agudos inclui o que o High Cut de
+// fábrica do Chime 30 (9 kHz) tira.
+constexpr double kResonanceHz = 107.0, kResonanceDb = 9.3, kResonanceQ = 2.4;
+constexpr double kCoilHz = 1550.0, kCoilDb = 4.9, kCoilTopHz = 5000.0, kCoilTopDb = 7.4;
 }
 
 PowerAmp::PowerAmp()
@@ -38,6 +43,16 @@ PowerAmp::PowerAmp()
     // Em ms. Não desce de 8: mais rápido que isso a fonte acompanharia cada
     // ciclo do grave e o sag viraria distorção.
     m_parameters.emplace_back("sagTime", "Sag Time", 8.0f, 200.0f, 25.0f);
+    m_parameters.emplace_back("load", "Speaker Load", 0.0f, 1.0f, 0.0f);
+}
+
+void PowerAmp::prepareLoad()
+{
+    m_load = m_parameters[6].value();
+    const double step = 1.0 / m_sampleRate;
+    m_loadFilters[0].bell(kResonanceHz, m_load * kResonanceDb, kResonanceQ, step);
+    m_loadFilters[1].shelf(1, kCoilHz, m_load * kCoilDb, step);
+    m_loadFilters[2].shelf(1, kCoilTopHz, m_load * kCoilTopDb, step);
 }
 
 void PowerAmp::setPresence(float amount)
@@ -81,6 +96,7 @@ void PowerAmp::prepare(double sampleRate, int /*blockSize*/)
     m_driveRamp.prepare(m_sampleRate, kDefaultRampSeconds, drive());
     m_sagRamp.prepare(m_sampleRate, kDefaultRampSeconds, sag());
     m_presenceRamp.prepare(m_sampleRate, kDefaultRampSeconds, presence());
+    prepareLoad();
 }
 
 void PowerAmp::reset()
@@ -92,10 +108,12 @@ void PowerAmp::reset()
     m_sagRamp.snapTo(sag());
     m_presenceRamp.snapTo(presence());
     m_dcX = m_dcY = 0.0f;
+    prepareLoad();
 }
 
 void PowerAmp::process(std::vector<float>& buffer)
 {
+    if (m_parameters[6].value() != m_load) prepareLoad();
     m_driveRamp.setTarget(drive());
     m_sagRamp.setTarget(sag());
     m_presenceRamp.setTarget(presence());
@@ -142,6 +160,13 @@ void PowerAmp::process(std::vector<float>& buffer)
         const float current = std::min(1.0f, sagLoad * std::fabs(sample));
         m_reservoirDemand += reservoirCoeff * (current - m_reservoirDemand);
         m_screenDemand += screenCoeff * (current - m_screenDemand);
+
+        if (m_load > 0.0f)
+        {
+            double loaded = sample;
+            for (auto& filter : m_loadFilters) loaded = filter.process(loaded);
+            sample = static_cast<float>(loaded);
+        }
 
         if (coupling > 0.0f)
         {

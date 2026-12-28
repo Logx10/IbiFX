@@ -25,13 +25,14 @@ struct Amp
     std::string label;
     int circuit;  // -1 Modern, -2 American Clean, o resto é o do BritPreamp
     int channels;
-    bool voiced = false;
+    int voice = 0;
 };
 const std::vector<Amp> kAmps{{"Modern", -1, 3}, {"American Clean", -2, 2}, {"Plexi", BritPreamp::Plexi, 3},
                              {"200", BritPreamp::Major200, 3}, {"30", BritPreamp::Chime30, 3},
                              {"Tweed", BritPreamp::Tweed59, 3},
-                             {"American Clean novo", -2, 2, true}, {"200 novo", BritPreamp::Major200, 3, true},
-                             {"Tweed novo", BritPreamp::Tweed59, 3, true}, {"30 novo", BritPreamp::Chime30, 3, true},
+                             {"American Clean novo", -2, 2, 1}, {"200 novo", BritPreamp::Major200, 3, 1},
+                             {"Tweed novo", BritPreamp::Tweed59, 3, 1}, {"30, primeiro ajuste", BritPreamp::Chime30, 3, 1},
+                             {"30 novo", BritPreamp::Chime30, 3, 2},
                              {"45", BritPreamp::Brit45, 3}};
 
 std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain, int factor = 4)
@@ -44,7 +45,7 @@ std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain,
         preamp = std::make_unique<BritPreamp>();
         preamp->findParameter("circuit")->setValue(static_cast<float>(amp.circuit));
     }
-    if (auto* voice = preamp->findParameter(amp.circuit == -2 ? "taper" : "voice")) voice->setValue(amp.voiced ? 1.0f : 0.0f);
+    if (auto* voice = preamp->findParameter(amp.circuit == -2 ? "taper" : "voice")) voice->setValue(static_cast<float>(amp.voice));
     preamp->findParameter("channel")->setValue(static_cast<float>(channel));
     preamp->findParameter(amp.circuit == -2 ? "volume" : "gain")->setValue(gain);
     preamp->setOversampling(factor);
@@ -226,9 +227,10 @@ void testSwitchingWhilePlaying()
 void testVoicingIsOptInForSavedPresets()
 {
     const GearLibrary library;
-    struct Case { const char* id; const char* type; const char* key; };
+    struct Case { const char* id; const char* type; const char* key; float expected = 1.0f; };
     for (const Case& item : {Case{"amp.american-clean", "BlackfacePreamp", "taper"}, Case{"amp.brit-200", "BritPreamp", "voice"},
-                             Case{"amp.tweed-59", "BritPreamp", "voice"}, Case{"amp.chime-30", "BritPreamp", "voice"}})
+                             Case{"amp.tweed-59", "BritPreamp", "voice"}, Case{"amp.chime-30", "BritPreamp", "voice", 2.0f},
+                             Case{"amp.chime-30", "PowerAmp", "load"}})
     {
         const std::string label = item.id;
         auto current = library.buildSignalChain({item.id}, "Voz");
@@ -239,7 +241,7 @@ void testVoicingIsOptInForSavedPresets()
                 if (preset.modules[i].type == item.type) return chain.moduleAt(i).findParameter(item.key)->value();
             return -1.0f;
         };
-        check(valueOf(preset::deserialize(preset::serialize(current))) == 1.0f, label + ": o amp novo guarda o ajuste ao salvar");
+        check(valueOf(preset::deserialize(preset::serialize(current))) == item.expected, label + ": o amp novo guarda o ajuste ao salvar");
         for (auto& module : current.modules)
             std::erase_if(module.parameters, [&](const auto& parameter) { return parameter.first == item.key; });
         check(valueOf(preset::deserialize(preset::serialize(current))) == 0.0f, label + ": preset antigo abre com o som de antes");
@@ -309,6 +311,25 @@ void testVoiceShapesOnlyItsCircuits()
     check(lift(BritPreamp::Chime30, 6000.0) > lift(BritPreamp::Chime30, 900.0) + 6.0, "30: agudo aberto no Top Boost");
     for (const int circuit : {BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Brit45})
         check(run(circuit, 1.0f, 440.0, 0.1f) == run(circuit, 0.0f, 440.0, 0.1f), "os outros circuitos ignoram a voz");
+    for (const int circuit : {BritPreamp::Major200, BritPreamp::Tweed59})
+        check(run(circuit, 2.0f, 440.0, 0.1f) == run(circuit, 1.0f, 440.0, 0.1f), "a voz 2 so existe no 30");
+}
+
+// Sem o Top Boost, a mistura carrega o volume: aberto, ele corta mais o grave.
+void testBrilliantLosesBassAsTheVolumeOpens()
+{
+    const auto slope = [](int channel, float gain) {
+        const auto level = [&](double hertz) {
+            auto preamp = make({"30", BritPreamp::Chime30, 3, 2}, channel, gain);
+            auto signal = sine(0.0005f, hertz);
+            preamp->process(signal);
+            return 20.0 * std::log10(magnitude(signal, hertz));
+        };
+        return level(3000.0) - level(100.0);
+    };
+    const double brilliant = slope(BritPreamp::ChimeBrilliant, 1.0f) - slope(BritPreamp::ChimeBrilliant, 0.5f);
+    check(brilliant > 4.0 && brilliant < 9.0, "Brilliant: aberto, corta mais o grave");
+    check(std::fabs(slope(BritPreamp::ChimeNormal, 1.0f) - slope(BritPreamp::ChimeNormal, 0.5f)) < 0.5, "Normal: o Gain nao muda o timbre limpo");
 }
 }
 
@@ -318,6 +339,7 @@ int main()
     testVoicingIsOptInForSavedPresets();
     testBlackfaceToneKnobsWorkAcrossTheirTravel();
     testVoiceShapesOnlyItsCircuits();
+    testBrilliantLosesBassAsTheVolumeOpens();
     testModernChannelsDistortInOrder();
     testVibratoAddsOneStage();
     testBrightAndNormalAreSeparateVolumes();

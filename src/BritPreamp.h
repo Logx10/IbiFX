@@ -60,7 +60,8 @@ public:
     // A ordem é gravada nos presets; zero é o som de antes dos canais.
     enum Channel { Both = 0, Bright, Normal };
     // O parâmetro voice em 0 é o som de antes do ajuste do 200, do Tweed e do 30
-    // (docs/canais-amps.md).
+    // (docs/canais-amps.md). No 30, 1 é o primeiro ajuste e 2 é a voz para a potência
+    // com a carga do falante (parâmetro load do PowerAmp).
     enum ChimeChannel { TopBoost = 0, ChimeNormal, ChimeBrilliant };
 
     BritPreamp();
@@ -140,7 +141,7 @@ private:
     int circuitParameter() const;
     int channelParameter() const;
     void setWipers();
-    bool voiced() const;
+    int voiceParameter() const;
     void prepareVoice();
     double chimeSample(double plate);
     void wakeChannel(std::size_t index);
@@ -154,7 +155,7 @@ private:
         double input = 1.0, output = 1.0;
     };
     Voice m_voice;
-    bool m_voiced = false;
+    int m_voiceRevision = 0;
 
     Stage m_first, m_normal, m_cold, m_second;
     Network m_gainNetwork, m_coldNetwork;
@@ -172,6 +173,7 @@ private:
     std::array<float, 3> m_currentWeights{1.0f, 0.0f, 0.0f};
     std::array<PlainChannel, 2> m_plain;
     std::array<VoiceFilter, 2> m_topBoostVoice;  // depois de V1, só no Top Boost
+    double m_topBoostLevel = 1.0;
     int m_circuit = Plexi;
     double m_sampleRate = 48000.0;
     double m_inputStep = 1.0, m_input = 0.0;

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include <vector>
 
 #include "AudioModule.h"
 #include "OversampledModule.h"
 #include "SmoothedValue.h"
+#include "VoiceFilter.h"
 
 // PowerAmp — o estágio final, que "respira" com a intensidade de quem toca.
 //
@@ -64,7 +66,7 @@
 //
 // LIMITES DA CURVA
 // A saída da curva é supply * tanh(...), sempre dentro de [-1, +1]. O FIR
-// de oversampling e o acoplamento opcional depois dela podem ter overshoot
+// de oversampling, o acoplamento e a carga do falante depois dela podem passar disso
 // em transientes; o limiter final continua responsável pelo teto da cadeia.
 //
 // CONTROLES E ACOPLAMENTO FINAL
@@ -82,6 +84,15 @@
 // não depois: um presence aplicado depois da saturação seria só um treble
 // a mais; antes, ele muda o caráter da distorção. Em 0 (o padrão) não faz
 // nada, e o PowerAmp soa como sempre soou.
+//
+// CARGA DO FALANTE (parâmetro "load", fora do painel)
+// A impedância do falante não é plana: tem um pico na ressonância do grave e
+// sobe nos agudos. Numa potência de pentodos sem realimentação negativa, como
+// a do AC30, a tensão de saída acompanha essa curva. Isso acontece DEPOIS da
+// distorção: o grave cresce sem embolar e os harmônicos saem mais abertos. Um
+// EQ antes da curva não dá o mesmo som. 0 (o padrão) é a saída plana; 1 é a
+// curva medida na referência, de +9 dB em 107 Hz. A demanda da fonte é lida
+// antes da carga.
 class PowerAmp : public OversampledModule
 {
 public:
@@ -123,4 +134,8 @@ private:
     SmoothedValue m_presenceRamp;
     float m_dcX = 0.0f;
     float m_dcY = 0.0f;
+
+    void prepareLoad();
+    std::array<VoiceFilter, 3> m_loadFilters;
+    float m_load = 0.0f;
 };
