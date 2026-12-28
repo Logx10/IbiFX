@@ -563,17 +563,24 @@ void migrateAmpFeel(Preset& preset)
     });
 }
 
-float britMakeup(const GearLibrary::BritVoicing& voice, float gain)
+// makeupDb nas posições abaixo, como ganho.
+float makeupAt(const std::array<float, 5>& makeupDb, float gain)
 {
     constexpr std::array<float, 5> positions{0.1f, 0.25f, 0.5f, 0.75f, 1.0f};
     std::size_t k = 0;
     while (k + 2 < positions.size() && gain > positions[k + 1]) ++k;
     const float t = std::clamp((gain - positions[k]) / (positions[k + 1] - positions[k]), 0.0f, 1.0f);
-    return std::pow(10.0f, std::lerp(voice.makeupDb[k], voice.makeupDb[k + 1], t) / 20.0f);
+    return std::pow(10.0f, std::lerp(makeupDb[k], makeupDb[k + 1], t) / 20.0f);
 }
 
-// Plexi e 800 com o Preamp genérico passam ao BritPreamp. O Gain fica na mesma
-// posição, e os outros knobs, na mesma proporção do valor de fábrica.
+// Posição do Gain novo com a sujeira do antigo: 0 e 1 não mudam.
+float britGain(const GearLibrary::BritVoicing& voice, float gain)
+{
+    return gain <= 0.5f ? 2.0f * gain * voice.gainAtHalf : std::lerp(voice.gainAtHalf, 1.0f, 2.0f * gain - 1.0f);
+}
+
+// Plexi, 800, Brit 200 e Chime 30 com o Preamp genérico passam ao BritPreamp.
+// Os outros knobs ficam na mesma proporção do valor de fábrica.
 void migrateBritPreamp(Preset& preset)
 {
     forEachAmp(preset, [&preset](const std::string& id, std::size_t first, std::size_t count) {
@@ -584,8 +591,12 @@ void migrateBritPreamp(Preset& preset)
         while (pre < first + count && modules[pre].type != "Preamp") ++pre;
         std::size_t power = pre;
         while (power < first + count && modules[power].type != "PowerAmp") ++power;
-        if (power >= first + count || pre < 2 || modules[pre - 1].type != "Gain" || modules[pre - 2].type != "HighPass"
-            || modules[power - 1].type != "Gain" || power + 1 >= modules.size() || modules[power + 1].type != "Gain")
+        // No Chime 30, o High Cut fica entre a potência e o Output.
+        std::size_t out = power + 1;
+        if (out < modules.size() && modules[out].type == "LowPass") ++out;
+        if (power >= first + count || pre < first + 2 || modules[pre - 1].type != "Gain"
+            || modules[pre - 2].type != "HighPass" || modules[power - 1].type != "Gain"
+            || out >= modules.size() || modules[out].type != "Gain")
             return;
 
         const auto scale = [&](std::size_t at, const char* key, float previous, float now) {
@@ -602,18 +613,18 @@ void migrateBritPreamp(Preset& preset)
         scale(power - 1, "gain", voice->previousPowerMaster, voice->powerMaster);
         scale(power, "drive", voice->previousPowerDrive, voice->powerDrive);
         const float gain = valueIn(modules[pre].parameters, "gain", 0.5f);
-        const float savedOutput = valueIn(modules[power + 1].parameters, "gain", voice->previousOutput);
+        const float savedOutput = valueIn(modules[out].parameters, "gain", voice->previousOutput);
         const auto level = [&](Parameters& output, const Parameters& preamp) {
             storeIn(output, "gain", valueIn(output, "gain", savedOutput) * voice->output / voice->previousOutput
-                                        * britMakeup(*voice, valueIn(preamp, "gain", gain)));
+                                        * makeupAt(voice->makeupDb, valueIn(preamp, "gain", gain)));
         };
-        level(modules[power + 1].parameters, modules[pre].parameters);
+        level(modules[out].parameters, modules[pre].parameters);
         for (auto& entry : preset.scenes)
-            if (entry && power + 1 < entry->slots.size())
-                level(entry->slots[power + 1].parameters, entry->slots[pre].parameters);
+            if (entry && out < entry->slots.size())
+                level(entry->slots[out].parameters, entry->slots[pre].parameters);
 
         const auto replace = [&](std::string& type, Parameters& parameters) {
-            parameters = {{"gain", valueIn(parameters, "gain", gain)}, {"circuit", voice->circuit}};
+            parameters = {{"gain", britGain(*voice, valueIn(parameters, "gain", gain))}, {"circuit", voice->circuit}};
             type = "BritPreamp";
         };
         for (auto& entry : preset.scenes)

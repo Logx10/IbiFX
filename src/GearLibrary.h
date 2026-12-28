@@ -149,9 +149,12 @@ public:
         float circuit;
         float previousHighPass, previousInput, previousPowerMaster, previousPowerDrive, previousOutput;
         float input, powerMaster, powerDrive, output;
+        // Posição do Gain novo que distorce como o antigo no meio do curso.
+        float gainAtHalf;
         // Volume do pré antigo menos o do novo, em dB e com a mesma guitarra,
-        // nas posições 0,1, 0,25, 0,5, 0,75 e 1 do Gain, mais 1,5 dB: presets
-        // salvos costumam ter o Power Master alto, onde o novo satura antes.
+        // nas posições 0,1, 0,25, 0,5, 0,75 e 1 do Gain antigo. No Plexi e no
+        // 800 há mais 1,5 dB: presets salvos costumam ter o Power Master alto,
+        // onde o novo satura antes.
         std::array<float, 5> makeupDb;
     };
     static constexpr float kBritHighPass = 30.0f;  // o corte de grave agora é do circuito

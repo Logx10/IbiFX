@@ -871,3 +871,12 @@ Validação: 76/76 no CTest, 93 testes Node (92 na rodada comum e o de paridade 
 - Custo igual ao do pré anterior: cerca de 1,6% de um núcleo.
 
 Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Pré próprio no Brit 200 e no Chime 30, Bright no American Clean
+
+- `BritPreamp` ganhou os circuitos do Major 1967 e do AC30 com Top Boost. As tensões do modelo ficaram a menos de 10% das anotadas no esquema do AC30 nas placas. Valores e fontes em [Pré do Brit 200 e do Chime 30](pre-brit200-chime30.md).
+- American Clean com chave Bright no painel, ligada por padrão. Presets antigos abrem com ela desligada.
+- High Cut do Chime 30 vai de 450 Hz a 12 kHz.
+- Numb Sky Lead, Streets Dotted Eighth e Teen Spirit Grunge refeitos.
+
+Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.

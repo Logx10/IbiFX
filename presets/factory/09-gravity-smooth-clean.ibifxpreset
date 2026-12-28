@@ -25,6 +25,7 @@ param volume 0.330000013
 param bass 0.5
 param mid 0.5
 param treble 0.550000012
+param bright 0
 module Gain 0
 param gain 3
 module PowerAmp 0
@@ -34,7 +35,7 @@ param sagLoad 2.5
 param sagTime 20
 param coupling 5
 module Gain 0
-param gain 0.930000007
+param gain 0.926999986
 module Cabinet 0
 ir irs/Factory/Open 1x12.wav
 param mix 1

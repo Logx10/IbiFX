@@ -182,6 +182,7 @@ int main()
     set(texas, "amp.american-clean", 0, "bass", 0.45f);
     set(texas, "amp.american-clean", 0, "mid", 0.55f);
     set(texas, "amp.american-clean", 0, "treble", 0.62f);
+    set(texas, "amp.american-clean", 0, "bright", 0.0f);
     set(texas, "amp.american-clean", 2, "sag", 0.36f);
     set(texas, "stomp.spring-room", 0, "decay", 0.40f);
     set(texas, "stomp.spring-room", 0, "mix", 0.16f);
@@ -231,12 +232,12 @@ int main()
                                              "rack.ping-pong", "rack.stereo-hall", "eq.studio",
                                              "rack.studio-compressor", "rack.maximizer"},
                                             "Streets Dotted Eighth");
-    // O combo de 30 W com Top Boost do original: Treble alto, Bass contido,
-    // o Cut deixando passar o brilho e a potência no limite da quebra.
-    set(streets, "amp.chime-30", 2, "gain", 0.44f);
+    // O combo de 30 W com Top Boost do original: brilho do próprio circuito,
+    // Bass contido e a potência no limite da quebra.
+    set(streets, "amp.chime-30", 2, "gain", 0.31f);
     set(streets, "amp.chime-30", 3, "bass", 0.35f);
-    set(streets, "amp.chime-30", 3, "treble", 0.72f);
-    set(streets, "amp.chime-30", 6, "frequency", 8500.0f);
+    set(streets, "amp.chime-30", 3, "treble", 0.50f);
+    set(streets, "amp.chime-30", 6, "frequency", 5500.0f);
     set(streets, "rack.digital-delay", 0, "time", 0.36f);
     set(streets, "rack.digital-delay", 0, "feedback", 0.38f);
     set(streets, "rack.digital-delay", 0, "mix", 0.38f);
@@ -373,6 +374,7 @@ int main()
     set(gravity, "amp.american-clean", 0, "bass", 0.50f);
     set(gravity, "amp.american-clean", 0, "mid", 0.50f);
     set(gravity, "amp.american-clean", 0, "treble", 0.55f);
+    set(gravity, "amp.american-clean", 0, "bright", 0.0f);
     set(gravity, "stomp.spring-room", 0, "mix", 0.14f);
     set(gravity, "rack.hall", 0, "decay", 0.70f);
     set(gravity, "rack.hall", 0, "mix", 0.14f);

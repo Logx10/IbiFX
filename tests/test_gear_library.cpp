@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "BritPreamp.h"
 #include "GearLibrary.h"
 #include "ModuleChain.h"
 #include "IronClamp.h"
@@ -147,6 +148,7 @@ void testBlackfacePresetMigration()
                std::lerp(feel.sag, 1.0f, (0.12f - feel.previousSag) / (1.0f - feel.previousSag)),
                "AB763: Sag um pouco acima do de fabrica continua um pouco acima");
     checkClose(chain.moduleAt(3).findParameter("gain")->value(), 0.7f, "AB763: preserva Output");
+    checkClose(chain.moduleAt(0).findParameter("bright")->value(), 0.0f, "AB763: preset antigo abre sem Bright, como soava");
     checkClose(chain.moduleAt(4).findParameter("bass")->value(), 0.1f, "AB763: preserva EQ de rack ao lado");
     const std::string saved = preset::serialize(grouped);
     check(preset::serialize(preset::deserialize(saved)) == saved, "AB763: reabrir nao converte Volume outra vez");
@@ -174,6 +176,12 @@ void store(SavedParameters& parameters, const std::string& id, float value)
 }
 
 // Devolve a receita de um amp com BritPreamp a quando ele usava o Preamp.
+// No Chime 30, o High Cut fica entre a potencia e o Output.
+std::size_t britOutput(const GearLibrary::BritVoicing& voice)
+{
+    return voice.circuit == static_cast<float>(BritPreamp::Chime30) ? 7 : 6;
+}
+
 void ageBritRecipe(Preset& preset, std::size_t first, const GearLibrary::BritVoicing& voice,
                    const GearLibrary::AmpFeel& feel)
 {
@@ -184,7 +192,7 @@ void ageBritRecipe(Preset& preset, std::size_t first, const GearLibrary::BritVoi
     m[first + 2].parameters = {{"drive", feel.drive}, {"stage2", feel.stage2}, {"stage3", feel.stage3}, {"gain", 0.5f}};
     store(m[first + 4].parameters, "gain", voice.previousPowerMaster);
     store(m[first + 5].parameters, "drive", voice.previousPowerDrive);
-    store(m[first + 6].parameters, "gain", voice.previousOutput);
+    store(m[first + britOutput(voice)].parameters, "gain", voice.previousOutput);
 }
 
 // Devolve um modulo a como o formato 4 o gravava.
@@ -292,17 +300,18 @@ void testAmpFeelMigration()
         }
     }
 }
-// Plexi e 800 salvos com o Preamp, no formato 4 e no 5: viram o circuito novo
-// com os knobs na mesma posicao, tambem nas cenas.
+// Amps britanicos salvos com o Preamp, no formato 4 e no 5: viram o circuito
+// novo com os knobs na proporcao de fabrica, tambem nas cenas.
 void testBritPreampMigration()
 {
-    std::cout << "Plexi e 800 antigos passam ao BritPreamp\n";
+    std::cout << "Plexi, 800, Brit 200 e Chime 30 antigos passam ao BritPreamp\n";
     const GearLibrary library;
-    for (const std::string id : {"amp.brit-plexi", "amp.brit-800"})
+    for (const std::string id : {"amp.brit-plexi", "amp.brit-800", "amp.brit-200", "amp.chime-30"})
         for (const bool four : {true, false})
         {
             const auto& voice = *GearLibrary::britVoicing(id);
             const auto& feel = *GearLibrary::ampFeel(id);
+            const std::size_t out = britOutput(voice);
             const auto current = library.buildSignalChain({"stomp.clean-boost", id}, "Antigo");
             const std::size_t first = current.chainItems[0].moduleCount;
             auto old = current;
@@ -314,7 +323,7 @@ void testBritPreampMigration()
             {
                 ageModule("Preamp", old.modules[first + 2].parameters, feel);
                 ageModule("PowerAmp", old.modules[first + 5].parameters, feel);
-                store(old.modules[first + 6].parameters, "gain", voice.previousOutput / feel.level);
+                store(old.modules[first + out].parameters, "gain", voice.previousOutput / feel.level);
             }
             Scene scene;
             scene.name = "Solo";
@@ -327,14 +336,14 @@ void testBritPreampMigration()
             const auto& slots = migrated.scenes[1]->slots;
             check(m[first + 2].type == "BritPreamp" && slots[first + 2].type == "BritPreamp", label + ": troca o pre, tambem na cena");
             check(m[first + 2].bypassed, label + ": preserva o bypass");
-            check(std::fabs(saved(m[first + 2].parameters, "gain") - 0.5f) < 1e-3f, label + ": Gain na mesma posicao");
+            check(std::fabs(saved(m[first + 2].parameters, "gain") - voice.gainAtHalf) < 1e-3f, label + ": Gain com a mesma sujeira");
             checkClose(saved(m[first + 2].parameters, "circuit"), voice.circuit, label + ": circuito do amp");
             checkClose(saved(m[first].parameters, "frequency"), GearLibrary::kBritHighPass, label + ": o grave passa ao circuito");
             check(std::fabs(saved(m[first + 4].parameters, "gain") - voice.powerMaster * 1.5f) < 1e-4f, label + ": Power Master na proporcao");
             checkClose(saved(m[first + 3].parameters, "bass"), 0.33f, label + ": EQ intacto");
             const float output = voice.output * std::pow(10.0f, voice.makeupDb[2] / 20.0f);
-            check(std::fabs(saved(m[first + 6].parameters, "gain") - output) < 1e-3f, label + ": Output compensado");
-            check(std::fabs(saved(slots[first + 6].parameters, "gain") - output) < 1e-3f, label + ": Output da cena compensado");
+            check(std::fabs(saved(m[first + out].parameters, "gain") - output) < 1e-3f, label + ": Output compensado");
+            check(std::fabs(saved(slots[first + out].parameters, "gain") - output) < 1e-3f, label + ": Output da cena compensado");
             const auto once = preset::serialize(migrated);
             check(preset::serialize(preset::deserialize(once)) == once, label + ": reabrir nao converte outra vez");
         }

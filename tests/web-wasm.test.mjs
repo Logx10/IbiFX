@@ -65,6 +65,8 @@ test('vínculos das artes apontam para controles compatíveis com o motor', () =
       const mapped = aliases[visual.id]?.[control.key] ?? control.key;
       const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === mapped);
       if (visual.id === 'stomp.chrome-wah' && control.id === 'resonance') continue;
+      // A chave Bright não existe no desenho do amp: fica no inspetor.
+      if (visual.id === 'amp.american-clean' && control.id === 'bright') continue;
       // O segundo microfone não tem peça na arte: fica no inspetor.
       if (['blend', 'offset', 'invert'].includes(control.id) && /^(cab|visual)\./.test(visual.id)) continue;
       assert.ok(piece, `${visual.id}/${control.key} sem peça visual`);

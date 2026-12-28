@@ -25,6 +25,10 @@ constexpr double kPot = 1e6;
 // ~460 V. Não são medidas (os esquemas não trazem).
 constexpr double kPlexiFirst = 305.0, kPlexiSecond = 335.0;
 constexpr double kLeadFirst = 365.0, kLeadSecond = 380.0;
+// No 200, a conta sai de ~560 V pelo divisor de 25k e 100k do desenho.
+constexpr double kMajorFirst = 345.0, kMajorSecond = 365.0;
+constexpr double kChimeSupply = 290.0;  // anotada nos dois desenhos
+constexpr double kChimePlateResistor = 220e3;
 
 double anode(double plateCathode, double gridCathode)
 {
@@ -64,25 +68,31 @@ Curve resample(const std::vector<Point>& points, double low, double high)
     return curve;
 }
 
-// Estágio comum com 100k na placa. Varre Vgk e resolve a corrente. Com
-// capacitor de cátodo, Vk fica no repouso dentro da curva; sem ele, Vk segue
-// a corrente e o controle vira a tensão da grade.
-Curve commonCathode(double supply, double cathodeResistor, bool bypassed)
+// Estágio comum. Varre Vgk e resolve a corrente. Com capacitor de cátodo, Vk
+// fica no repouso dentro da curva; sem ele, Vk segue a corrente e o controle
+// vira a tensão da grade. tail é a parte do resistor de cátodo que fica fora
+// do capacitor.
+Curve commonCathode(double supply, double cathodeResistor, bool bypassed,
+                    double plateResistor = kPlateResistor, double tail = 0.0)
 {
     const auto amps = [&](double gridCathode, double fixedCathode, double resistor) {
-        return root(0.0, supply / kPlateResistor, [&](double i) {
-            return i - anode(supply - fixedCathode - i * (kPlateResistor + resistor), gridCathode);
+        return root(0.0, supply / plateResistor, [&](double i) {
+            return i - anode(supply - fixedCathode - i * (plateResistor + resistor), gridCathode);
         });
     };
-    const double rest = root(0.0, 20.0, [&](double vk) { return vk - cathodeResistor * amps(-vk, 0.0, cathodeResistor); });
+    const double total = cathodeResistor + tail;
+    const double rest = root(0.0, 20.0, [&](double vk) { return vk - total * amps(-vk, 0.0, total); });
+    // Capacitor grande em parte do resistor: essa parte segura a tensão.
+    const double held = tail > 0.0 ? rest * cathodeResistor / total : 0.0;
     std::vector<Point> points;
     double limit = 0.0;
     for (double vgk = -14.0; vgk < 3.0; vgk += 0.01)
     {
-        const double i = bypassed ? amps(vgk, rest, 0.0) : amps(vgk, 0.0, cathodeResistor);
-        const double control = bypassed ? vgk : vgk + i * cathodeResistor;
+        const double moving = tail > 0.0 ? tail : cathodeResistor;
+        const double i = bypassed ? amps(vgk, rest, 0.0) : amps(vgk, held, moving);
+        const double control = bypassed ? vgk : vgk + held + i * moving;
         if (vgk <= kGridStart) limit = control;
-        points.push_back({control, supply - i * kPlateResistor, i});
+        points.push_back({control, supply - i * plateResistor, i});
     }
     Curve curve = resample(points, points.front().control, points.back().control);
     curve.cathodeVolts = rest;
@@ -92,18 +102,18 @@ Curve commonCathode(double supply, double cathodeResistor, bool bypassed)
 
 // Segundo estágio ligado direto ao seguidor de cátodo. Varre a tensão de
 // placa: o seguidor limita em cima (puxa corrente de grade) e embaixo (o
-// EQ, uma carga de ~56k em AC, pede mais corrente do que o 100k do cátodo
-// deixa passar).
-Curve withFollower(double supply, double cathodeResistor, bool bypassed)
+// EQ pede mais corrente do que o resistor do cátodo deixa passar). toneLoad é
+// a carga do EQ em AC.
+Curve withFollower(double supply, double cathodeResistor, bool bypassed,
+                   double followerResistor = 100e3, double toneLoad = 56e3)
 {
-    constexpr double kFollowerResistor = 100e3, kToneLoad = 56e3;
     const auto gridAmps = [](double vgk) {
         const double over = std::max(0.0, vgk - kGridStart);
         return kGridSlope * over * over;
     };
     const auto follower = [&](double plate, double restVolts, double load) {
         return root(0.0, supply, [&](double vk) {
-            return vk / kFollowerResistor + (load > 0.0 ? (vk - restVolts) / load : 0.0)
+            return vk / followerResistor + (load > 0.0 ? (vk - restVolts) / load : 0.0)
                 - anode(supply - vk, plate - vk) - gridAmps(plate - vk);
         });
     };
@@ -132,7 +142,7 @@ Curve withFollower(double supply, double cathodeResistor, bool bypassed)
     };
     const Point rest = restOf(solve(-1.0, 0.0, 0.0));
     const double restCathode = rest.amps * cathodeResistor;
-    const auto points = solve(bypassed ? restCathode : -1.0, rest.plate, kToneLoad);
+    const auto points = solve(bypassed ? restCathode : -1.0, rest.plate, toneLoad);
     Curve curve = resample(points, points.front().control, points.back().control);
     curve.cathodeVolts = restCathode;
     double plate = 0.0, amps = 0.0;
@@ -149,6 +159,13 @@ struct Curves
     Curve leadFirst = commonCathode(kLeadFirst, 2700.0, true);
     Curve leadCold = commonCathode(kLeadFirst, 10e3, false);
     Curve leadSecond = withFollower(kLeadSecond, 820.0, false);
+    Curve majorFirst = commonCathode(kMajorFirst, 2700.0, true);
+    Curve majorNormal = commonCathode(kMajorFirst, 820.0, true);
+    // 470 ohms com 25 uF; o resto é 470 em paralelo com Presence e realimentação.
+    Curve majorSecond = commonCathode(kMajorSecond, 470.0, false, kPlateResistor, 426.0);
+    // As duas metades de V1 dividem 1,5k: cada uma vê o dobro.
+    Curve chimeFirst = commonCathode(kChimeSupply, 3000.0, true, kChimePlateResistor);
+    Curve chimeSecond = withFollower(kChimeSupply, 1500.0, true, 56e3, 100e3);
 };
 
 const Curves& curves()
@@ -286,7 +303,7 @@ double BritPreamp::Network::process(double sourceVolts, double gridLimit, double
 BritPreamp::BritPreamp()
 {
     m_parameters.emplace_back("gain", "Gain", 0.0f, 1.0f, 0.5f);
-    m_parameters.emplace_back("circuit", "Circuit", static_cast<float>(Plexi), static_cast<float>(Lead800),
+    m_parameters.emplace_back("circuit", "Circuit", static_cast<float>(Plexi), static_cast<float>(Chime30),
                               static_cast<float>(Plexi));
     prepare(48000.0, 0);
 }
@@ -303,16 +320,24 @@ void BritPreamp::prepare(double sampleRate, int /*blockSize*/)
     reset();
 }
 
+int BritPreamp::circuitParameter() const
+{
+    return std::clamp(static_cast<int>(std::lround(m_parameters[1].value())),
+                      static_cast<int>(Plexi), static_cast<int>(Chime30));
+}
+
 void BritPreamp::reset()
 {
-    m_circuit = m_parameters[1].value() >= 0.5f ? Lead800 : Plexi;
+    m_circuit = circuitParameter();
     const double step = 1.0 / (m_sampleRate * m_oversampler.factor());
     const float wiper = Preamp::gainTaper(m_parameters[0].value());
     m_wiper.snapTo(wiper);
     m_currentWiper = wiper;
 
     const Curves& shape = curves();
-    // Capacitâncias de grade: Miller com ~1,7 pF entre placa e grade.
+    // Capacitâncias de grade: Miller com ~1,7 pF entre placa e grade. Na
+    // entrada, os dois 68k ficam em paralelo; a High do 800 só tem um.
+    m_inputStep = -std::expm1(-step / ((m_circuit == Lead800 ? 68e3 : 34e3) * 100e-12));
     if (m_circuit == Plexi)
     {
         m_first.prepare(shape.plexiFirst, 820.0, 0.68e-6, step);
@@ -321,7 +346,22 @@ void BritPreamp::reset()
                                .mixR = 470e3, .mixC = 470e-12, .leak = 470e3, .gridC = 100e-12, .secondPot = kPot}, step, wiper);
         m_normal.prepare(shape.plexiFirst, 820.0, 330e-6, step);
         m_normalStep = step / (kPot * 22e-9);
-        m_inputStep = -std::expm1(-step / (34e3 * 100e-12));
+    }
+    else if (m_circuit == Major200)
+    {
+        m_first.prepare(shape.majorFirst, 2700.0, 0.68e-6, step);
+        m_second.prepare(shape.majorSecond, 0.0, 0.0, step);
+        m_gainNetwork.prepare({.source = 40e3, .coupling = 2.2e-9, .pot = kPot, .mixR = 470e3, .mixC = 500e-12,
+                               .leak = 470e3, .gridC = 80e-12, .secondPot = kPot}, step, wiper);
+        m_normal.prepare(shape.majorNormal, 820.0, 250e-6, step);
+        m_normalStep = step / (kPot * 22e-9);
+    }
+    else if (m_circuit == Chime30)
+    {
+        m_first.prepare(shape.chimeFirst, 3000.0, 12.5e-6, step);
+        m_second.prepare(shape.chimeSecond, 1500.0, 25e-6, step);
+        m_gainNetwork.prepare({.source = 52e3, .coupling = 500e-12, .pot = 500e3, .bright = 100e-12,
+                               .gridC = 100e-12}, step, wiper);
     }
     else
     {
@@ -332,7 +372,6 @@ void BritPreamp::reset()
                                .pot = kPot, .bright = 1e-9, .gridC = 20e-12}, step, wiper);
         m_coldNetwork.prepare({.source = 92e3, .coupling = 22e-9, .mixR = 470e3, .mixC = 470e-12,
                                .leak = 470e3, .gridC = 70e-12}, step, 1.0);
-        m_inputStep = -std::expm1(-step / (68e3 * 100e-12));
     }
     m_input = m_normalVolts = 0.0;
     m_oversampler.reset();
@@ -351,6 +390,8 @@ double BritPreamp::processSample(double input)
         signal = m_cold.process(m_gainNetwork.process(signal, m_cold.gridLimit()));
         signal = m_second.process(m_coldNetwork.process(signal, m_second.gridLimit()));
     }
+    else if (m_circuit == Chime30)
+        signal = m_second.process(m_gainNetwork.process(signal, m_second.gridLimit()));
     else
     {
         const double normal = m_normal.process(grid) - m_normalVolts;
@@ -364,7 +405,7 @@ void BritPreamp::process(std::vector<float>& buffer)
 {
     // Trocar de amp numa cadeia de mesma forma só muda o parâmetro. As curvas
     // já estão prontas, então isto não aloca.
-    if ((m_parameters[1].value() >= 0.5f ? Lead800 : Plexi) != m_circuit) reset();
+    if (circuitParameter() != m_circuit) reset();
     m_wiper.setTarget(Preamp::gainTaper(m_parameters[0].value()));
     for (float& sample : buffer)
     {

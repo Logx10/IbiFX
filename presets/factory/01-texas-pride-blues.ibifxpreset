@@ -20,6 +20,7 @@ param volume 0.5
 param bass 0.449999988
 param mid 0.550000012
 param treble 0.620000005
+param bright 0
 module Gain 0
 param gain 3
 module PowerAmp 0

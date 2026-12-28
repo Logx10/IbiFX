@@ -273,6 +273,27 @@ void testBlackfaceToneShapesPreampDistortion(const GearLibrary& library)
     check(std::all_of(muted.begin() + muted.size() / 2, muted.end(),
                       [](float sample) { return std::fabs(sample) < 1e-6f; }),
           "AB763: Volume no zero aterra a entrada do segundo triodo");
+
+    // Bright: 120 pF por cima do Volume, que somem com ele aberto.
+    const auto lift = [&](float volume, double hertz) {
+        double level[2]{};
+        for (const int bright : {0, 1})
+        {
+            ModuleChain chain;
+            preset::apply(preamp, chain);
+            chain.moduleAt(0).findParameter("bright")->setValue(static_cast<float>(bright));
+            chain.moduleAt(0).findParameter("volume")->setValue(volume);
+            chain.prepare(rate, 128);
+            std::vector<float> tone(12000);
+            for (std::size_t n = 0; n < tone.size(); ++n)
+                tone[n] = 0.01f * static_cast<float>(std::sin(6.283185307179586 * hertz * n / rate));
+            for (const auto out = render(chain, tone, 128); const float x : std::vector<float>(out.begin() + 6000, out.end()))
+                level[bright] += x * x;
+        }
+        return 10.0 * std::log10(level[1] / level[0]);
+    };
+    check(lift(0.3f, 5000.0) > 6.0 && std::fabs(lift(0.3f, 100.0)) < 1.0, "AB763: Bright levanta o agudo com Volume baixo");
+    check(std::fabs(lift(1.0f, 5000.0)) < 0.5, "AB763: Bright some com o Volume aberto");
 }
 }
 

@@ -6,6 +6,7 @@
 #include "OversampledModule.h"
 
 // Canal Normal do Twin Reverb AB763, da entrada à mistura antes da inversora.
+// A chave Bright liga 120 pF por cima do Volume.
 class BlackfacePreamp : public OversampledModule
 {
 public:

@@ -6,7 +6,8 @@
 #include "OversampledModule.h"
 #include "SmoothedValue.h"
 
-// BritPreamp — os prés do Brit Plexi e do Brit 800, estágio por estágio.
+// BritPreamp — os prés do Brit Plexi, Brit 800, Brit 200 e Chime 30, estágio
+// por estágio.
 //
 // O Preamp genérico repete a mesma curva três vezes. Aqui cada válvula tem o
 // ponto de operação dela, e entre elas ficam os resistores e capacitores do
@@ -16,12 +17,16 @@
 //          -> V2 -> seguidor de cátodo; o canal normal entra somado em V2
 //   800:   V1 -> 22 nF -> 470k/470 pF -> Gain com bright de 1 nF
 //          -> V1B (cátodo de 10k) -> 22 nF -> 470k/470 pF -> V2 -> seguidor
+//   200:   V1 -> 2,2 nF -> Volume -> 470k/500 pF -> V2, sem seguidor: a placa
+//          alimenta o EQ; o canal normal entra somado em V2
+//   30:    V1 (placa de 220k) -> 500 pF -> Volume com bright de 100 pF -> V2
+//          -> seguidor
 //
 // O QUE ISSO MUDA NO SOM
 // - Gain baixo soa aberto: o bright leva os agudos por fora do knob. Subir o
 //   Gain engrossa o som, em vez de só distorcer mais.
-// - O Plexi está com os dois canais ligados juntos, o velho truque do cabo
-//   entre as entradas: o brilhante sozinho é magro. O Gain gira os dois.
+// - O Plexi e o 200 estão com os dois canais ligados juntos, o velho truque do
+//   cabo entre as entradas: o brilhante sozinho é magro. O Gain gira os dois.
 // - No 800, V1B quase não conduz em repouso (cold clipper): corta um lado da
 //   onda bem antes do outro. É a mordida dele.
 // - A grade que passa a conduzir carrega o capacitor de acoplamento, e o
@@ -37,7 +42,7 @@
 class BritPreamp : public OversampledModule
 {
 public:
-    enum Circuit { Plexi = 0, Lead800 = 1 };
+    enum Circuit { Plexi = 0, Lead800, Major200, Chime30 };
 
     BritPreamp();
 
@@ -99,6 +104,7 @@ private:
         double process(double sourceVolts, double gridLimit, double secondVolts = 0.0);
     };
 
+    int circuitParameter() const;
     double processSample(double input);
 
     Stage m_first, m_normal, m_cold, m_second;

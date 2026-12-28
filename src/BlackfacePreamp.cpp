@@ -19,6 +19,7 @@ BlackfacePreamp::BlackfacePreamp()
     m_parameters.emplace_back("bass", "Bass", 0.0f, 1.0f, 0.6f);
     m_parameters.emplace_back("mid", "Middle", 0.0f, 1.0f, 0.35f);
     m_parameters.emplace_back("treble", "Treble", 0.0f, 1.0f, 0.7f);
+    m_parameters.emplace_back("bright", "Bright", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: desligada
     prepare(48000.0, 0);
 }
 
@@ -47,7 +48,7 @@ void BlackfacePreamp::reset()
     m_first.reset();
     m_second.reset();
     m_tone.reset(m_internalRate, AmpToneNetwork::Blackface, m_parameters[1].value(), m_parameters[2].value(),
-                 m_parameters[3].value(), m_parameters[0].value());
+                 m_parameters[3].value(), m_parameters[0].value(), m_parameters[4].value() >= 0.5f);
     m_gridVoltage = m_couplingHistory = 0.0;
     m_oversampler.reset();
 }
@@ -67,7 +68,8 @@ float BlackfacePreamp::processSample(float input)
 
 void BlackfacePreamp::process(std::vector<float>& buffer)
 {
-    m_tone.setTargets(m_parameters[1].value(), m_parameters[2].value(), m_parameters[3].value(), m_parameters[0].value());
+    m_tone.setTargets(m_parameters[1].value(), m_parameters[2].value(), m_parameters[3].value(), m_parameters[0].value(),
+                      m_parameters[4].value() >= 0.5f);
     for (float& sample : buffer)
     {
         const float input = std::isfinite(sample) ? std::clamp(sample, -9.0f, 9.0f) : 0.0f;
