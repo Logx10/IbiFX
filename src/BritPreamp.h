@@ -7,7 +7,7 @@
 #include "SmoothedValue.h"
 #include "VoiceFilter.h"
 
-// BritPreamp — os prés do Brit Plexi, Brit 800, Brit 200, Chime 30 e Tweed '59,
+// BritPreamp — os prés do Brit 45, Brit 800, Brit 200, Chime 30 e Tweed '59,
 // estágio por estágio.
 //
 // O Preamp genérico repete a mesma curva três vezes. Aqui cada válvula tem o
@@ -24,9 +24,11 @@
 //          -> seguidor
 //   Tweed: V1 (12AY7) -> 20 nF -> Volume com bright de 100 pF -> 270k -> V2
 //          -> seguidor; o canal normal entra somado em V2
+//   45:    o circuito do Tweed com uma ECC83 em V1. O Plexi fica para os
+//          presets de quando o Brit 45 era ele
 //
 // CANAIS (parâmetro channel)
-// - Plexi, 200 e Tweed têm dois volumes que se somam em V2. "Both" gira os
+// - Plexi, 45, 200 e Tweed têm dois volumes que se somam em V2. "Both" gira os
 //   dois; "Bright" e "Normal" fecham o outro, como no painel.
 // - O 30 tem o Top Boost no canal Brilliant. "Normal" e "Brilliant" são os
 //   canais sem ele: uma válvula, o volume e a potência, sem Treble e Bass. O
@@ -54,10 +56,11 @@
 class BritPreamp : public OversampledModule
 {
 public:
-    enum Circuit { Plexi = 0, Lead800, Major200, Chime30, Tweed59 };
+    enum Circuit { Plexi = 0, Lead800, Major200, Chime30, Tweed59, Brit45 };
     // A ordem é gravada nos presets; zero é o som de antes dos canais.
     enum Channel { Both = 0, Bright, Normal };
-    // Voicing: 0 é o som de antes do ajuste do 200 e do Tweed (docs/canais-amps.md).
+    // O parâmetro voice em 0 é o som de antes do ajuste do 200, do Tweed e do 30
+    // (docs/canais-amps.md).
     enum ChimeChannel { TopBoost = 0, ChimeNormal, ChimeBrilliant };
 
     BritPreamp();
@@ -143,7 +146,7 @@ private:
     void wakeChannel(std::size_t index);
     double processSample(double input);
 
-    // Ajuste de voz do 200 e do Tweed: filtros antes da primeira válvula, que
+    // Ajuste de voz do 200, do 45 e do Tweed: filtros antes da primeira válvula, que
     // decidem o que distorce, e depois do pré. Rodam na taxa do motor.
     struct Voice
     {
@@ -168,6 +171,7 @@ private:
     std::array<SmoothedValue, 3> m_weights;
     std::array<float, 3> m_currentWeights{1.0f, 0.0f, 0.0f};
     std::array<PlainChannel, 2> m_plain;
+    std::array<VoiceFilter, 2> m_topBoostVoice;  // depois de V1, só no Top Boost
     int m_circuit = Plexi;
     double m_sampleRate = 48000.0;
     double m_inputStep = 1.0, m_input = 0.0;

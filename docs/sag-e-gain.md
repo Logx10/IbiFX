@@ -40,6 +40,9 @@ circuito de referência. Da metade para cima é exagero de propósito.
 | Brit 200 | Major 200 W | 6% | 30 ms | 0,19 | baixa (3 a 8%) |
 | Brit Silver | 2555 | 14% | 50 ms | 0,33 | estimativa (12 a 16%) |
 
+O Brit Plexi virou [Brit 45](canais-amps.md#brit-45), com a mesma queda e o mesmo
+tempo do Tweed '59 (retificadora GZ34).
+
 `sagLoad` e `sagTime` ficam fora do painel. `sagLoad` acerta o nível em que
 cada receita exige a fonte por inteiro.
 

@@ -40,6 +40,9 @@ constexpr GearLibrary::AmpToneRevision kJcmEq{1, 2.5f, 0.72f, 0.22f, 0.40f};
 constexpr GearLibrary::AmpFeel kAmericanCleanFeel{0.0f, 0.0f, 0.0f, 0.1f, 0.22f, 2.5f, 20.0f, 1.0f};
 constexpr GearLibrary::AmpFeel kTweedFeel{1.2f, 10.0f, 1.0f, 0.7f, 0.31f, 1.45f, 70.0f, 1.135f};
 constexpr GearLibrary::AmpFeel kPlexiFeel{1.3f, 8.0f, 0.65f, 0.5f, 0.37f, 1.6f, 25.0f, 1.12f};
+// 45: GZ34 e a fonte do Bassman, com a mesma queda.
+constexpr GearLibrary::AmpFeel kBrit45Feel{kPlexiFeel.drive, kPlexiFeel.stage2, kPlexiFeel.stage3, kTweedFeel.previousSag, kTweedFeel.sag,
+                                           kPlexiFeel.sagLoad, kTweedFeel.sagTimeMs, 1.0f};
 constexpr GearLibrary::AmpFeel kChimeFeel{1.0f, 6.0f, 0.4f, 0.45f, 0.22f, 4.0f, 20.0f, 1.05f};
 constexpr GearLibrary::AmpFeel kJcmFeel{1.9f, 9.0f, 0.85f, 0.3f, 0.33f, 1.6f, 50.0f, 1.12f};
 constexpr GearLibrary::AmpFeel kModernFeel{2.4f, 9.5f, 0.9f, 0.2f, 0.22f, 2.2f, 28.0f, 1.06f};
@@ -366,15 +369,17 @@ void addAmps(std::vector<GearModel>& models)
          powerModule(kTweedFeel, {{"drive", kTweedVoice.powerDrive}}),
          module("Gain", {{"gain", kTweedVoice.output}})}));
 
-    models.push_back(gear("amp.brit-plexi", "Brit Plexi", GearCategory::Amp, "Crunch",
-        "Crunch clássico de rock dos anos 60/70, aberto e com o power amp trabalhando.",
+    // O id é o de quando ele era um Plexi: presets salvos guardam aquele circuito
+    // e aquele EQ nos próprios módulos, e continuam com o som que tinham.
+    models.push_back(gear("amp.brit-plexi", "Brit 45", GearCategory::Amp, "Crunch",
+        "O primeiro cabeçote britânico de rock, dos anos 60: 45 W, encorpado e aberto, com crunch de blues.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kPlexiVoice.input}}),
-         module("BritPreamp", {{"gain", 0.4f}, {"circuit", kPlexiVoice.circuit}}),
-         module("ToneStack", {{"bass", 0.65f}, {"mid", 0.7f}, {"treble", 0.6f}, {"circuit", kPlexiEq.circuit}}),
+         module("BritPreamp", {{"gain", 0.35f}, {"circuit", static_cast<float>(BritPreamp::Brit45)}}),
+         module("ToneStack", {{"bass", 0.5f}, {"mid", 0.5f}, {"treble", 0.5f}, {"circuit", kTweedEq.circuit}}),
          module("Gain", {{"gain", kPlexiVoice.powerMaster}}),
-         powerModule(kPlexiFeel, {{"drive", kPlexiVoice.powerDrive}, {"presence", 0.5f}}),
-         module("Gain", {{"gain", kPlexiVoice.output}})}));
+         powerModule(kBrit45Feel, {{"drive", kPlexiVoice.powerDrive}, {"presence", 0.5f}}),
+         module("Gain", {{"gain", 1.4f * kPlexiVoice.output}})}));
 
     // No espírito do combo britânico de 30 W com Top Boost: pré brilhante,
     // rede de tom só com Treble e Bass (AmpToneNetwork::TopBoost) e quatro
@@ -386,12 +391,12 @@ void addAmps(std::vector<GearModel>& models)
         "Limpo brilhante e cristalino que quebra cedo, com médio-agudo para frente. Normal e Brilliant são os canais sem Top Boost.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kChimeVoice.input}}),
-         module("BritPreamp", {{"gain", kChimeVoice.gainAtHalf}, {"circuit", kChimeVoice.circuit}}),
+         module("BritPreamp", {{"gain", 0.45f}, {"circuit", kChimeVoice.circuit}, {"voice", 1.0f}}),
          module("ToneStack", {{"bass", 0.4f}, {"mid", 0.5f}, {"treble", 0.6f}, {"circuit", static_cast<float>(AmpToneNetwork::TopBoost)}}),
          module("Gain", {{"gain", kChimeVoice.powerMaster}}),
          powerModule(kChimeFeel, {{"drive", kChimeVoice.powerDrive}}),
          module("LowPass", {{"frequency", 9000.0f}}),
-         module("Gain", {{"gain", kChimeVoice.output}})}));
+         module("Gain", {{"gain", 2.2f * kChimeVoice.output}})}));
 
     models.push_back(gear("amp.brit-800", "Brit 800", GearCategory::Amp, "High Gain",
         "Hard rock dos anos 80: médio para frente, grave apertado.",

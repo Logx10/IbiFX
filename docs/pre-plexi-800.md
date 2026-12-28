@@ -1,5 +1,8 @@
 # Pré do Brit Plexi e do Brit 800
 
+> O Brit Plexi virou [Brit 45](canais-amps.md#brit-45), com outro circuito. O
+> descrito aqui continua no código para os presets salvos com ele.
+
 Os dois usavam o `Preamp` genérico: três curvas iguais com números
 diferentes. Agora usam o `BritPreamp`, que segue os esquemas do 1959 e do
 2203 estágio por estágio. O EQ, a potência e o Sag continuam nos módulos de

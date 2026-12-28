@@ -412,7 +412,7 @@
   {
     "id": "amp.brit-plexi",
     "key": "brit-plexi",
-    "name": "Brit Plexi",
+    "name": "Brit 45",
     "index": 2,
     "kind": "amp",
     "w": 703,
@@ -424,9 +424,9 @@
     "cloth": "cloth",
     "cap": "gold",
     "face": "d1ac67",
-    "reference": "Marshall 1959 Super Lead",
-    "comparison": "A frente dourada e os quatro jacks remetem ao Plexi. O painel incorpora Presence, Sag e os dois níveis de saída da receita. Os jacks são decorativos.",
-    "url": "https://www.bajaao.com/products/marshall-1959slp-super-lead-100w-tube-amplifier-head",
+    "reference": "Marshall JTM45",
+    "comparison": "A frente dourada e os quatro jacks remetem aos primeiros cabeçotes britânicos. O painel incorpora Presence, Sag e os dois níveis de saída da receita. Os jacks são decorativos.",
+    "url": "https://en.wikipedia.org/wiki/Marshall_JTM45",
     "family": "Crunch",
     "controls": [
       {

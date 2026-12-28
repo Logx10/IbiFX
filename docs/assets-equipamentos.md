@@ -47,7 +47,7 @@ estão em [Canais dos amps](canais-amps.md).
 |---|---|---|---|
 | American Clean | `amp.american-clean` | Fender Twin Reverb AB763, canais Normal e Vibrato | Channel, Volume, Bass, Middle, Treble, Bright, Sag, Power Master, Output |
 | Tweed '59 | `amp.tweed-59` | Fender '59 Bassman | Channel, Gain, Bass, Middle, Treble, Sag, Master |
-| Brit Plexi | `amp.brit-plexi` | Marshall 1959 Super Lead "Plexi" *(inferido)* | Channel, Gain, Bass, Middle, Treble, Presence, Sag, Master |
+| Brit 45 | `amp.brit-plexi` | Marshall JTM45. O id é o de quando ele era um Plexi | Channel, Gain, Bass, Middle, Treble, Presence, Sag, Master |
 | Brit 200 | `amp.brit-200` | Marshall Major 200 W (rig do John Frusciante): Plexi com muito headroom | Channel, Gain, Bass, Middle, Treble, Presence, Sag, Master |
 | Brit Silver | `amp.brit-silver` | Marshall Silver Jubilee 2555 (rig do John Frusciante): clipagem assimétrica por LED/diodo entre os estágios do preamp; [três canais](canais-jubilee.md) | Channel, Gain, Lead Master, Bass, Middle, Treble, Presence, Sag, Power Master, Output |
 | Brit 800 | `amp.brit-800` | Marshall JCM800 2203 *(inferido)* | Gain, Bass, Middle, Treble, Presence, Sag, Master |
@@ -61,7 +61,7 @@ Os canais já funcionam pelo painel de controles. Falta a chave no desenho:
 |---|---|
 | Modern Hi-Gain | chave de 3 posições: Clean, Vintage, Modern |
 | Chime 30 | chave de 3 posições: Top Boost, Normal, Brilliant |
-| Tweed '59, Brit Plexi, Brit 200 | chave de 3 posições: Both, Bright, Normal |
+| Tweed '59, Brit 45, Brit 200 | chave de 3 posições: Both, Bright, Normal |
 | Brit Silver | chave de 3 posições (Lead, Rhythm, Rhythm Clip) e knob Lead Master |
 | American Clean | chaves de 2 posições: Channel (Normal, Vibrato) e Bright |
 

@@ -920,3 +920,12 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Dois testes de alcance dos botões mudaram: o Middle do American é medido em 500 Hz, onde fica a cava com os botões no meio, e o Brit 200 com um tom 2,6 vezes menor.
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Brit Plexi vira Brit 45, e Chime 30 ajustado
+
+- O Brit Plexi passou ao circuito do JTM45 e se chama Brit 45. O id não mudou, e presets salvos continuam com o circuito do Plexi. Placa refeita na arte 2D e no modelo 3D.
+- Chime 30: distorce mais tarde nos três canais, e o Top Boost tem o médio cavado e o agudo aberto do original.
+- Distância de timbre até a referência: Brit 45 de 2,9–8,8 para 0,6–1,9 dB, e Top Boost de 2,5–3,9 para 1,3–1,4 dB. Tabela em [Canais dos amps](canais-amps.md).
+- Os 18 presets do repositório saem iguais, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.

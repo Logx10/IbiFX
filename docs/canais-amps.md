@@ -9,7 +9,7 @@ O Brit 800 segue sem chave: o original tem um canal só.
 | Modern Hi-Gain | Modern, Vintage, Clean | `ModernPreamp` |
 | Chime 30 | Top Boost, Normal, Brilliant | `BritPreamp` |
 | Tweed '59 | Both, Bright, Normal | `BritPreamp` |
-| Brit Plexi e Brit 200 | Both, Bright, Normal | `BritPreamp` |
+| Brit 45 e Brit 200 | Both, Bright, Normal | `BritPreamp` |
 | American Clean | Normal, Vibrato | `BlackfacePreamp` |
 
 **Both** é o jumper entre as duas entradas, com os dois volumes juntos. Era o
@@ -38,6 +38,10 @@ filtros ajustados por medição.
 - **Normal e Brilliant** são os canais sem Top Boost: V1, volume e direto para a
   potência, com uma válvula a menos. O Brilliant entra por 500 pF e perde grave.
 - **Bass e Treble** agem nos três canais. No original, só no Top Boost.
+- **Ajuste de voz** (parâmetro interno `voice`): a entrada cai a 65% nos três canais,
+  porque ele distorcia uns 4 dB antes da referência. No Top Boost, −8 dB em 900 Hz e
+  +4 dB acima de 3,5 kHz entre as duas válvulas. O número do Gain passou a bater com o
+  da referência. De fábrica, Gain em 4,5 e volume 4 dB mais alto.
 
 ## Tweed '59
 
@@ -49,9 +53,22 @@ capacitor), seguida do seguidor de cátodo.
 O ajuste de voz (`voice`) põe +6 dB em 1,8 kHz antes de distorcer e, depois do pré,
 tira 4 dB em 400 Hz e 2 dB acima de 5 kHz.
 
-## Brit Plexi e Brit 200
+## Brit 45
 
-O circuito é o mesmo de antes. A chave fecha o volume do canal que não está em
+Era o Brit Plexi, e guarda o id `amp.brit-plexi`. Como o amp mais próximo na
+referência é um JTM45, o circuito passou a ser o dele. O JTM45 é um clone do Bassman
+5F6-A com ECC83 na entrada e mistura de 270k: usa a rede do Tweed '59 com a outra
+válvula, o EQ do Bassman (56k e 250 pF) e a queda de fonte da GZ34. Os valores que não
+achei publicados para o JTM45 são os do 5F6-A. Além do circuito, só uma correção
+medida: +3,5 dB em 1,1 kHz e a potência empurrada 3 vezes mais, de onde vem a sujeira
+dele. De fábrica, tudo em 5 e Gain em 3,5.
+
+Presets salvos com o Brit Plexi mostram o nome novo e continuam com o circuito e o EQ
+do Plexi, gravados nos módulos deles.
+
+## Brit 200
+
+O circuito é o mesmo de antes, com o ajuste abaixo. A chave fecha o volume do canal que não está em
 uso, e a mistura continua carregada pelos dois, como no amp. Bright sai magro;
 Normal, cheio.
 
@@ -90,11 +107,8 @@ comparado com o cursor na mesma resistência. Diferença de timbre em dB:
 | Modern, canal Modern | 1,4 | 0,8 | 1,2 | 1,5 |
 | Modern, canal Vintage | 1,4 | 0,7 | 0,9 | 1,3 |
 | Modern, canal Clean | 1,4 | 0,8 | 0,9 | 1,4 |
-| Chime, Normal | 0,9 | 0,9 | 0,9 | 1,2 |
-| Chime, Brilliant | 1,4 | 1,6 | 2,5 | 3,5 |
-| Chime, Top Boost (sem mudança) | 4,6 | 3,6 | 2,7 | 3,3 |
 
-American Clean, Brit 200 e Tweed '59, antes e depois do ajuste, com o Gain na
+Os amps ajustados depois disso, antes e depois do ajuste, com o Gain na
 posição de distorção mais parecida (no limpo, na mesma posição):
 
 | Som | Referência | Antes | Agora |
@@ -110,6 +124,16 @@ posição de distorção mais parecida (no limpo, na mesma posição):
 | Tweed, Normal, crunch | Bassman, 10 | 4,2 | 2,1 |
 | Tweed, Both, crunch | Bassman, 10 | 2,8 | 0,9 |
 | Tweed, Bright, crunch | Bassman, 10 | 2,1 | 1,3 |
+| Brit 45, Bright, crunch | JTM45, 5 | 8,8 | 1,9 |
+| Brit 45, Bright, alto | JTM45, 7 | 6,2 | 0,8 |
+| Brit 45, Normal, limpo | JTM45, 3 | 4,3 | 0,6 |
+| Brit 45, Normal, crunch | JTM45, 5 | 4,6 | 1,1 |
+| Brit 45, Normal, alto | JTM45, 7 | 2,9 | 1,2 |
+| Chime, Top Boost, limpo | AC30, 5 | 3,9 | 1,4 |
+| Chime, Top Boost, crunch | AC30, 7 | 2,8 | 1,3 |
+| Chime, Top Boost, alto | AC30, 10 | 2,5 | 1,3 |
+| Chime, Normal, crunch | AC30, 7 | 1,1 | 1,2 |
+| Chime, Brilliant, limpo | AC30, 5 | 1,6 | 1,6 |
 
 A versão de teste da referência troca equipamentos bloqueados por outro, sem
 avisar. Deluxe Reverb, Princeton, Super Reverb e Vibroverb saem todos com o mesmo
@@ -124,13 +148,15 @@ O que ainda difere:
   é menor, sobretudo no Treble (11 dB contra 28 em 8 kHz), porque o EQ do
   original é outro e fica antes do Gain.
 - **Clean do Modern** distorce mais com nota forte: 9% contra 2% com o Gain em 7.
-- **Chime 30** distorce mais cedo que a referência nos três canais.
+- **Chime 30, Brilliant com o Gain alto:** mais grave que a referência (2,7 dB no 7 e
+  5,9 no 10).
 - **Tweed '59** satura mais que a referência com o Gain alto, como antes.
 - **Brit 200:** a referência ainda distorce bem antes na mesma posição do botão: o
   3 dela equivale ao nosso 7. Foi mantido assim, porque ele é o amp de limpo firme.
 - **Tweed '59, Bright com Gain baixo:** mais agudo que a referência, que tem um
   canal só. É o capacitor de 100 pF do esquema.
-- **Brit Plexi:** sem referência direta. O amp mais próximo lá é outro modelo.
+- **Brit 45, canal Both:** a referência não junta os dois canais, então segue o circuito.
+  O Bright com Gain bem baixo tem mais agudo que ela.
 - **American Clean:** as referências discordam entre si em vários dB. O nosso fica
   entre elas. O Vibrato não tem referência e segue só o esquema.
 
@@ -154,7 +180,7 @@ a mesma quantidade de distorção e volume compensado, também nas cenas. O timb
 deles muda, sobretudo no Modern. Nos outros amps, presets antigos abrem no canal
 de fábrica com o som idêntico.
 
-American Clean, Brit 200 e Tweed salvos antes do ajuste de voz abrem com o som e o
+American Clean, Brit 200, Chime 30 e Tweed salvos antes do ajuste de voz abrem com o som e o
 curso de botões que tinham: sem `taper` e `voice` no arquivo, valem os antigos.
 Conferido amostra por amostra nos 18 presets do repositório. Para usar o ajuste num
 rig salvo, troque o amp por um novo.

@@ -30,7 +30,7 @@ O sinal passa pelos equipamentos da esquerda para a direita. A ordem muda o som.
 | 6 | **Gabinete** | O alto-falante e o microfone. Aula 5. |
 | 7 | **Pós**: Studio EQ, Channel Strip, Studio Compressor, Maximizer | Acabamento de mixagem. Aula 7. |
 
-**Exercício:** monte Brit Plexi + Brit 4×12 com o **Analog Echo** antes do amp. Toque uns acordes. Agora mova o eco para o loop do amp e compare. A diferença é a razão de existir o loop.
+**Exercício:** monte Brit 45 + Brit 4×12 com o **Analog Echo** antes do amp. Toque uns acordes. Agora mova o eco para o loop do amp e compare. A diferença é a razão de existir o loop.
 
 ---
 
@@ -55,7 +55,7 @@ O erro mais comum é ganho demais. Ganho alto comprime tudo, apaga a palhetada e
 - **Power Master** é o quanto a parte de potência trabalha (e distorce). **Output** é só o volume final. Se o som está bom mas alto demais, mexa no **Output**.
 - Cada amp tem uma cara:
   - limpos: **American Clean**, **Chime 30** (brilho britânico), **Brit 200**;
-  - crunch: **Tweed '59**, **Brit Plexi**, **Brit Silver**;
+  - crunch: **Tweed '59**, **Brit 45**, **Brit Silver**;
   - alto ganho: **Brit 800**, **Modern Hi-Gain**, **Ironheart 120**;
   - **NAM Model** carrega capturas de amp reais (arquivos `.nam`).
 
@@ -152,8 +152,8 @@ Pontos de partida, não regras. Ajuste ao seu ouvido e à sua guitarra.
 |---|---|---|
 | **Limpo brilhante** | Orange Squeeze → Chime 30 → (loop: Analog Echo) → Open 1×12 → Studio EQ | Treble alto, Bass contido. Delay em colcheia pontuada, Mix baixo. |
 | **Limpo encorpado** | Orange Squeeze → American Clean → (loop: Spring Room) → Open 1×12 | Bass e Middle ao meio-dia. Compressor leve. |
-| **Crunch blues** | Green Screamer → Tweed '59 ou Brit Plexi → Open 1×12 | Drive baixo, Level alto no pedal. Ganho do amp onde a palheta forte quebra e a leve limpa. |
-| **Rock clássico** | Brit Plexi → (loop: Analog Echo) → Brit 4×12 → Studio EQ | Gain alto, Middle alto. Eco curto (100 a 150 ms) com uma repetição. |
+| **Crunch blues** | Green Screamer → Tweed '59 ou Brit 45 → Open 1×12 | Drive baixo, Level alto no pedal. Ganho do amp onde a palheta forte quebra e a leve limpa. |
+| **Rock clássico** | Brit 45 → (loop: Analog Echo) → Brit 4×12 → Studio EQ | Gain alto, Middle alto. Eco curto (100 a 150 ms) com uma repetição. |
 | **Metal moderno** | Noise Gate → Green Screamer → Modern Hi-Gain → Brit 4×12 ou V30 4×12 → Studio EQ | Pedal com Drive zero e Level alto. Bass do amp baixo. HPF em 90 a 100 Hz. Sag baixo. |
 | **Ambiente** | Clean Boost → American Clean → (loop: Stereo Chorus, Ping-Pong Delay, Plate Reverb) → Studio 2×12 | Reverb longo com Pre-Delay e Low Cut. Delay com mais repetições, Mix baixo. |
 | **Lo-fi e esquisito** | Bit Crusher ou Ring Modulator → Brit 200 → Spring Room | Mix do efeito pela metade para não perder a nota. |

@@ -31,7 +31,8 @@ const std::vector<Amp> kAmps{{"Modern", -1, 3}, {"American Clean", -2, 2}, {"Ple
                              {"200", BritPreamp::Major200, 3}, {"30", BritPreamp::Chime30, 3},
                              {"Tweed", BritPreamp::Tweed59, 3},
                              {"American Clean novo", -2, 2, true}, {"200 novo", BritPreamp::Major200, 3, true},
-                             {"Tweed novo", BritPreamp::Tweed59, 3, true}};
+                             {"Tweed novo", BritPreamp::Tweed59, 3, true}, {"30 novo", BritPreamp::Chime30, 3, true},
+                             {"45", BritPreamp::Brit45, 3}};
 
 std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain, int factor = 4)
 {
@@ -227,7 +228,7 @@ void testVoicingIsOptInForSavedPresets()
     const GearLibrary library;
     struct Case { const char* id; const char* type; const char* key; };
     for (const Case& item : {Case{"amp.american-clean", "BlackfacePreamp", "taper"}, Case{"amp.brit-200", "BritPreamp", "voice"},
-                             Case{"amp.tweed-59", "BritPreamp", "voice"}})
+                             Case{"amp.tweed-59", "BritPreamp", "voice"}, Case{"amp.chime-30", "BritPreamp", "voice"}})
     {
         const std::string label = item.id;
         auto current = library.buildSignalChain({item.id}, "Voz");
@@ -243,6 +244,24 @@ void testVoicingIsOptInForSavedPresets()
             std::erase_if(module.parameters, [&](const auto& parameter) { return parameter.first == item.key; });
         check(valueOf(preset::deserialize(preset::serialize(current))) == 0.0f, label + ": preset antigo abre com o som de antes");
     }
+}
+
+// O Brit 45 usa o id do antigo Plexi: o circuito vem do preset, não do id.
+void testSavedPlexiKeepsItsCircuit()
+{
+    const GearLibrary library;
+    check(library.find("amp.brit-plexi")->name == "Brit 45", "o painel mostra Brit 45");
+    auto saved = library.buildSignalChain({"amp.brit-plexi"}, "Plexi salvo");
+    const auto circuits = [](const Preset& preset) {
+        ModuleChain chain;
+        preset::apply(preset::deserialize(preset::serialize(preset)), chain);
+        return std::pair{chain.moduleAt(2).findParameter("circuit")->value(), chain.moduleAt(3).findParameter("circuit")->value()};
+    };
+    check(circuits(saved) == std::pair{static_cast<float>(BritPreamp::Brit45), 0.0f}, "o amp novo abre no circuito do 45");
+    for (auto& module : saved.modules)
+        for (auto& [key, value] : module.parameters)
+            if (key == "circuit") value = module.type == "ToneStack" ? 1.0f : static_cast<float>(BritPreamp::Plexi);
+    check(circuits(saved) == std::pair{static_cast<float>(BritPreamp::Plexi), 1.0f}, "preset salvo como Plexi continua Plexi");
 }
 
 void testBlackfaceToneKnobsWorkAcrossTheirTravel()
@@ -267,8 +286,8 @@ void testBlackfaceToneKnobsWorkAcrossTheirTravel()
     }
 }
 
-// A voz nova do 200 e do Tweed. Nos outros circuitos o parâmetro não faz nada.
-void testVoiceShapesOnlyMajorAndTweed()
+// A voz nova do 200, do 30 e do Tweed. Nos outros circuitos o parâmetro não faz nada.
+void testVoiceShapesOnlyItsCircuits()
 {
     const auto run = [](int circuit, float voice, double hertz, float level) {
         BritPreamp preamp;
@@ -286,16 +305,19 @@ void testVoiceShapesOnlyMajorAndTweed()
     };
     check(lift(BritPreamp::Major200, 4000.0) - lift(BritPreamp::Major200, 100.0) > 12.0, "200: menos grave e mais agudo antes da distorcao");
     check(lift(BritPreamp::Tweed59, 1800.0) - lift(BritPreamp::Tweed59, 400.0) > 4.0, "Tweed: medio-agudo na frente");
-    for (const int circuit : {BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Chime30})
+    check(lift(BritPreamp::Chime30, 900.0) - lift(BritPreamp::Chime30, 80.0) < -4.0, "30: medio cavado no Top Boost");
+    check(lift(BritPreamp::Chime30, 6000.0) > lift(BritPreamp::Chime30, 900.0) + 6.0, "30: agudo aberto no Top Boost");
+    for (const int circuit : {BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Brit45})
         check(run(circuit, 1.0f, 440.0, 0.1f) == run(circuit, 0.0f, 440.0, 0.1f), "os outros circuitos ignoram a voz");
 }
 }
 
 int main()
 {
+    testSavedPlexiKeepsItsCircuit();
     testVoicingIsOptInForSavedPresets();
     testBlackfaceToneKnobsWorkAcrossTheirTravel();
-    testVoiceShapesOnlyMajorAndTweed();
+    testVoiceShapesOnlyItsCircuits();
     testModernChannelsDistortInOrder();
     testVibratoAddsOneStage();
     testBrightAndNormalAreSeparateVolumes();

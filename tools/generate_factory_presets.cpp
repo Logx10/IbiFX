@@ -238,6 +238,7 @@ int main()
     // O combo de 30 W com Top Boost do original: brilho do próprio circuito,
     // Bass contido e a potência no limite da quebra.
     set(streets, "amp.chime-30", 2, "gain", 0.31f);
+    set(streets, "amp.chime-30", 2, "voice", 0.0f);  // afinado com a voz de antes
     set(streets, "amp.chime-30", 3, "bass", 0.35f);
     set(streets, "amp.chime-30", 3, "treble", 0.50f);
     set(streets, "amp.chime-30", 6, "frequency", 5500.0f);
@@ -267,6 +268,10 @@ int main()
     set(brown, "stomp.analog-echo", 0, "time", 0.29f);
     set(brown, "stomp.analog-echo", 0, "feedback", 0.22f);
     set(brown, "stomp.analog-echo", 0, "mix", 0.14f);
+    // Continua no circuito do Plexi, que hoje é o Brit 45.
+    set(brown, "amp.brit-plexi", 2, "circuit", 0.0f);
+    set(brown, "amp.brit-plexi", 3, "circuit", 1.0f);
+    set(brown, "amp.brit-plexi", 5, "sagTime", 25.0f);
     set(brown, "amp.brit-plexi", 1, "gain", 2.1f);
     set(brown, "amp.brit-plexi", 2, "gain", 0.87f);
     set(brown, "amp.brit-plexi", 3, "bass", 0.50f);

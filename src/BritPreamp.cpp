@@ -50,6 +50,14 @@ constexpr double kTweedOutput = 1.0;
 constexpr double kTweedMidHz = 1800.0, kTweedMidDb = 6.0, kTweedMidQ = 0.7;
 constexpr double kTweedBodyHz = 400.0, kTweedBodyDb = -4.0, kTweedBodyQ = 0.5, kTweedAirHz = 5000.0, kTweedAirDb = -2.0;
 
+// Voz do Chime 30: entrada mais baixa nos três canais e, no Top Boost, o médio
+// cavado antes de V2. Voz do 45: o que sobra depois do circuito.
+constexpr double kChimeInput = 0.65;
+constexpr double kTopBoostMidHz = 900.0, kTopBoostMidDb = -8.0, kTopBoostMidQ = 0.4;
+constexpr double kTopBoostHighHz = 3500.0, kTopBoostHighDb = 4.0;
+constexpr double kBrit45Input = 1.2, kBrit45Output = 3.0;
+constexpr double kBrit45MidHz = 1100.0, kBrit45MidDb = 3.5, kBrit45MidQ = 0.6, kBrit45AirHz = 3000.0, kBrit45AirDb = 0.0;
+
 double anode(double plateCathode, double gridCathode)
 {
     return IronheartTriodeStage::evaluate(plateCathode, gridCathode).amps;
@@ -125,6 +133,7 @@ struct Curves
     // Os dois triodos da 12AY7 dividem 820 ohms e 250 uF.
     Curve tweedFirst = BritPreamp::commonCathode(kTweedFirst, 1640.0, true, kPlateResistor, 0.0, true);
     Curve tweedSecond = withFollower(kTweedSecond, 820.0, false);
+    Curve brit45First = commonCathode(kTweedFirst, 1640.0, true);
 };
 
 const Curves& curves()
@@ -346,7 +355,7 @@ double BritPreamp::Network::process(double sourceVolts, double gridLimit, double
 BritPreamp::BritPreamp()
 {
     m_parameters.emplace_back("gain", "Gain", 0.0f, 1.0f, 0.5f);
-    m_parameters.emplace_back("circuit", "Circuit", static_cast<float>(Plexi), static_cast<float>(Tweed59),
+    m_parameters.emplace_back("circuit", "Circuit", static_cast<float>(Plexi), static_cast<float>(Brit45),
                               static_cast<float>(Plexi));
     m_parameters.emplace_back("channel", "Channel", static_cast<float>(Both), static_cast<float>(Normal),
                               static_cast<float>(Both));
@@ -371,7 +380,7 @@ void BritPreamp::prepare(double sampleRate, int /*blockSize*/)
 int BritPreamp::circuitParameter() const
 {
     return std::clamp(static_cast<int>(std::lround(m_parameters[1].value())),
-                      static_cast<int>(Plexi), static_cast<int>(Tweed59));
+                      static_cast<int>(Plexi), static_cast<int>(Brit45));
 }
 
 int BritPreamp::channelParameter() const
@@ -381,7 +390,9 @@ int BritPreamp::channelParameter() const
 
 bool BritPreamp::voiced() const
 {
-    return (m_circuit == Major200 || m_circuit == Tweed59) && m_parameters[3].value() >= 0.5f;
+    // O 45 nasceu com a voz dele: não há preset antigo para preservar.
+    if (m_circuit == Brit45) return true;
+    return (m_circuit == Major200 || m_circuit == Tweed59 || m_circuit == Chime30) && m_parameters[3].value() >= 0.5f;
 }
 
 void BritPreamp::prepareVoice()
@@ -400,6 +411,19 @@ void BritPreamp::prepareVoice()
         m_voice.after[1].shelf(1, kMajorAirHz, kMajorAirDb, step);
         return;
     }
+    if (m_circuit == Chime30)
+    {
+        m_voice.input = kChimeInput;
+        return;
+    }
+    if (m_circuit == Brit45)
+    {
+        m_voice.input = kBrit45Input;
+        m_voice.output = kBrit45Output;
+        m_voice.before[0].bell(kBrit45MidHz, kBrit45MidDb, kBrit45MidQ, step);
+        m_voice.before[1].shelf(1, kBrit45AirHz, kBrit45AirDb, step);
+        return;
+    }
     m_voice.output = kTweedOutput;
     m_voice.before[0].bell(kTweedMidHz, kTweedMidDb, kTweedMidQ, step);
     m_voice.after[0].bell(kTweedBodyHz, kTweedBodyDb, kTweedBodyQ, step);
@@ -412,7 +436,7 @@ void BritPreamp::setWipers()
 {
     const float wiper = Preamp::gainTaper(m_parameters[0].value());
     const int channel = channelParameter();
-    const bool two = m_circuit == Plexi || m_circuit == Major200 || m_circuit == Tweed59;
+    const bool two = m_circuit == Plexi || m_circuit == Major200 || m_circuit == Tweed59 || m_circuit == Brit45;
     m_wiper.setTarget(two && channel == Normal ? 0.0f : wiper);
     m_secondWiper.setTarget(two && channel == Bright ? 0.0f : wiper);
     for (std::size_t k = 0; k < m_weights.size(); ++k)
@@ -468,6 +492,12 @@ void BritPreamp::reset()
                                    .gridC = 30e-12}, step, wiper);
         m_plain[1].volume.prepare({.source = 52e3, .coupling = 500e-12, .pot = 500e3, .bright = 100e-12,
                                    .mixR = 220e3, .leak = 1e6, .gridC = 30e-12}, step, wiper);
+        m_topBoostVoice = {};
+        if (m_voiced)
+        {
+            m_topBoostVoice[0].bell(kTopBoostMidHz, kTopBoostMidDb, kTopBoostMidQ, step);
+            m_topBoostVoice[1].shelf(1, kTopBoostHighHz, kTopBoostHighDb, step);
+        }
         m_plain[0].level = kNormalLevel;
         m_plain[0].voice[0].shelf(-1, kNormalLowHz, kNormalLowDb, step);
         m_plain[0].voice[1].bell(kNormalMidHz, kNormalMidDb, kNormalMidQ, step);
@@ -477,13 +507,15 @@ void BritPreamp::reset()
         m_plain[1].voice[1].bell(kBrilliantMidHz, kBrilliantMidDb, kBrilliantMidQ, step);
         m_plain[1].voice[2].shelf(1, kBrilliantHighHz, kBrilliantHighDb, step);
     }
-    else if (m_circuit == Tweed59)
+    else if (m_circuit == Tweed59 || m_circuit == Brit45)
     {
-        m_first.prepare(shape.tweedFirst, 1640.0, 125e-6, step);
+        const Curve& first = m_circuit == Brit45 ? shape.brit45First : shape.tweedFirst;
+        const double source = m_circuit == Brit45 ? 38e3 : 20e3;
+        m_first.prepare(first, 1640.0, 125e-6, step);
         m_second.prepare(shape.tweedSecond, 820.0, 0.0, step);
-        m_gainNetwork.prepare({.source = 20e3, .coupling = 20e-9, .pot = kPot, .bright = 100e-12, .mixR = 270e3,
+        m_gainNetwork.prepare({.source = source, .coupling = 20e-9, .pot = kPot, .bright = 100e-12, .mixR = 270e3,
                                .leak = 270e3, .gridC = 70e-12, .secondPot = kPot}, step, wiper, second);
-        m_normal.prepare(shape.tweedFirst, 1640.0, 125e-6, step);
+        m_normal.prepare(first, 1640.0, 125e-6, step);
         m_normalStep = step / (kPot * 20e-9);
     }
     else
@@ -507,6 +539,7 @@ void BritPreamp::wakeChannel(std::size_t index)
     {
         m_gainNetwork.reset();
         m_second.reset();
+        for (auto& filter : m_topBoostVoice) filter.reset();
         return;
     }
     m_plain[index - 1].volume.reset();
@@ -518,7 +551,10 @@ double BritPreamp::chimeSample(double plate)
 {
     double mix = 0.0;
     if (m_currentWeights[0] > 0.0f)
-        mix = m_currentWeights[0] * m_second.process(m_gainNetwork.process(plate, m_second.gridLimit()));
+    {
+        const double shaped = m_voiced ? m_topBoostVoice[1].process(m_topBoostVoice[0].process(plate)) : plate;
+        mix = m_currentWeights[0] * m_second.process(m_gainNetwork.process(shaped, m_second.gridLimit()));
+    }
     for (std::size_t k = 0; k < m_plain.size(); ++k)
     {
         if (m_currentWeights[k + 1] <= 0.0f) continue;
