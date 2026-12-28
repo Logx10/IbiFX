@@ -182,7 +182,11 @@ int main()
     set(texas, "amp.american-clean", 0, "bass", 0.45f);
     set(texas, "amp.american-clean", 0, "mid", 0.55f);
     set(texas, "amp.american-clean", 0, "treble", 0.62f);
-    set(texas, "amp.american-clean", 2, "sag", 0.25f);
+    set(texas, "amp.american-clean", 0, "bright", 0.0f);
+    set(texas, "amp.american-clean", 0, "taper", 0.0f);  // afinado com o curso de antes
+    set(texas, "amp.american-clean", 0, "voice", 0.0f);
+    set(texas, "amp.american-clean", 2, "load", 0.0f);
+    set(texas, "amp.american-clean", 2, "sag", 0.36f);
     set(texas, "stomp.spring-room", 0, "decay", 0.40f);
     set(texas, "stomp.spring-room", 0, "mix", 0.16f);
     eq(texas, "lowCut", 75.0f);
@@ -204,6 +208,9 @@ int main()
     set(numb, "stomp.green-siberian", 0, "sustain", 0.72f);
     set(numb, "stomp.green-siberian", 0, "tone", 0.55f);
     set(numb, "stomp.green-siberian", 0, "volume", 0.45f);
+    set(numb, "stomp.green-siberian", 0, "voice", 0.0f);  // afinado com o volume de antes
+    set(numb, "amp.brit-200", 2, "gain", 0.35f);
+    set(numb, "amp.brit-200", 2, "voice", 0.0f);  // afinado com a voz de antes
     set(numb, "amp.brit-200", 3, "bass", 0.40f);
     set(numb, "amp.brit-200", 3, "mid", 0.62f);
     set(numb, "amp.brit-200", 3, "treble", 0.55f);
@@ -231,12 +238,14 @@ int main()
                                              "rack.ping-pong", "rack.stereo-hall", "eq.studio",
                                              "rack.studio-compressor", "rack.maximizer"},
                                             "Streets Dotted Eighth");
-    // O combo de 30 W com Top Boost do original: Treble alto, Bass contido,
-    // o Cut deixando passar o brilho e a potência no limite da quebra.
-    set(streets, "amp.chime-30", 2, "drive", 0.9f);
+    // O combo de 30 W com Top Boost do original: brilho do próprio circuito,
+    // Bass contido e a potência no limite da quebra.
+    set(streets, "amp.chime-30", 2, "gain", 0.31f);
+    set(streets, "amp.chime-30", 2, "voice", 0.0f);  // afinado com a voz de antes
+    set(streets, "amp.chime-30", 5, "load", 0.0f);
     set(streets, "amp.chime-30", 3, "bass", 0.35f);
-    set(streets, "amp.chime-30", 3, "treble", 0.72f);
-    set(streets, "amp.chime-30", 6, "frequency", 8500.0f);
+    set(streets, "amp.chime-30", 3, "treble", 0.50f);
+    set(streets, "amp.chime-30", 6, "frequency", 5500.0f);
     set(streets, "rack.digital-delay", 0, "time", 0.36f);
     set(streets, "rack.digital-delay", 0, "feedback", 0.38f);
     set(streets, "rack.digital-delay", 0, "mix", 0.38f);
@@ -263,13 +272,18 @@ int main()
     set(brown, "stomp.analog-echo", 0, "time", 0.29f);
     set(brown, "stomp.analog-echo", 0, "feedback", 0.22f);
     set(brown, "stomp.analog-echo", 0, "mix", 0.14f);
-    set(brown, "amp.brit-plexi", 1, "gain", 1.6f);
-    set(brown, "amp.brit-plexi", 2, "drive", 2.3f);
+    // Continua no circuito do Plexi, que hoje é o Brit 45.
+    set(brown, "amp.brit-plexi", 2, "circuit", 0.0f);
+    set(brown, "amp.brit-plexi", 3, "circuit", 1.0f);
+    set(brown, "amp.brit-plexi", 5, "sagTime", 25.0f);
+    set(brown, "amp.brit-plexi", 5, "load", 0.0f);
+    set(brown, "amp.brit-plexi", 1, "gain", 2.1f);
+    set(brown, "amp.brit-plexi", 2, "gain", 0.87f);
     set(brown, "amp.brit-plexi", 3, "bass", 0.50f);
     set(brown, "amp.brit-plexi", 3, "mid", 0.70f);
     set(brown, "amp.brit-plexi", 3, "treble", 0.60f);
     set(brown, "amp.brit-plexi", 5, "drive", 1.80f);
-    set(brown, "amp.brit-plexi", 5, "sag", 0.65f);
+    set(brown, "amp.brit-plexi", 5, "sag", 0.56f);
     set(brown, "rack.room", 0, "decay", 0.55f);
     set(brown, "rack.room", 0, "mix", 0.15f);
     eq(brown, "lowCut", 85.0f);
@@ -288,7 +302,8 @@ int main()
                                             "Puppets Thrash Rhythm");
     set(puppets, "stomp.gate", 0, "threshold", 0.012f);
     set(puppets, "stomp.gate", 0, "release", 0.08f);
-    set(puppets, "amp.modern-hi-gain", 2, "drive", 2.6f);
+    set(puppets, "stomp.gate", 0, "voice", 0.0f);  // afinado com o gate de antes
+    set(puppets, "amp.modern-hi-gain", 2, "gain", 0.334f);
     set(puppets, "amp.modern-hi-gain", 3, "bass", 0.55f);
     set(puppets, "amp.modern-hi-gain", 3, "mid", 0.42f);
     set(puppets, "amp.modern-hi-gain", 3, "treble", 0.62f);
@@ -318,6 +333,9 @@ int main()
     set(spirit, "stomp.orange-turbo", 0, "tone", 0.40f);
     set(spirit, "stomp.orange-turbo", 0, "level", 0.45f);
     set(spirit, "stomp.orange-turbo", 0, "mode", 0.0f);
+    set(spirit, "stomp.orange-turbo", 0, "taper", 0.0f);  // Dist no curso de antes
+    set(spirit, "amp.brit-200", 2, "gain", 0.35f);
+    set(spirit, "amp.brit-200", 2, "voice", 0.0f);
     set(spirit, "amp.brit-200", 3, "bass", 0.55f);
     set(spirit, "amp.brit-200", 3, "mid", 0.50f);
     set(spirit, "amp.brit-200", 3, "treble", 0.55f);
@@ -339,14 +357,16 @@ int main()
                                              "rack.studio-compressor", "rack.maximizer"},
                                             "Sandman Dual Amp");
     set(sandman, "stomp.gate", 0, "threshold", 0.010f);
+    set(sandman, "stomp.gate", 0, "release", 0.15f);
+    set(sandman, "stomp.gate", 0, "voice", 0.0f);
     set(sandman, "route.split", 0, "pan", -0.35f);
     set(sandman, "route.split", 0, "level", 0.75f);
     set(sandman, "route.branch", 0, "pan", 0.35f);
     set(sandman, "route.branch", 0, "level", 0.75f);
-    set(sandman, "amp.modern-hi-gain", 2, "drive", 2.3f);
+    set(sandman, "amp.modern-hi-gain", 2, "gain", 0.2444f);
     set(sandman, "amp.modern-hi-gain", 3, "mid", 0.30f);
     set(sandman, "amp.modern-hi-gain", 3, "bass", 0.60f);
-    set(sandman, "amp.brit-800", 2, "drive", 2.4f);
+    set(sandman, "amp.brit-800", 2, "gain", 0.65f);
     set(sandman, "amp.brit-800", 3, "mid", 0.70f);
     set(sandman, "amp.brit-800", 3, "bass", 0.45f);
     set(sandman, "rack.room", 0, "mix", 0.06f);
@@ -373,6 +393,10 @@ int main()
     set(gravity, "amp.american-clean", 0, "bass", 0.50f);
     set(gravity, "amp.american-clean", 0, "mid", 0.50f);
     set(gravity, "amp.american-clean", 0, "treble", 0.55f);
+    set(gravity, "amp.american-clean", 0, "bright", 0.0f);
+    set(gravity, "amp.american-clean", 0, "taper", 0.0f);
+    set(gravity, "amp.american-clean", 0, "voice", 0.0f);
+    set(gravity, "amp.american-clean", 2, "load", 0.0f);
     set(gravity, "stomp.spring-room", 0, "mix", 0.14f);
     set(gravity, "rack.hall", 0, "decay", 0.70f);
     set(gravity, "rack.hall", 0, "mix", 0.14f);

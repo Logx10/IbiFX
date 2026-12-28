@@ -1,5 +1,5 @@
 preset Brown Phase Rock
-format 4
+format 5
 item stomp.orange-swirl 1
 item stomp.analog-echo 1
 item amp.brit-plexi 7
@@ -16,29 +16,28 @@ param time 0.289999992
 param feedback 0.219999999
 param mix 0.140000001
 module HighPass 0
-param frequency 100
+param frequency 30
 module Gain 0
-param gain 1.60000002
-module Preamp 0
-param drive 2.29999995
-param interstage 9000
-param bias 0.0799999982
-param stage2 0.800000012
-param stage3 0.649999976
+param gain 2.0999999
+module BritPreamp 0
+param gain 0.870000005
+param circuit 0
 module ToneStack 0
 param bass 0.5
 param mid 0.699999988
 param treble 0.600000024
 param circuit 1
 module Gain 0
-param gain 1.10000002
+param gain 0.5
 module PowerAmp 0
 param drive 1.79999995
-param sag 0.649999976
 param presence 0.5
+param sag 0.560000002
+param sagLoad 1.60000002
+param sagTime 25
 param coupling 5
 module Gain 0
-param gain 0.152999997
+param gain 0.203999996
 module Cabinet 0
 ir irs/Factory/Brit 4x12.wav
 param mix 1

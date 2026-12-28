@@ -22,6 +22,6 @@ public:
 private:
     OperatingPoint solve(double grid, Load load, double initialCathode) const noexcept;
     OperatingPoint m_bias, m_point;
-    double m_gridBias = 0.0;
+    double m_gridBias = 0.0, m_previousVolts = 0.0;
     bool m_prepared = false, m_atRest = true;
 };

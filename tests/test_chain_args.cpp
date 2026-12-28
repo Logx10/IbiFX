@@ -125,7 +125,7 @@ void testRigWinsOverClassicFlags()
     std::cout << "rig vence as flags classicas\n";
 
     // --no-drive na cadeia clássica tiraria a distorção; com rig, ela é
-    // ignorada e o Preamp do ampli entra.
+    // ignorada e o pré do ampli entra.
     const CliOptions options = parseSettings(std::vector<std::string>{
         "--no-drive", "--amp", "brit-800"});
 
@@ -133,7 +133,7 @@ void testRigWinsOverClassicFlags()
     const std::string origin = buildChainFromOptions(options, chain);
 
     check(origin.find("rig") != std::string::npos, "relata que veio do rig");
-    check(chainHas(chain, "Preamp"), "o ampli entrou");
+    check(chainHas(chain, "BritPreamp"), "o ampli entrou");
     check(!chainHas(chain, "Delay"), "o delay da cadeia classica nao entrou");
 }
 

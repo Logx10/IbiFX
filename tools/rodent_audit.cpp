@@ -23,8 +23,9 @@ Preset recipe(const GearLibrary& library, float distortion, float filter, const 
     std::vector<std::string> items{"stomp.black-rodent"};
     if (amp != nullptr) items.insert(items.end(), {amp, "cab.factory.brit-4x12"});
     Preset result = library.buildSignalChain(items, historical ? "Black Rodent historico" : "Black Rodent revisado");
-    result.modules[0].parameters[0].second = distortion;
-    result.modules[1].parameters[0].second = filter;
+    // Esta auditoria é a da rede do esquema: sem a voz ajustada depois por medição.
+    result.modules[0].parameters = {{"distortion", distortion}};
+    result.modules[1].parameters = {{"position", filter}};
     if (historical)
     {
         result.modules.erase(result.modules.begin());

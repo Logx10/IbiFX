@@ -18,8 +18,11 @@ float bounded(float position)
 }
 }
 
-void AmpToneNetwork::reset(double rate, int circuit, float bass, float mid, float treble, float volume)
+void AmpToneNetwork::reset(double rate, int circuit, float bass, float mid, float treble, float volume, bool bright,
+                           bool linearTone)
 {
+    m_bright = bright;
+    m_linearTone = linearTone;
     m_rate = rate;
     m_circuit = circuit;
     const std::array positions{bass, mid, treble, volume};
@@ -30,10 +33,13 @@ void AmpToneNetwork::reset(double rate, int circuit, float bass, float mid, floa
     rebuild();
 }
 
-void AmpToneNetwork::setTargets(float bass, float mid, float treble, float volume)
+void AmpToneNetwork::setTargets(float bass, float mid, float treble, float volume, bool bright,
+                                bool linearTone)
 {
     const std::array positions{bass, mid, treble, volume};
-    bool changed = false;
+    bool changed = bright != m_bright || linearTone != m_linearTone;
+    m_bright = bright;
+    m_linearTone = linearTone;
     for (std::size_t i = 0; i < m_controls.size(); ++i)
     {
         const auto previous = m_controls[i].current();
@@ -150,17 +156,20 @@ void AmpToneNetwork::configureBlackface(double bass, double mid, double treble, 
     m_output = Grid;
     m_sourceConductance = 0.0;
 
-    // Twin Reverb AB763, canal Normal, Bright desligado. Middle é
+    // Twin Reverb AB763, canal Normal. Middle é
     // reostato para terra, ligado ao mesmo nó que a base de Bass.
     resistor(Plate, Slope, 100e3);
     capacitor(Plate, TrebleTop, 250e-12);
     capacitor(Slope, BassTop, 100e-9);
     capacitor(Slope, MidTop, 47e-9);
     resistor(BassTop, MidTop, 250e3 * audioTaper(bass));
-    resistor(MidTop, kGround, 10e3 * audioTaper(mid));
-    pot(TrebleTop, ToneOut, BassTop, 250e3, audioTaper(treble));
+    resistor(MidTop, kGround, 10e3 * (m_linearTone ? mid : audioTaper(mid)));
+    pot(TrebleTop, ToneOut, BassTop, 250e3, m_linearTone ? treble : audioTaper(treble));
     pot(ToneOut, Grid, kGround, 1e6, audioTaper(volume));
     capacitor(Grid, kGround, 100e-12); // aproximação de Miller na grade V1B
+    // Chave Bright. Desligada, o ramo continua na conta, sem capacitância,
+    // para os históricos dos outros capacitores não mudarem de lugar.
+    capacitor(ToneOut, Grid, m_bright ? 120e-12 : 0.0);
 }
 
 AmpToneNetwork::Vector AmpToneNetwork::solve(const Vector& rhs) const

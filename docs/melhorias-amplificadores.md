@@ -170,7 +170,7 @@ O Ironheart 120 e o Ironheart Preamp instanciam o mesmo pré, que resolve a carg
 
 ## Pré AB763 do American Clean
 
-O pré segue o canal Normal do Twin Reverb AB763 na entrada 1, com Bright desligado. A entrada chega a V1A, a placa alimenta Bass, Middle e Treble, e o cursor do Volume de 1 MΩ alimenta a grade de V1B. A saída de V1B chega ao ponto de mistura por um capacitor de 47 nF e um resistor de 220 kΩ. [Esquema AB763 da Fender](https://courses.physics.illinois.edu/phys406/sp2017/Student_Projects/Spring05/Lee_Feder/Lee_Feder_Tuning_a_Fender_Twin_Reverb.pdf#page=24)
+O pré segue o canal Normal do Twin Reverb AB763 na entrada 1. A chave Bright (120 pF por cima do Volume) vem ligada; presets salvos antes dela abrem com ela desligada, com o som de antes. A entrada chega a V1A, a placa alimenta Bass, Middle e Treble, e o cursor do Volume de 1 MΩ alimenta a grade de V1B. A saída de V1B chega ao ponto de mistura por um capacitor de 47 nF e um resistor de 220 kΩ. [Esquema AB763 da Fender](https://courses.physics.illinois.edu/phys406/sp2017/Student_Projects/Spring05/Lee_Feder/Lee_Feder_Tuning_a_Fender_Twin_Reverb.pdf#page=24)
 
 A rede usa o resistor de slope de 100 kΩ, os três capacitores de 250 pF, 100 nF e 47 nF, e curvas aproximadas dos potenciômetros logarítmicos. O solver inclui a carga instantânea da rede na placa de V1A. O nível e o conteúdo espectral no cursor do Volume determinam como V1B satura. Os dois triodos usam o modelo genérico de Koren para 12AX7 com oversampling de 4×. A capacitância de grade é aproximada, e a polarização compartilhada e a carga do misturador representam o outro canal em repouso. A validação com hardware segue pendente. A partir do misturador, o sinal alimenta o modelo de potência da receita.
 

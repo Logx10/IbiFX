@@ -40,7 +40,9 @@
 // Linhas em branco e começadas com '#' são ignoradas.
 //
 // VERSÕES
-// `format 4` identifica o formato atual e acrescentou `ir2`. O formato 3
+// `format 5` é o atual: o Gain dos amps virou um potenciômetro e o Sag ganhou
+// a escala da queda real da fonte. Os anteriores são convertidos ao abrir
+// (ver migrateAmpFeel). O formato 4 acrescentou `ir2`. O formato 3
 // acrescentou `oversampling`. Os formatos 2 e 3 leem igual, sem as linhas. Arquivos sem a linha são o formato
 // 1 e passam pelas migrações de receitas antigas, deduzidas da estrutura dos
 // módulos. Um formato maior que o deste executável é recusado, em vez de
@@ -48,7 +50,7 @@
 // linha `format` como desconhecida.
 namespace preset
 {
-inline constexpr int kFormat = 4;
+inline constexpr int kFormat = 5;
 
 // Converte um Preset no seu texto. Sempre termina em '\n'.
 std::string serialize(const Preset& p);

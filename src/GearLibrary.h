@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -124,6 +125,41 @@ public:
     };
 
     static const AmpToneRevision* ampToneRevision(std::string_view id);
+
+    // Ganho por estágio e fonte de cada amp com PowerAmp. A receita usa os
+    // valores atuais; a leitura de presets até o formato 4 usa os "previous"
+    // para converter o que foi salvo. drive 0: o pré é outro módulo.
+    struct AmpFeel
+    {
+        // stage2 já conta com o potenciômetro de Gain no meio do curso.
+        float drive, stage2, stage3;
+        float previousSag, sag;
+        float sagLoad, sagTimeMs;
+        // Repõe no Output o volume que o sag antigo somava e o novo tira.
+        float level;
+    };
+
+    static const AmpFeel* ampFeel(std::string_view id);
+
+    // Amps que trocaram o Preamp genérico pelo BritPreamp. Os "previous" são
+    // os valores de fábrica com o pré antigo; a leitura de presets usa os dois
+    // para manter a posição relativa do que foi salvo.
+    struct BritVoicing
+    {
+        float circuit;  // no Modern, o canal
+        float previousHighPass, previousInput, previousPowerMaster, previousPowerDrive, previousOutput;
+        float input, powerMaster, powerDrive, output;
+        // Posição do Gain novo que distorce como o antigo no meio do curso.
+        float gainAtHalf;
+        // Volume do pré antigo menos o do novo, em dB e com a mesma guitarra,
+        // nas posições 0,1, 0,25, 0,5, 0,75 e 1 do Gain antigo. No Plexi e no
+        // 800 há mais 1,5 dB: presets salvos costumam ter o Power Master alto,
+        // onde o novo satura antes.
+        std::array<float, 5> makeupDb;
+    };
+    static constexpr float kBritHighPass = 30.0f;  // o corte de grave agora é do circuito
+
+    static const BritVoicing* britVoicing(std::string_view id);
 
     // Loop de efeitos (Send/Return): índice do primeiro módulo da potência
     // na receita de um amp. Nas receitas com PowerAmp, o Gain logo antes é o

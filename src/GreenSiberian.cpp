@@ -23,6 +23,15 @@ constexpr double kRecoveryCollector = 10000.0;
 constexpr double kVolumePot = 100000.0;
 // Escala nominal de saída do IbiFX para a excursão do estágio de recuperação.
 constexpr double kOutputVoltsPerUnit = 6.0;
+// Voz 1 (docs/plano-revisao-pedais.md): devolve boa parte da divisão acima, para o
+// pedal sair mais alto que a guitarra e empurrar o amp.
+constexpr float kVoicedLevel = 4.2f;
+// Voz 2: mais sustain. O Sustain ganha até 19 dB do 2,5 ao 7,5. Com esse ganho, o grave
+// passaria limpo pelos 47 nF em série com os diodos e bateria no transistor: a malha
+// leva 1 µF, como nos Muffs americanos, e o grave satura junto com o resto.
+constexpr double kDiodeCap = 47e-9, kSustainedDiodeCap = 1e-6;
+constexpr double kSustainedExtraDb = 19.0, kSustainedFrom = 0.25, kSustainedTravel = 0.5;
+constexpr float kSustainedLevel = 5.35f;
 constexpr double kDiodeTableVoltage = 128.0;
 
 constexpr double kRecoveryBaseBias = kBattery * kBaseResistor / (kBaseResistor + kBaseFeedbackResistor);
@@ -48,6 +57,7 @@ GreenSiberian::GreenSiberian()
     m_parameters.emplace_back("sustain", "Sustain", 0.0f, 1.0f, 2.0f / 7.0f);
     m_parameters.emplace_back("tone", "Tone", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("volume", "Volume", 0.0f, 1.0f, 0.6f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 2.0f, 0.0f);  // ausente em presets antigos: o volume de antes
     prepare(48000.0, 0);
 }
 
@@ -157,9 +167,8 @@ void GreenSiberian::prepare(double sampleRate, int /*blockSize*/)
     m_inputStage.prepare(internalRate, 39000.0, 1.0 / sustainLoad);
     // Os estágios são unilaterais. As cargas dos estágios seguintes são nominais.
     m_clippingStage.prepare(internalRate, 10000.0, 1.0 / 47000.0);
-    m_diodeCapResistance = 1.0 / (internalRate * 47e-9);
-    buildDiodeCurve(m_freeDiodes, m_diodeCapResistance + m_clippingStage.basePerAmp - m_clippingStage.collectorPerAmp);
-    buildDiodeCurve(m_limitedDiodes, m_diodeCapResistance + 1.0 / m_clippingStage.baseConductance);
+    m_internalRate = internalRate;
+    prepareDiodes();
     m_sustainCoupling = 1.0 / (1.0 + internalRate * 100e-9 * sustainLoad);
     m_lowCapConductance = internalRate * 10e-9;
     m_highCapConductance = internalRate * 3.9e-9;
@@ -173,12 +182,30 @@ void GreenSiberian::prepare(double sampleRate, int /*blockSize*/)
     reset();
 }
 
+void GreenSiberian::prepareDiodes()
+{
+    m_sustained = sustained();
+    m_diodeCapResistance = 1.0 / (m_internalRate * (m_sustained ? kSustainedDiodeCap : kDiodeCap));
+    buildDiodeCurve(m_freeDiodes, m_diodeCapResistance + m_clippingStage.basePerAmp - m_clippingStage.collectorPerAmp);
+    buildDiodeCurve(m_limitedDiodes, m_diodeCapResistance + 1.0 / m_clippingStage.baseConductance);
+}
+
+void GreenSiberian::updateSustain(float position)
+{
+    m_sustainTap = (kSustainMinimum + kSustainPot * position) / (kSustainMinimum + kSustainPot);
+    if (!m_sustained) return;
+    const double rest = 1.0 - std::clamp((position - kSustainedFrom) / kSustainedTravel, 0.0, 1.0);
+    m_sustainTap *= std::pow(10.0, kSustainedExtraDb * (1.0 - rest * rest) / 20.0);
+}
+
 void GreenSiberian::reset()
 {
+    if (sustained() != m_sustained) prepareDiodes();
     m_sustain.snapTo(controlValue(m_parameters[0]));
     m_tone.snapTo(controlValue(m_parameters[1]));
     m_volume.snapTo(controlValue(m_parameters[2]));
     updateTone(m_tone.current());
+    updateSustain(m_sustain.current());
     m_input = m_firstClip = m_secondClip = {};
     m_sustainVoltage = m_lowVoltage = m_highVoltage = m_toneVoltage = m_outputVoltage = 0.0;
     m_oversampler.reset();
@@ -193,12 +220,11 @@ void GreenSiberian::updateTone(float position)
     m_toneResistance = 1.0 / (m_recoveryConductance + lowArm * m_lowDivider + highArm * m_highDivider);
 }
 
-float GreenSiberian::processSample(float input, float sustain)
+float GreenSiberian::processSample(float input)
 {
     const double first = m_inputStage.process(std::clamp(input, -9.0f, 9.0f), m_input);
     m_sustainVoltage += m_sustainCoupling * (first - m_sustainVoltage);
-    const double tap = (kSustainMinimum + kSustainPot * sustain) / (kSustainMinimum + kSustainPot);
-    const double clipped = m_clippingStage.process((first - m_sustainVoltage) * tap, m_firstClip,
+    const double clipped = m_clippingStage.process((first - m_sustainVoltage) * m_sustainTap, m_firstClip,
         &m_freeDiodes, &m_limitedDiodes, m_diodeCapResistance);
     const double toneInput = m_clippingStage.process(clipped, m_secondClip,
         &m_freeDiodes, &m_limitedDiodes, m_diodeCapResistance);
@@ -225,12 +251,18 @@ void GreenSiberian::process(std::vector<float>& buffer)
     m_sustain.setTarget(controlValue(m_parameters[0]));
     m_tone.setTarget(controlValue(m_parameters[1]));
     m_volume.setTarget(controlValue(m_parameters[2]));
+    if (sustained() != m_sustained)
+    {
+        prepareDiodes();
+        updateSustain(m_sustain.current());
+    }
+    const float scale = m_sustained ? kSustainedLevel : m_parameters[3].value() >= 0.5f ? kVoicedLevel : 1.0f;
     for (float& sample : buffer)
     {
         if (m_tone.isSmoothing()) updateTone(m_tone.nextValue());
-        const float sustain = m_sustain.nextValue();
+        if (m_sustain.isSmoothing()) updateSustain(m_sustain.nextValue());
         const float input = std::isfinite(sample) ? std::clamp(sample, -9.0f, 9.0f) : 0.0f;
-        sample = m_volume.nextValue() * m_oversampler.process(input,
-            [this, sustain](float oversampled) { return processSample(oversampled, sustain); });
+        sample = scale * m_volume.nextValue() * m_oversampler.process(input,
+            [this](float oversampled) { return processSample(oversampled); });
     }
 }

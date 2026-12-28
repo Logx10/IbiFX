@@ -169,6 +169,26 @@ void testDynamicEquations()
     check(bounded, "solver protegido permanece limitado com entradas extremas e nao finitas");
 }
 
+// A tabela usada por amostra precisa repetir a fórmula em toda a região
+// alcançável: corte, repouso e condução forte.
+void testCurrentTable()
+{
+    double current = 0.0, derivative = 0.0;
+    for (double plate = 0.013; plate < 600.0; plate += 0.97)
+        for (double grid = -60.0; grid < 20.0; grid += 0.0373)
+        {
+            const auto exact = IronheartTriodeStage::evaluate(plate, grid);
+            const auto table = IronheartTriodeStage::evaluateTable(plate, grid);
+            current = std::max(current, std::fabs(exact.amps - table.amps));
+            derivative = std::max({derivative, std::fabs(exact.plateDerivative - table.plateDerivative),
+                                   std::fabs(exact.gridDerivative - table.gridDerivative)});
+        }
+    check(current < 1e-11 && derivative < 1e-9, "tabela repete a lei de Koren");
+    check(IronheartTriodeStage::evaluateTable(0.0, 1.0).amps == 0.0
+          && IronheartTriodeStage::evaluateTable(-5.0, 1.0).amps == 0.0
+          && IronheartTriodeStage::evaluateTable(300.0, -1000.0).amps == 0.0, "sem corrente fora da conducao");
+}
+
 void testBiasMemoryAndCompression()
 {
     IronheartTriodeStage stage;
@@ -206,6 +226,7 @@ int main()
     testBiasAndReset();
     testSmallSignal();
     testDynamicEquations();
+    testCurrentTable();
     testBiasMemoryAndCompression();
     return reportResults();
 }

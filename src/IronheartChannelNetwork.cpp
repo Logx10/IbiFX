@@ -14,15 +14,6 @@ double logTaper(double position)
 }
 }
 
-double IronheartChannelNetwork::Capacitor::admittance() const noexcept
-{
-    return conductance / (1.0 + conductance * seriesResistance);
-}
-double IronheartChannelNetwork::Capacitor::source() const noexcept
-{
-    return history / (1.0 + conductance * seriesResistance);
-}
-
 void IronheartChannelNetwork::prepare(double rate, Channel channel,
                                      float leadGain, float rhythmGain, float cleanVolume)
 {
@@ -76,19 +67,20 @@ IronheartChannelNetwork::Vector IronheartChannelNetwork::solve(const Vector& rhs
     {
         double value = rhs[row];
         for (int col = 0; col < row; ++col) value -= m_factor[row][col] * y[col];
-        y[row] = value / m_factor[row][row];
+        y[row] = value * m_factor[row][row];
     }
     for (int row = kInternal - 1; row >= 0; --row)
     {
         double value = y[row];
         for (int col = row + 1; col < kInternal; ++col) value -= m_factor[col][row] * x[col];
-        x[row] = value / m_factor[row][row];
+        x[row] = value * m_factor[row][row];
     }
     return x;
 }
 
 void IronheartChannelNetwork::updateMatrix(double lead, double rhythm, double clean) noexcept
 {
+    for (auto& cap : m_caps) cap.scale = 1.0 / (1.0 + cap.conductance * cap.seriesResistance);
     m_matrix = {};
     for (const auto& cap : m_caps) stamp(cap.from, cap.to, cap.admittance());
     stamp(LeadTop, Ground, 1.0 / 150e3); // R21, placa principal
@@ -120,7 +112,7 @@ void IronheartChannelNetwork::updateMatrix(double lead, double rhythm, double cl
         {
             double value = m_matrix[row + 1][col + 1];
             for (int k = 0; k < col; ++k) value -= m_factor[row][k] * m_factor[col][k];
-            m_factor[row][col] = row == col ? std::sqrt(value) : value / m_factor[col][col];
+            m_factor[row][col] = row == col ? 1.0 / std::sqrt(value) : value * m_factor[col][col];
         }
     for (int n = 0; n < kInternal; ++n) m_plateCoupling[n] = -m_matrix[n + 1][Plate];
     m_response = solve(m_plateCoupling);

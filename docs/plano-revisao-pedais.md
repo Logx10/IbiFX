@@ -647,6 +647,75 @@ Após essa calibração, o Round Fuzz usava Drive interno 8 e Bias entre 0 e 0,1
 
 Presets anteriores guardam os parâmetros da época. O botão **Reset** no painel do pedal aplica a calibração nova aos módulos do preset aberto. Para um pedal avulso sem painel agrupado, reinsira o fuzz pelo catálogo. Salve uma nova versão do preset para manter o ajuste aplicado.
 
+## Volume dos fuzzes e voz do Black Rodent
+
+Em 28/12/2026 os oito pedais de drive e fuzz foram comparados com os equivalentes do AmpliTube 5, sozinhos e dentro do amp mais próximo. O Green Screamer, o Yellow Drive e o Clean Boost já estavam a até 1,3 dB da referência. Os fuzzes saíam baixos demais, e o Black Rodent distorcia cedo e soava magro.
+
+As mudanças entram por parâmetros internos, fora do painel. Pedal novo já vem com eles. Preset salvo não os tem e abre com o som de antes.
+
+| Pedal | Parâmetro | O que muda |
+| --- | --- | --- |
+| Round Fuzz | `voice` = 1 | +10 dB na saída; Level de fábrica de 1 para 0,6 |
+| Green Siberian | `voice` = 1 | +12,5 dB na saída |
+| Bakersfield Fuzz | `voice` = 1 | +16 dB na saída |
+| Black Rodent, drive | `voice` = 1 | Distortion sobe 12,4 dB a cada quarto do curso, até 49,6 dB; ganho igual em toda a faixa; corte de grave de 290 Hz no mínimo a 100 Hz no máximo; Distortion de fábrica de 0,35 para 0,6 |
+| Black Rodent, filtro | `taper` = 1 | Filter com curso linear: o meio corta perto de 940 Hz |
+
+A voz nova do Black Rodent segue a medição, não o esquema. A rede do esquema (dois ramos, com realce acima de 1,5 kHz) continua disponível com `voice` = 0.
+
+| Medida, com a mesma DI | Antes | Agora |
+| --- | ---: | ---: |
+| Black Rodent sozinho, Distortion no meio | 9,0 dB | 0,6 dB |
+| Black Rodent no American Clean, Distortion no meio | 5,6 dB | 0,9 dB |
+| Black Rodent no American Clean, Distortion no máximo | 2,8 dB | 0,8 dB |
+| Green Siberian de fábrica depois do amp, contra a guitarra sem pedal | −1,2 dB | +8,8 dB |
+| Round Fuzz de fábrica, idem | +9,9 dB | +13,2 dB |
+| Bakersfield Fuzz de fábrica, idem | +1,5 dB | +12,9 dB |
+| Black Rodent de fábrica, idem | +14,6 dB | +8,8 dB |
+
+As três primeiras linhas são a diferença de timbre até a referência. Com Volume no máximo e sinal muito forte, os fuzzes agora passam de 0 dBFS, como os drives já passavam; quem limita é o amp ou o fim da cadeia.
+
+### Segundo ajuste: Round Fuzz e Green Siberian
+
+Os dois passam a sair de fábrica com `voice` = 2. O valor 1 continua como está na tabela acima.
+
+- Round Fuzz: a entrada fica 5 dB mais forte. A nota sustenta mais e o Fuzz satura mais cedo no curso.
+- Green Siberian: o Sustain ganha até 19 dB a mais entre 2,5 e 7,5. Só o ganho piorava o som, porque o grave passava limpo pelos 47 nF em série com os diodos. Nessa voz a malha leva 1 µF, como nos Muffs americanos. O Sustain de fábrica vai de 2,9 para 5, e o Tone continua o do Tall Font.
+
+| Pedal sozinho, mesma DI e mesmos botões | Antes | Agora |
+| --- | ---: | ---: |
+| Green Siberian, diferença até a referência, Sustain em 5 e 10 | 2,9 e 3,8 dB | 1,0 e 1,3 dB |
+| Green Siberian, dinâmica com Sustain em 5 (referência: 4,6 dB) | 7,6 dB | 4,7 dB |
+| Round Fuzz, dinâmica com Fuzz em 5 (referência: 15,7 dB) | 20,8 dB | 16,4 dB |
+
+### Terceiro ajuste: Bakersfield Fuzz e Orange Turbo
+
+- Bakersfield Fuzz, `voice` = 2: por decisão do projeto, passa a seguir a referência. Ela é um transistor quase em corte, sem memória: a nota fraca quase não ganha (9,7 dB), a média dispara (18 dB) e a forte satura. A voz usa dois passa-altas, uma curva exponencial com joelho macio, um passa-alta e um passa-baixa de saída, ajustados aos harmônicos de 56 tons por posição do Depth. Depth e Volume de fábrica ficam em 0,5. As vozes 0 e 1 mantêm o circuito de silício do esquema.
+- Orange Turbo, `taper` = 1: o Dist cresce devagar até o meio e guarda a força para o fim, nos dois modos. O fim do curso novo equivale a 7 no antigo. O Dist de fábrica vai para 0,8. O timbre continua o do DS-2; a referência é um DS-1.
+
+| Dentro do amp limpo, mesmos botões | Antes | Agora |
+| --- | ---: | ---: |
+| Bakersfield, diferença até a referência, Depth em 0, 5 e 10 | 4,3, 5,5 e 4,9 dB | 0,8, 0,7 e 0,7 dB |
+| Orange Turbo, idem, Dist em 2,5, 5, 7,5 e 10 | 2,5, 3,1, 4,0 e 4,6 dB | 2,4, 2,4, 2,5 e 3,1 dB |
+
+### Noise Gate
+
+O gate foi testado com a DI somada a zumbido de 60 Hz e chiado. Três defeitos explicam por que ele parecia não funcionar:
+
+1. Só fechava com o pico do ruído uns 8 dB abaixo do Threshold. No ajuste de fábrica, um ruído de −50 dBFS RMS não era cortado.
+2. O Threshold era linear em amplitude: quase todos os ruídos de guitarra cabiam no primeiro décimo do botão.
+3. O fechamento era lento. Com Release em 0,5 não havia tempo de fechar entre as frases.
+
+A voz 1 (`voice` = 1) segura o pico por 25 ms, abre no Threshold, fecha 4 dB abaixo e cai em linha reta em dB até o silêncio total. O detector ouve de 72 Hz a 3 kHz. Os dois botões viram posições: Threshold de −70 a −15 dBFS de pico e Release de 10 a 1000 ms para cair 60 dB, por igual no curso. De fábrica, Threshold no 6 e Release no 4 (63 ms). O painel mostra de 0 a 10.
+
+| Ruído de −50 dBFS na entrada, ajuste de fábrica | Antes | Agora |
+| --- | ---: | ---: |
+| Corte do ruído na pausa, só o gate | 0 dB | silêncio total |
+| Ruído na pausa depois do Modern Hi-Gain (sem gate: −34 dBFS) | −34 dBFS | silêncio total |
+| Perda na nota forte | 0 dB | 0 dB |
+
+Falta a audição com guitarra.
+
 ## Critério para concluir cada rodada
 
 - A medição mostra o efeito esperado dentro da faixa combinada para a revisão, e o A/B com nível ajustado confirma que a mudança ajuda no uso pretendido.

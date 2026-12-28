@@ -122,6 +122,12 @@ locks, disco ou rede. `OperatingPoint` permite inspeção nos testes; sua
 leitura deve ocorrer na mesma thread ou com o áudio parado. Não é um
 mecanismo de comunicação direta com a UI.
 
+A lei de corrente tem duas formas. `evaluate()` calcula a fórmula e serve de
+referência. `evaluateTable()` lê a mesma curva de tabelas com interpolação
+cúbica, com erro abaixo de 10⁻¹² A, e é a usada por amostra. O solver começa
+pela tendência das duas últimas amostras e aceita os limites do intervalo como
+solução: com a válvula cortada, a corrente certa é exatamente zero.
+
 Entradas não finitas são tratadas como zero; valores fora de ±100 V são
 limitados como guarda numérica, não como modelo de condução de grade.
 A saída AC pode ultrapassar ±1 porque está em volts. A ponte do pré faz

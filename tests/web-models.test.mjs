@@ -47,6 +47,8 @@ test('cada controle do motor gira um pivô do GLB', async () => {
       for (const control of model.controls) {
         const key = `${control.module}:${control.id}`;
         if (id.match(/^(cab|visual)\./) && secondMic.has(key)) continue;
+        // Bright, canal e Lead Master não existem na arte: ficam no inspetor.
+        if (id.startsWith('amp.') && id !== 'amp.ironheart-120' && ['channel', 'lead', 'bright'].includes(control.id)) continue;
         const visual = aliases[id]?.[key] ?? key;
         assert.ok(keys.has(visual), `${id}: controle ${key} sem pivô ${visual} no GLB`);
       }

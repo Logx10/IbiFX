@@ -40,8 +40,8 @@ para não esconder palhetadas leves; se o
 ruído dos single coils incomodar, adicione o pedal e regule o threshold a
 partir de `0.005`.
 
-Os arquivos estão no formato 4. O Quatro Cenas é feito à mão; os outros saem
-de `tools/generate_factory_presets.cpp`.
+O Quatro Cenas é feito à mão, no formato 4, e é convertido ao abrir. Os
+outros estão no formato 5 e saem de `tools/generate_factory_presets.cpp`.
 
 Para recriar os arquivos após alterar receitas ou parâmetros:
 

@@ -21,6 +21,10 @@ lateral. O par `module:id` identifica parâmetros com nomes repetidos.
 são gabinetes extras para apresentação de IRs importadas; esses IDs não
 identificam processadores ou arquivos de áudio do motor.
 
+Em 2026-12-28 o Brit Plexi virou Brit 45: a placa foi refeita em `body.png`, `preview.png`
+e nas duas texturas do GLB, com letras e números das outras placas da série. A cena em
+`source/` ainda traz o nome antigo.
+
 Nenhum patch C++ ou script do ZIP foi aplicado ou executado. Os GLBs e a cena
 Blender ficam como fontes de arte e não entram no build público da web.
 

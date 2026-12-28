@@ -203,6 +203,27 @@ add_executable(test_preamp
 target_compile_options(test_preamp PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_preamp PRIVATE ibifx_core)
 
+add_executable(test_brit_preamp
+    test_brit_preamp.cpp
+)
+
+target_compile_options(test_brit_preamp PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_brit_preamp PRIVATE ibifx_core)
+
+add_executable(test_amp_channels
+    test_amp_channels.cpp
+)
+
+target_compile_options(test_amp_channels PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_amp_channels PRIVATE ibifx_core)
+
+add_executable(test_jubilee_preamp
+    test_jubilee_preamp.cpp
+)
+
+target_compile_options(test_jubilee_preamp PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_jubilee_preamp PRIVATE ibifx_core)
+
 add_executable(test_ironheart test_ironheart.cpp)
 target_compile_options(test_ironheart PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_ironheart PRIVATE ibifx_core)
@@ -566,6 +587,9 @@ add_test(NAME reverb COMMAND test_reverb)
 add_test(NAME asymmetric_clipper COMMAND test_asymmetric_clipper)
 add_test(NAME tone_stack COMMAND test_tone_stack)
 add_test(NAME preamp COMMAND test_preamp)
+add_test(NAME brit_preamp COMMAND test_brit_preamp)
+add_test(NAME jubilee_preamp COMMAND test_jubilee_preamp)
+add_test(NAME amp_channels COMMAND test_amp_channels)
 add_test(NAME power_amp COMMAND test_power_amp)
 add_test(NAME tuner COMMAND test_tuner)
 add_test(NAME convolution_engine COMMAND test_convolution_engine)

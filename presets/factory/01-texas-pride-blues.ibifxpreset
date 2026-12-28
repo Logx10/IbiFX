@@ -1,5 +1,5 @@
 preset Texas Pride Blues
-format 4
+format 5
 item stomp.green-screamer 4
 item amp.american-clean 4
 item cab.factory.open-1x12 1
@@ -20,14 +20,17 @@ param volume 0.5
 param bass 0.449999988
 param mid 0.550000012
 param treble 0.620000005
+param bright 0
 module Gain 0
 param gain 3
 module PowerAmp 0
 param drive 0.800000012
-param sag 0.25
+param sag 0.360000014
+param sagLoad 2.5
+param sagTime 20
 param coupling 5
 module Gain 0
-param gain 0.226999998
+param gain 0.279000014
 module Cabinet 0
 ir irs/Factory/Open 1x12.wav
 param mix 1

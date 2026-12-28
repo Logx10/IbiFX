@@ -53,9 +53,12 @@ public:
         double gridDerivative = 0.0;
     };
     static Current evaluate(double plateCathode, double gridCathode) noexcept;
+    // A mesma lei lida de tabelas, para o cálculo por amostra. O erro de
+    // corrente fica abaixo de 1e-11 A na faixa de uso (ver o teste).
+    static Current evaluateTable(double plateCathode, double gridCathode) noexcept;
 
 private:
-    static OperatingPoint solve(double grid, double conductance, double history,
+    static OperatingPoint solve(double grid, double cathodeOhms, double history,
                                 double initialCurrent, double plateSource,
                                 double plateResistance) noexcept;
 
@@ -63,6 +66,11 @@ private:
     OperatingPoint m_point;
     double m_capConductance = 0.0;
     double m_history = 0.0;
+    double m_restAmps = 0.0;         // alimentação / resistor de placa
+    double m_cathodeOhms = 1.0;      // cátodo com o capacitor discretizado
+    double m_loadConductance = 0.0;  // carga usada em m_plateOhms
+    double m_plateOhms = 1.0;
+    double m_previousAmps = 0.0;
     double m_bypassedGain = 1.0;
     bool m_atRest = true;
     Circuit m_circuit;

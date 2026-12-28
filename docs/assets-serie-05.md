@@ -30,13 +30,13 @@ As regras de sempre continuam valendo:
 
 | Controle | módulo / id | faixa · padrão |
 |---|---|---|
-| Gain | 2 / `drive` | 0,1–5 · 1 |
+| Gain | 2 / `gain` (na arte, `drive`) | 0–1 · 0,35 |
 | Bass | 3 / `bass` | 0–1 · 0,4 |
 | Treble | 3 / `treble` | 0–1 · 0,6 |
-| High Cut | 6 / `frequency` | 2500–12000 Hz · 9000 |
-| Sag | 5 / `sag` | 0–1 · 0,45 |
+| High Cut | 6 / `frequency` | 450–12000 Hz · 9000 |
+| Sag | 5 / `sag` | 0–1 · 0,22 |
 | Power Master | 4 / `gain` | 0–8 · 4 |
-| Output | 7 / `gain` | 0–1,375 · 0,55 |
+| Output | 7 / `gain` | 0–0,54 · 0,21 |
 
 ## Pedais (mono, todos no módulo 0)
 

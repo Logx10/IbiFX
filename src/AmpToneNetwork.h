@@ -13,8 +13,9 @@ public:
     enum Circuit { Major = 3, Jubilee, Rectifier, TopBoost, Blackface };
     struct InputLoad { double conductance, historyAmps; };
 
-    void reset(double rate, int circuit, float bass, float mid, float treble, float volume = 1.0f);
-    void setTargets(float bass, float mid, float treble, float volume = 1.0f);
+    void reset(double rate, int circuit, float bass, float mid, float treble, float volume = 1.0f, bool bright = false,
+               bool linearTone = false);
+    void setTargets(float bass, float mid, float treble, float volume = 1.0f, bool bright = false, bool linearTone = false);
     float processSample(float input);
     // No Blackface, a tensão de entrada é a placa resolvida com esta carga.
     InputLoad beginSample();
@@ -50,6 +51,8 @@ private:
     std::array<SmoothedValue, 4> m_controls;
     double m_rate = 48000.0;
     int m_circuit = Major;
+    bool m_bright = false;  // só no Blackface: 120 pF por cima do Volume
+    bool m_linearTone = false;  // só no Blackface: Middle e Treble lineares
     int m_nodes = 0, m_count = 0, m_output = 0, m_untilUpdate = 0;
     double m_sourceConductance = 0.0;
     double m_portConductance = 0.0;

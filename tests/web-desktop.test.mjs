@@ -109,9 +109,9 @@ test('o motor nativo toca pela ponte do Studio, com afinador, prática, gravaç�
         return read();
       };
       // O comando passa pela fila do motor; o callback do modo nulo o aplica.
-      session.setParameter('amp', '2:drive', 3);
-      const state = await until(() => session.getState(), (value) => value.items[0].values['2:drive'] === 3);
-      assert.equal(state.items[0].values['2:drive'], 3);
+      session.setParameter('amp', '2:gain', 0.75);
+      const state = await until(() => session.getState(), (value) => value.items[0].values['2:gain'] === 0.75);
+      assert.equal(state.items[0].values['2:gain'], 0.75);
 
       const tools = session.tools;
       assert.ok(tools);

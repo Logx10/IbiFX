@@ -78,7 +78,7 @@ void testFactoryPresetRoundTrip()
     checkClose(rig.at("outputDb").get<float>(), -3.0f, "saida do preset");
 
     const auto saved = presetbridge::toPreset(rig);
-    check(saved.find("format 4\n") != std::string::npos, "grava no formato atual");
+    check(saved.find("format 5\n") != std::string::npos, "grava no formato atual");
     check(saved.find("ir irs/Factory/Brit 4x12.wav") != std::string::npos, "gabinete de fabrica aponta para irs/Factory");
     check(sameModules(played(text), played(saved)), "o preset gravado toca os mesmos modulos e valores");
     const auto again = preset::deserialize(saved);

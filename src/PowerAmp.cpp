@@ -1,15 +1,15 @@
 #include "PowerAmp.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "OnePole.h"
 
 namespace
 {
-// Bem mais lentos que os tempos do NoiseGate ou do Compressor — ver o
-// comentário no .h sobre por que o sag reage à música, não à nota.
-constexpr float kSagAttackSeconds = 0.05f;
-constexpr float kSagReleaseSeconds = 0.3f;
+// O tempo do nó lento da fonte — ver "DOIS CAPACITORES" no .h. O do
+// reservatório é de cada receita (sagTime).
+constexpr float kScreenSeconds = 0.12f;
 
 // Presence: realce de agudos a partir de ~2,5 kHz, até 2x o agudo original
 // somado de volta (~+9,5 dB lá em cima) com o knob no máximo. Ver o
@@ -18,10 +18,14 @@ constexpr float kPresenceFrequency = 2500.0f;
 constexpr float kPresenceMaxBoost = 2.0f;
 constexpr float kPi = 3.14159265f;
 
-// Quanto o teto da saída pode afundar com sag e envelope no máximo — ver
-// "COMO MODELAMOS ISSO" no .h. 25% (~-2,5 dB) é um sag pesado de
-// retificadora de válvula; mais que isso soa como defeito, não caráter.
-constexpr float kSagDipDepth = 0.25f;
+// Quanto a tensão pode cair com Sag no máximo e a potência a pleno — ver
+// "QUANTO CAI" no .h.
+constexpr float kMaxSupplyDrop = 0.75f;
+
+// Ver "CARGA DO FALANTE" no .h. A subida dos agudos inclui o que o High Cut de
+// fábrica do Chime 30 (9 kHz) tira.
+constexpr double kResonanceHz = 107.0, kResonanceDb = 9.3, kResonanceQ = 2.4;
+constexpr double kCoilHz = 1550.0, kCoilDb = 4.9, kCoilTopHz = 5000.0, kCoilTopDb = 7.4;
 }
 
 PowerAmp::PowerAmp()
@@ -35,6 +39,20 @@ PowerAmp::PowerAmp()
     // Zero mantém presets anteriores idênticos. Receitas novas podem
     // representar o acoplamento final que impede DC de chegar ao falante.
     m_parameters.emplace_back("coupling", "Output Coupling", 0.0f, 40.0f, 0.0f);
+    m_parameters.emplace_back("sagLoad", "Sag Load", 0.5f, 10.0f, 1.4f);
+    // Em ms. Não desce de 8: mais rápido que isso a fonte acompanharia cada
+    // ciclo do grave e o sag viraria distorção.
+    m_parameters.emplace_back("sagTime", "Sag Time", 8.0f, 200.0f, 25.0f);
+    m_parameters.emplace_back("load", "Speaker Load", 0.0f, 1.0f, 0.0f);
+}
+
+void PowerAmp::prepareLoad()
+{
+    m_load = m_parameters[6].value();
+    const double step = 1.0 / m_sampleRate;
+    m_loadFilters[0].bell(kResonanceHz, m_load * kResonanceDb, kResonanceQ, step);
+    m_loadFilters[1].shelf(1, kCoilHz, m_load * kCoilDb, step);
+    m_loadFilters[2].shelf(1, kCoilTopHz, m_load * kCoilTopDb, step);
 }
 
 void PowerAmp::setPresence(float amount)
@@ -78,27 +96,31 @@ void PowerAmp::prepare(double sampleRate, int /*blockSize*/)
     m_driveRamp.prepare(m_sampleRate, kDefaultRampSeconds, drive());
     m_sagRamp.prepare(m_sampleRate, kDefaultRampSeconds, sag());
     m_presenceRamp.prepare(m_sampleRate, kDefaultRampSeconds, presence());
+    prepareLoad();
 }
 
 void PowerAmp::reset()
 {
-    m_envelope = 0.0f;
+    m_reservoirDemand = m_screenDemand = 0.0f;
     m_presenceLow = 0.0f;
     m_oversampler.reset();
     m_driveRamp.snapTo(drive());
     m_sagRamp.snapTo(sag());
     m_presenceRamp.snapTo(presence());
     m_dcX = m_dcY = 0.0f;
+    prepareLoad();
 }
 
 void PowerAmp::process(std::vector<float>& buffer)
 {
+    if (m_parameters[6].value() != m_load) prepareLoad();
     m_driveRamp.setTarget(drive());
     m_sagRamp.setTarget(sag());
     m_presenceRamp.setTarget(presence());
 
-    const float attackCoeff = onePoleCoefficient(kSagAttackSeconds, m_sampleRate);
-    const float releaseCoeff = onePoleCoefficient(kSagReleaseSeconds, m_sampleRate);
+    const float reservoirCoeff = onePoleCoefficient(m_parameters[5].value() / 1000.0f, m_sampleRate);
+    const float screenCoeff = onePoleCoefficient(kScreenSeconds, m_sampleRate);
+    const float sagLoad = m_parameters[4].value();
 
     const float presenceCoeff = onePoleCoefficient(1.0f / (2.0f * kPi * kPresenceFrequency), m_sampleRate);
     const float coupling = m_parameters[3].value();
@@ -116,29 +138,36 @@ void PowerAmp::process(std::vector<float>& buffer)
         m_presenceLow += presenceCoeff * (sample - m_presenceLow);
         sample += presenceGain * (sample - m_presenceLow);
 
-        const float inputMagnitude = std::fabs(sample);
-        const float coeff = inputMagnitude > m_envelope ? attackCoeff : releaseCoeff;
+        // A tensão que a demanda das amostras anteriores deixou. 1 = repouso.
+        // As duas demandas ficam entre 0 e 1, então supply nunca sai de
+        // [1 - kMaxSupplyDrop, 1]: não há como a realimentação divergir.
+        const float demand = 0.5f * (m_reservoirDemand + m_screenDemand);
+        const float supply = 1.0f - kMaxSupplyDrop * sagValue * std::sqrt(sagValue) * demand;
 
-        m_envelope += coeff * (inputMagnitude - m_envelope);
+        // Teto proporcional à tensão; ganho de sinal pequeno proporcional à
+        // raiz dela (ver "COMO MODELAMOS ISSO" no .h).
+        const float curveDrive = driveValue / std::sqrt(supply);
 
-        const float effectiveDrive = driveValue * (1.0f + sagValue * m_envelope);
-
-        // O teto afunda com o mesmo envelope que aperta o drive — as duas
-        // faces da queda de tensão (ver "COMO MODELAMOS ISSO" no .h). O
-        // envelope entra limitado a 1: com entrada quente ele pode passar
-        // disso, e um teto que afundasse sem limite viraria silêncio (ou
-        // pior, divisão por zero).
-        const float boundedEnvelope = m_envelope > 1.0f ? 1.0f : m_envelope;
-        const float ceiling = 1.0f - kSagDipDepth * sagValue * boundedEnvelope;
-
-        // O envelope do sag fica na taxa do motor (ele é lento, não gera
-        // harmônico nenhum); só a curva roda sobreamostrada. A divisão por
-        // teto dentro da tanh mantém o ganho de sinal pequeno — só o teto
-        // desce.
-        const auto curve = [effectiveDrive, ceiling](float x)
-        { return ceiling * std::tanh(effectiveDrive * x / ceiling); };
+        // A tensão é lenta e fica na taxa do motor; só a curva roda
+        // sobreamostrada.
+        const auto curve = [curveDrive, supply](float x)
+        { return supply * std::tanh(curveDrive * x); };
 
         sample = m_oversampler.process(sample, curve);
+
+        // A corrente segue o que a potência ENTREGA, não o que recebe: um
+        // amp tocando limpo e baixo quase não puxa a fonte.
+        const float current = std::min(1.0f, sagLoad * std::fabs(sample));
+        m_reservoirDemand += reservoirCoeff * (current - m_reservoirDemand);
+        m_screenDemand += screenCoeff * (current - m_screenDemand);
+
+        if (m_load > 0.0f)
+        {
+            double loaded = sample;
+            for (auto& filter : m_loadFilters) loaded = filter.process(loaded);
+            sample = static_cast<float>(loaded);
+        }
+
         if (coupling > 0.0f)
         {
             const float blocked = dcG * (sample - m_dcX) + dcR * m_dcY;

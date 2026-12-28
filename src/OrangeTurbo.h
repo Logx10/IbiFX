@@ -39,11 +39,13 @@ private:
         double x1 = 0.0, y1 = 0.0;
     };
 
+    bool gradual() const { return m_parameters[4].value() >= 0.5f; }
     void updateDistortion(float value);
     void updateTone(float value);
     float processDrive(float input, double mode);
 
     double m_rate = 48000.0;
+    bool m_gradual = false;
     double m_feedbackGain = 0.0;
     SmoothedValue m_distortion, m_tone, m_mode, m_level;
     Rc m_input, m_booster, m_modeOneInput, m_modeTwoBright, m_modeTwoCoupling;

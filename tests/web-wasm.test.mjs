@@ -65,6 +65,9 @@ test('vínculos das artes apontam para controles compatíveis com o motor', () =
       const mapped = aliases[visual.id]?.[control.key] ?? control.key;
       const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === mapped);
       if (visual.id === 'stomp.chrome-wah' && control.id === 'resonance') continue;
+      // Bright, canal e Lead Master não existem no desenho dos amps: ficam no inspetor.
+      if (visual.id.startsWith('amp.') && visual.id !== 'amp.ironheart-120'
+        && ['channel', 'lead', 'bright'].includes(control.id)) continue;
       // O segundo microfone não tem peça na arte: fica no inspetor.
       if (['blend', 'offset', 'invert'].includes(control.id) && /^(cab|visual)\./.test(visual.id)) continue;
       assert.ok(piece, `${visual.id}/${control.key} sem peça visual`);
@@ -176,9 +179,11 @@ test('a arte da Série 05 cobre cada controle do motor, e o Channel Strip mede a
   for (const visual of series) {
     const model = catalog.find((entry) => entry.id === visual.id);
     assert.ok(model, visual.id);
-    assert.equal(visual.controls.length, model.controls.length, visual.id);
-    for (const control of model.controls) {
-      const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === control.key);
+    // O canal do amp não existe na arte: fica no inspetor.
+    const drawn = model.controls.filter((control) => visual.id !== 'amp.chime-30' || control.id !== 'channel');
+    assert.equal(visual.controls.length, drawn.length, visual.id);
+    for (const control of drawn) {
+      const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === (aliases[visual.id]?.[control.key] ?? control.key));
       assert.ok(piece, `${visual.id}/${control.key} sem peça visual`);
       assert.equal(piece.label, control.label, `${visual.id}/${control.key}`);
       assert.ok(Math.abs(piece.min - control.min) < 1e-5 && Math.abs(piece.max - control.max) < 1e-5, `${visual.id}/${control.key} faixa`);

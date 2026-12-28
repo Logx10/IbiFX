@@ -9,11 +9,6 @@ namespace
 float bounded(float value) { return std::isfinite(value) ? std::clamp(value, 0.0f, 1.0f) : 0.0f; }
 }
 
-double IronheartToneNetwork::Capacitor::admittance() const noexcept
-{ return conductance / (1.0 + conductance * seriesResistance); }
-double IronheartToneNetwork::Capacitor::source() const noexcept
-{ return history / (1.0 + conductance * seriesResistance); }
-
 void IronheartToneNetwork::prepare(double rate, float bass, float mid, float treble,
                                   bool deep, bool midShift, bool trebleShift)
 {
@@ -69,13 +64,13 @@ IronheartToneNetwork::Vector IronheartToneNetwork::solve(const Vector& rhs) cons
     {
         double v = rhs[row];
         for (int col = 0; col < row; ++col) v -= m_factor[row][col] * y[col];
-        y[row] = v / m_factor[row][row];
+        y[row] = v * m_factor[row][row];
     }
     for (int row = kInternal - 1; row >= 0; --row)
     {
         double v = y[row];
         for (int col = row + 1; col < kInternal; ++col) v -= m_factor[col][row] * x[col];
-        x[row] = v / m_factor[row][row];
+        x[row] = v * m_factor[row][row];
     }
     return x;
 }
@@ -88,6 +83,7 @@ void IronheartToneNetwork::updateMatrix(double bass, double mid, double treble) 
     m_caps[2].seriesResistance = m_trebleShift ? closed : 10e6;
     m_caps[4].seriesResistance = m_deep ? closed : 10e6;
     m_caps[6].seriesResistance = m_midShift ? closed : 10e6;
+    for (auto& cap : m_caps) cap.scale = 1.0 / (1.0 + cap.conductance * cap.seriesResistance);
     m_matrix = {};
     for (const auto& cap : m_caps) stamp(cap.from, cap.to, cap.admittance());
     stamp(Cathode, Feed, 1.0 / 47e3); // R39 / R75
@@ -105,7 +101,7 @@ void IronheartToneNetwork::updateMatrix(double bass, double mid, double treble) 
         {
             double v = m_matrix[row + 1][col + 1];
             for (int k = 0; k < col; ++k) v -= m_factor[row][k] * m_factor[col][k];
-            m_factor[row][col] = row == col ? std::sqrt(v) : v / m_factor[col][col];
+            m_factor[row][col] = row == col ? 1.0 / std::sqrt(v) : v * m_factor[col][col];
         }
     for (int n = 0; n < kInternal; ++n) m_coupling[n] = -m_matrix[n + 1][Cathode];
     m_response = solve(m_coupling);

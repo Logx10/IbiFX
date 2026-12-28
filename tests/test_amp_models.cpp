@@ -186,7 +186,7 @@ void testToneControlsThroughPowerAmp(const GearLibrary& library)
     {
         const auto* model = library.find(id);
         const auto& controls = model->controls;
-        const auto renderAt = [&](const char* knob, float position, double frequency) {
+        const auto renderAt = [&](const char* knob, float position, double frequency, float level) {
             ModuleChain chain;
             preset::apply(library.buildSignalChain({id}, "Knobs"), chain);
             for (const auto& control : controls)
@@ -197,7 +197,7 @@ void testToneControlsThroughPowerAmp(const GearLibrary& library)
             std::vector<float> signal(24000);
             constexpr double twoPi = 6.283185307179586;
             for (std::size_t n = 0; n < signal.size(); ++n)
-                signal[n] = 0.12f * static_cast<float>(std::sin(twoPi * frequency * n / 48000.0));
+                signal[n] = level * static_cast<float>(std::sin(twoPi * frequency * n / 48000.0));
             const auto output = render(chain, signal, 128);
             double real = 0.0, imag = 0.0;
             for (std::size_t n = signal.size() / 2; n < signal.size(); ++n)
@@ -208,11 +208,27 @@ void testToneControlsThroughPowerAmp(const GearLibrary& library)
             }
             return std::hypot(real, imag);
         };
-        for (const auto& [knob, hz] : {std::pair{"bass", 120.0}, {"mid", 750.0}, {"treble", 3000.0}})
+        // No Twin com os botões no meio, a cava que o Middle preenche fica perto de 500 Hz.
+        const double midHz = id == "amp.american-clean" ? 500.0 : 750.0;
+        for (const auto& [knob, hz] : {std::pair{"bass", 120.0}, {"mid", midHz}, {"treble", 3000.0}})
         {
             // A rede Top Boost não tem Middle.
             if (id == "amp.chime-30" && std::string(knob) == "mid") continue;
-            const double swing = 20.0 * std::log10(renderAt(knob, 0.75f, hz) / renderAt(knob, 0.25f, hz));
+            // No Plexi e no 800 o bright e a Presence levam o agudo à potência
+            // já alto, e um tom puro forte só mede a saturação dela. Neles a
+            // exigência é com som fraco; com som forte, o knob ainda age.
+            const bool brit = GearLibrary::britVoicing(id) != nullptr;
+            const auto swingAt = [&](float level) {
+                return 20.0 * std::log10(renderAt(knob, 0.75f, hz, level) / renderAt(knob, 0.25f, hz, level));
+            };
+            // O Modern satura antes disso: um tom puro forte sai quase igual em
+            // qualquer posição. Com guitarra, os knobs têm o alcance medido em
+            // docs/canais-amps.md.
+            const double loud = id == "amp.modern-hi-gain" ? 0.3 : 0.5;
+            // O pré do 200 entra 2,6 vezes mais alto: o mesmo aperto pede um tom menor.
+            const float loudLevel = id == "amp.brit-200" ? 0.12f / 2.6f : 0.12f;
+            if (brit) check(swingAt(loudLevel) > loud, id + ": " + knob + " ainda age com som forte");
+            const double swing = swingAt(id == "amp.modern-hi-gain" ? 0.003f : brit ? 0.01f : 0.12f);
             check(swing > 2.1, id + " varia mais de 2,1 dB em " + knob + " depois da potencia");
         }
     }
@@ -265,6 +281,27 @@ void testBlackfaceToneShapesPreampDistortion(const GearLibrary& library)
     check(std::all_of(muted.begin() + muted.size() / 2, muted.end(),
                       [](float sample) { return std::fabs(sample) < 1e-6f; }),
           "AB763: Volume no zero aterra a entrada do segundo triodo");
+
+    // Bright: 120 pF por cima do Volume, que somem com ele aberto.
+    const auto lift = [&](float volume, double hertz) {
+        double level[2]{};
+        for (const int bright : {0, 1})
+        {
+            ModuleChain chain;
+            preset::apply(preamp, chain);
+            chain.moduleAt(0).findParameter("bright")->setValue(static_cast<float>(bright));
+            chain.moduleAt(0).findParameter("volume")->setValue(volume);
+            chain.prepare(rate, 128);
+            std::vector<float> tone(12000);
+            for (std::size_t n = 0; n < tone.size(); ++n)
+                tone[n] = 0.01f * static_cast<float>(std::sin(6.283185307179586 * hertz * n / rate));
+            for (const auto out = render(chain, tone, 128); const float x : std::vector<float>(out.begin() + 6000, out.end()))
+                level[bright] += x * x;
+        }
+        return 10.0 * std::log10(level[1] / level[0]);
+    };
+    check(lift(0.3f, 5000.0) > 6.0 && std::fabs(lift(0.3f, 100.0)) < 1.0, "AB763: Bright levanta o agudo com Volume baixo");
+    check(std::fabs(lift(1.0f, 5000.0)) < 0.5, "AB763: Bright some com o Volume aberto");
 }
 }
 

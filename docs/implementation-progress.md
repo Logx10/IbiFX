@@ -853,3 +853,138 @@ Validação: 76/76 no CTest (testes novos de plate, harmônicos, efeitos criativ
 - a lista de presets mostrando "Chime 30 · Limpo";
 - os visores 3D com leituras simuladas;
 - nenhum erro no console.
+
+## 28/12/2026 · Sag e Gain dos amps
+
+- **Sag:** a queda da fonte agora vem da saída da potência e tira volume da sustentação, em vez de somar drive. Cada amp tem queda, tempo e carga próprios (`sagLoad`, `sagTime`).
+- **Gain:** potenciômetro logarítmico entre o primeiro e o segundo estágio. A chave do painel passou de `drive` para `gain`; a arte continua ligada por `visual-bindings.json`.
+- **Presets:** formato 5, com conversão dos anteriores (cenas, loop e rig antigo). Os oito de fábrica gerados foram refeitos em -18 LUFS.
+- O timbre de fábrica mudou no máximo 0,23 dB. Fontes, valores e confiança em [Sag e Gain](sag-e-gain.md).
+
+Validação: 76/76 no CTest, 93 testes Node (92 na rodada comum e o de paridade com o motor nativo) e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Pré próprio no Brit Plexi e no Brit 800
+
+- Novo `BritPreamp`, com os estágios do 1959 e do 2203: bright no Gain, cold clipper no 800, corrente de grade e seguidor de cátodo. Valores, fontes e escolhas em [Pré do Plexi e do 800](pre-plexi-800.md).
+- Os presets antigos dos dois amps são convertidos ao abrir. Brown Phase Rock e Sandman Dual Amp foram refeitos.
+- A distância média de timbre entre os sete amps com EQ separado subiu de 4,8 para cerca de 7 dB no ajuste de fábrica.
+- Custo igual ao do pré anterior: cerca de 1,6% de um núcleo.
+
+Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Pré próprio no Brit 200 e no Chime 30, Bright no American Clean
+
+- `BritPreamp` ganhou os circuitos do Major 1967 e do AC30 com Top Boost. As tensões do modelo ficaram a menos de 10% das anotadas no esquema do AC30 nas placas. Valores e fontes em [Pré do Brit 200 e do Chime 30](pre-brit200-chime30.md).
+- American Clean com chave Bright no painel, ligada por padrão. Presets antigos abrem com ela desligada.
+- High Cut do Chime 30 vai de 450 Hz a 12 kHz.
+- Numb Sky Lead, Streets Dotted Eighth e Teen Spirit Grunge refeitos.
+
+Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Ironheart mais leve e sem estalos em ganho alto
+
+- O Ironheart 120 caiu de 26,9% para 11,3% de um núcleo, e o American Clean de 6,7% para 3,2% (48 kHz, 4×, blocos de 128). O circuito é o mesmo: a curva das válvulas passou para tabela, e divisões e curvas de botão deixaram de ser refeitas a cada amostra.
+- Defeito corrigido: com ganho alto, o solver às vezes não aceitava corrente zero no corte da válvula e repetia a amostra anterior. Num sinal forte de teste, isso atingia 9.443 de 60 mil amostras em V2A. Agora são zero, com teste em `test_ironheart_gain_stages`.
+- Conferência contra bisseção pura com a fórmula exata, em 40 trechos (três canais, ganhos, Boost, botões girando e troca de canal): diferença de até −132 dB do pico. A versão anterior chegava a −13 dB em amostras isoladas.
+
+Validação: 77/77 no CTest, 97/97 testes Node, ASan+UBSan em cinco testes do Ironheart e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Canais do Brit Silver
+
+- O Brit Silver ganhou a chave Channel (Lead, Rhythm e Rhythm Clip) e o Lead Master. Rhythm e Rhythm Clip seguem o esquema do 2555, no módulo novo `JubileePreamp`. Valores, fontes e medidas em [Canais do Brit Silver](canais-jubilee.md).
+- O Lead começou como a receita de antes. Depois da escuta, passou ao esquema: de 0,5 a 1,1 dB da referência, contra 2,0 a 6,6. Presets antigos abrem nele, convertidos.
+- `BritPreamp::commonCathode` e `BritPreamp::Stage` ficaram públicos, para o pré novo usar as mesmas curvas.
+
+Validação: 78/78 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Canais em seis amps e pré próprio no Modern e no Tweed
+
+- Chave Channel no Modern Hi-Gain (Clean, Vintage, Modern), Chime 30 (Top Boost, Normal, Brilliant), American Clean (Normal, Vibrato), Brit Plexi, Brit 200 e Tweed '59 (Both, Bright, Normal). Valores, fontes e medidas em [Canais dos amps](canais-amps.md).
+- O Modern Hi-Gain saiu do `Preamp` genérico e usa o `ModernPreamp`, do esquema de três canais. A distância de timbre até a referência caiu de 5,9 para 0,8 dB no canal Modern com o Gain em 5.
+- O Tweed '59 passou ao `BritPreamp`, com o circuito do 5F6-A.
+- Rhythm e Rhythm Clip do Brit Silver com mais corpo: +2 dB em 120 Hz e agudo fechando em 5,5 kHz.
+- Depois da segunda escuta (fim das notas rasgado): Rhythm sujando mais tarde, Modern e Vintage com menos grave antes da distorção, Modern e Clean mais baixos na entrada da potência.
+- American Clean, Plexi, Brit 200, Chime 30, Brit 800 e Ironheart saem iguais, amostra por amostra, no canal de fábrica.
+- Puppets Thrash Rhythm e Sandman Dual Amp refeitos com o Modern novo.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes dos prés e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · American Clean, Brit 200 e Tweed ajustados por medição
+
+- American Clean: Middle e Treble com curso linear. O botão agia só no fim. Bass, Middle e Treble de fábrica em 5.
+- Brit 200: menos grave e mais agudo antes de distorcer, mais entrada. Gain de fábrica em 3, com a sujeira e o volume de antes.
+- Tweed '59: mais médio-agudo e menos médio-grave.
+- A distância de timbre até a referência caiu nos 11 sons comparados: de 2,1–7,8 dB para 0,8–2,3 dB. Tabela em [Canais dos amps](canais-amps.md).
+- Presets salvos abrem idênticos, conferidos amostra por amostra nos 18 do repositório. Os de fábrica seguem com o som de antes.
+- American Clean de fábrica cerca de 4 dB mais alto que antes, pelo agudo que faltava.
+- Dois testes de alcance dos botões mudaram: o Middle do American é medido em 500 Hz, onde fica a cava com os botões no meio, e o Brit 200 com um tom 2,6 vezes menor.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Brit Plexi vira Brit 45, e Chime 30 ajustado
+
+- O Brit Plexi passou ao circuito do JTM45 e se chama Brit 45. O id não mudou, e presets salvos continuam com o circuito do Plexi. Placa refeita na arte 2D e no modelo 3D.
+- Chime 30: distorce mais tarde nos três canais, e o Top Boost tem o médio cavado e o agudo aberto do original.
+- Distância de timbre até a referência: Brit 45 de 2,9–8,8 para 0,6–1,9 dB, e Top Boost de 2,5–3,9 para 1,3–1,4 dB. Tabela em [Canais dos amps](canais-amps.md).
+- Os 18 presets do repositório saem iguais, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Carga do falante no Chime 30, e Brilliant ajustado
+
+- O PowerAmp ganhou o parâmetro interno `load`: a curva de impedância do falante depois da distorção. Só o Chime 30 usa. Zero, o padrão, é a saída de antes.
+- Brilliant: o volume passou a sentir a carga da mistura e perdeu o capacitor de brilho, que é do Top Boost. Com o Gain no máximo, a distância até a referência caiu de 4,1 para 0,9 dB.
+- Top Boost e Normal usam a mesma potência e tiveram a voz refeita: ficaram entre 0,3 e 1,1 dB.
+- De fábrica, 1,7 dB mais baixo que no primeiro ajuste, com o mesmo Output.
+- Presets salvos com as vozes 0 e 1 continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes dos canais e da potência, e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Carga do falante no Tweed '59 e no Brit 45
+
+- Os dois ganharam a carga do falante em 0,2 (a realimentação negativa segura o resto) e uma voz nova.
+- A régua do Tweed mudou: o Bassman da referência tem um Volume que o original não tem, e ele agora fica em 10. Com ele em 5, a potência da referência quase não satura, e o nosso parecia distorcer demais.
+- O V2 trabalha com metade do sinal, e a potência faz mais da distorção.
+- Brit 45: o brilho do Bright não sobra mais com Gain baixo, e o Normal sozinho sai uns 5 dB mais alto. O Both não tem referência.
+- Distância até a referência: Tweed de 0,7–1,4 para 0,3–0,7 dB; Brit 45 de 0,5–2,8 para 0,2–1,1 dB. De fábrica, os dois ficam 0,8 dB mais altos.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Segundo ajuste do Brit 200 e do American Clean
+
+- Brit 200: voz 2, sem a carga do falante, porque a saída saturada da referência é plana. O Normal ganhou grave e agudo, e o Bright engrossa quando o Gain passa do 7.
+- American Clean: carga do falante em 0,2 e um parâmetro interno novo, `voice`, no `BlackfacePreamp`, com a cava do médio mais funda.
+- O botão Volume do Twin da referência só muda o nível: a comparação antiga valia. No Showman, a régua continua no 5.
+- Distância até a referência: Brit 200 de 0,9–2,4 para 0,4–0,9 dB; American Clean de 1,3–2,7 para 0,9–2,2 dB. O volume de fábrica fica a menos de 0,3 dB do anterior.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+- Assets a gerar e adaptações possíveis em [Amps: pendências](pendencias-amps.md).
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Volume dos fuzzes e voz do Black Rodent
+
+- Round Fuzz, Green Siberian e Bakersfield Fuzz: saída 10, 12,5 e 16 dB mais alta. Antes, o Bakersfield e o Green Siberian saíam mais baixos que a guitarra sem pedal.
+- Black Rodent: Distortion gradual, som mais cheio e Filter com curso linear. Com o Distortion no meio, a diferença até a referência caiu de 5,6 para 0,9 dB dentro do amp.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+- Números e pendências em [Revisão dos pedais](plano-revisao-pedais.md#volume-dos-fuzzes-e-voz-do-black-rodent).
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do catálogo e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Mais sustain no Round Fuzz e no Green Siberian
+
+- Round Fuzz: voz 2, com a entrada 5 dB mais forte.
+- Green Siberian: voz 2, com até 19 dB a mais no Sustain e o grave saturando junto com o resto. A diferença até a referência, com o pedal sozinho, caiu de 2,9 para 1,0 dB no meio do curso.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do catálogo e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Noise Gate novo, Bakersfield Fuzz e Orange Turbo
+
+- Noise Gate: voz nova, com limiar de abrir e de fechar e silêncio total na pausa. O antigo não cortava ruído de −50 dBFS no ajuste de fábrica. Threshold e Release agora usam o curso todo do botão.
+- Bakersfield Fuzz: voz 2, que corta a nota fraca como a referência. A diferença caiu de até 5,5 para até 0,8 dB dentro do amp.
+- Orange Turbo: o Dist cresce devagar até o meio.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#noise-gate) e uso em [Noise Gate](noise-gate.md).
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes do catálogo e do gate, e `tsc`. Falta a audição com guitarra.

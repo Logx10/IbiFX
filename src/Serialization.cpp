@@ -8,6 +8,7 @@
 #include "IronClamp.h"
 #include "OrangeSqueeze.h"
 #include "Oversampler.h"
+#include "Preamp.h"
 #include "ScreamerDrive.h"
 #include "ScreamerTone.h"
 
@@ -450,6 +451,256 @@ void migrateLegacyRig(Preset& preset)
     }
 }
 
+using Parameters = std::vector<std::pair<std::string, float>>;
+
+float valueIn(const Parameters& parameters, const std::string& key, float fallback)
+{
+    for (const auto& [id, value] : parameters)
+        if (id == key && std::isfinite(value)) return value;
+    return fallback;
+}
+
+void storeIn(Parameters& parameters, const std::string& key, float value)
+{
+    for (auto& [id, current] : parameters)
+        if (id == key) { current = value; return; }
+    parameters.emplace_back(key, value);
+}
+
+// O Drive antigo multiplicava os três estágios. O knob novo atenua só antes
+// do segundo: a posição convertida é a que dá o mesmo ganho total. Fora do
+// ajuste de fábrica, muda um pouco em qual estágio a saturação acontece.
+void migrateGain(Parameters& parameters, const Parameters& module, const GearLibrary::AmpFeel& feel)
+{
+    const auto saved = [&](const char* id) { return valueIn(parameters, id, valueIn(module, id, 1.0f)); };
+    const auto total = [](float drive, float stage2, float stage3) { return drive * drive * drive * stage2 * stage3; };
+    const float before = total(saved("drive"), saved("stage2"), saved("stage3"));
+    storeIn(parameters, "gain", Preamp::gainPosition(before / total(feel.drive, feel.stage2, feel.stage3)));
+    storeIn(parameters, "drive", feel.drive);
+    storeIn(parameters, "stage2", feel.stage2);
+    storeIn(parameters, "stage3", feel.stage3);
+}
+
+// O Sag de fábrica antigo vira o novo; acima e abaixo dele, na proporção.
+void migrateSag(Parameters& parameters, const Parameters& module, const GearLibrary::AmpFeel& feel)
+{
+    const float sag = std::clamp(valueIn(parameters, "sag", valueIn(module, "sag", 0.3f)), 0.0f, 1.0f);
+    const float center = feel.previousSag;
+    storeIn(parameters, "sag", sag <= center ? feel.sag * sag / center
+                                             : std::lerp(feel.sag, 1.0f, (sag - center) / (1.0f - center)));
+    storeIn(parameters, "sagLoad", feel.sagLoad);
+    storeIn(parameters, "sagTime", feel.sagTimeMs);
+}
+
+// Um módulo do amp e a posição dele em cada cena guardada.
+void migrateFeelAt(Preset& preset, std::size_t index, const GearLibrary::AmpFeel& feel)
+{
+    if (index >= preset.modules.size()) return;
+    auto& module = preset.modules[index];
+    const bool gain = module.type == "Preamp" && feel.drive > 0.0f;
+    if (!gain && module.type != "PowerAmp") return;
+    // Já convertido: um arquivo montado à mão com os parâmetros novos.
+    if (valueIn(module.parameters, gain ? "gain" : "sagLoad", -1.0f) >= 0.0f) return;
+
+    const Parameters before = module.parameters;
+    const auto convert = [&](Parameters& parameters) {
+        if (gain) migrateGain(parameters, before, feel);
+        else migrateSag(parameters, before, feel);
+    };
+    const auto everywhere = [&preset](std::size_t at, const auto& change) {
+        change(preset.modules[at].parameters);
+        for (auto& entry : preset.scenes)
+            if (entry && at < entry->slots.size() && entry->slots[at].type == preset.modules[at].type)
+                change(entry->slots[at].parameters);
+    };
+    everywhere(index, convert);
+    if (gain) return;
+
+    // O Output é o primeiro Gain depois da potência.
+    for (std::size_t at = index + 1; at < preset.modules.size() && at <= index + 2; ++at)
+    {
+        if (preset.modules[at].type != "Gain") continue;
+        const Parameters output = preset.modules[at].parameters;
+        everywhere(at, [&](Parameters& parameters) {
+            storeIn(parameters, "gain", valueIn(parameters, "gain", valueIn(output, "gain", 1.0f)) * feel.level);
+        });
+        return;
+    }
+}
+
+// Chama visit(id do amp, primeiro módulo, quantos módulos) para cada amp do
+// preset. Módulos soltos, sem um amp do catálogo que os identifique, ficam
+// como estão.
+template <typename Visit>
+void forEachAmp(Preset& preset, Visit&& visit)
+{
+    if (preset.chainItems.empty())
+    {
+        // Um rig antigo tem um amp só, e nenhum pedal usa os módulos dele.
+        visit(preset.rig.amp, std::size_t{0}, preset.modules.size());
+        return;
+    }
+    const auto& items = preset.chainItems;
+    std::size_t first = 0;
+    for (std::size_t i = 0; i < items.size(); ++i)
+    {
+        // Os efeitos do loop ficam entre o pré e a potência do amp.
+        std::size_t count = items[i].moduleCount;
+        const std::size_t loop = std::min(items[i].loopItems, items.size() - i - 1);
+        for (std::size_t k = 1; k <= loop; ++k) count += items[i + k].moduleCount;
+        visit(items[i].gearId, first, std::min(count, preset.modules.size() - std::min(first, preset.modules.size())));
+        first += count;
+        i += loop;
+    }
+}
+
+// Presets até o formato 4: Gain e Sag.
+void migrateAmpFeel(Preset& preset)
+{
+    forEachAmp(preset, [&preset](const std::string& id, std::size_t first, std::size_t count) {
+        if (const auto* feel = GearLibrary::ampFeel(id))
+            for (std::size_t m = 0; m < count; ++m) migrateFeelAt(preset, first + m, *feel);
+    });
+}
+
+// makeupDb nas posições abaixo, como ganho.
+float makeupAt(const std::array<float, 5>& makeupDb, float gain)
+{
+    constexpr std::array<float, 5> positions{0.1f, 0.25f, 0.5f, 0.75f, 1.0f};
+    std::size_t k = 0;
+    while (k + 2 < positions.size() && gain > positions[k + 1]) ++k;
+    const float t = std::clamp((gain - positions[k]) / (positions[k + 1] - positions[k]), 0.0f, 1.0f);
+    return std::pow(10.0f, std::lerp(makeupDb[k], makeupDb[k + 1], t) / 20.0f);
+}
+
+// Posição do Gain novo com a sujeira do antigo: 0 e 1 não mudam.
+float circuitGain(float gainAtHalf, float gain)
+{
+    return gain <= 0.5f ? 2.0f * gain * gainAtHalf : std::lerp(gainAtHalf, 1.0f, 2.0f * gain - 1.0f);
+}
+
+// Plexi, 800, Brit 200, Chime 30 e Tweed com o Preamp genérico passam ao
+// BritPreamp, e o Modern ao ModernPreamp, no canal que soa como o antigo.
+// Os outros knobs ficam na mesma proporção do valor de fábrica.
+void migrateBritPreamp(Preset& preset)
+{
+    forEachAmp(preset, [&preset](const std::string& id, std::size_t first, std::size_t count) {
+        const auto* voice = GearLibrary::britVoicing(id);
+        if (!voice) return;
+        auto& modules = preset.modules;
+        std::size_t pre = first;
+        while (pre < first + count && modules[pre].type != "Preamp") ++pre;
+        std::size_t power = pre;
+        while (power < first + count && modules[power].type != "PowerAmp") ++power;
+        // No Chime 30, o High Cut fica entre a potência e o Output.
+        std::size_t out = power + 1;
+        if (out < modules.size() && modules[out].type == "LowPass") ++out;
+        if (power >= first + count || pre < first + 2 || modules[pre - 1].type != "Gain"
+            || modules[pre - 2].type != "HighPass" || modules[power - 1].type != "Gain"
+            || out >= modules.size() || modules[out].type != "Gain")
+            return;
+
+        const auto scale = [&](std::size_t at, const char* key, float previous, float now) {
+            const float saved = valueIn(modules[at].parameters, key, previous);
+            const auto change = [&](Parameters& parameters) {
+                storeIn(parameters, key, valueIn(parameters, key, saved) * now / previous);
+            };
+            change(modules[at].parameters);
+            for (auto& entry : preset.scenes)
+                if (entry && at < entry->slots.size()) change(entry->slots[at].parameters);
+        };
+        scale(pre - 2, "frequency", voice->previousHighPass, GearLibrary::kBritHighPass);
+        scale(pre - 1, "gain", voice->previousInput, voice->input);
+        scale(power - 1, "gain", voice->previousPowerMaster, voice->powerMaster);
+        scale(power, "drive", voice->previousPowerDrive, voice->powerDrive);
+        const float gain = valueIn(modules[pre].parameters, "gain", 0.5f);
+        const float savedOutput = valueIn(modules[out].parameters, "gain", voice->previousOutput);
+        const auto level = [&](Parameters& output, const Parameters& preamp) {
+            storeIn(output, "gain", valueIn(output, "gain", savedOutput) * voice->output / voice->previousOutput
+                                        * makeupAt(voice->makeupDb, valueIn(preamp, "gain", gain)));
+        };
+        level(modules[out].parameters, modules[pre].parameters);
+        for (auto& entry : preset.scenes)
+            if (entry && out < entry->slots.size())
+                level(entry->slots[out].parameters, entry->slots[pre].parameters);
+
+        const auto replace = [&](std::string& type, Parameters& parameters) {
+            const bool modern = id == "amp.modern-hi-gain";
+            parameters = {{"gain", circuitGain(voice->gainAtHalf, valueIn(parameters, "gain", gain))},
+                          {modern ? "channel" : "circuit", voice->circuit}};
+            type = modern ? "ModernPreamp" : "BritPreamp";
+        };
+        for (auto& entry : preset.scenes)
+            if (entry && pre < entry->slots.size()) replace(entry->slots[pre].type, entry->slots[pre].parameters);
+        replace(modules[pre].type, modules[pre].parameters);
+    });
+}
+
+// O Brit Silver de um canal só passa ao JubileePreamp no Lead, com o Gain na
+// posição de sujeira parecida e o Output compensado. Quem mexeu à mão num módulo
+// sem botão fica como está.
+void migrateJubileePreamp(Preset& preset)
+{
+    forEachAmp(preset, [&preset](const std::string& id, std::size_t first, std::size_t count) {
+        auto& modules = preset.modules;
+        const auto typeAt = [&](std::size_t at, const char* type) { return modules[at].type == type; };
+        if (id != "amp.brit-silver") return;
+        std::size_t pre = first;
+        while (pre < first + count && !typeAt(pre, "Preamp")) ++pre;
+        if (pre < first + 2 || pre + 1 >= first + count || !typeAt(pre - 2, "HighPass") || !typeAt(pre - 1, "Gain")
+            || !typeAt(pre + 1, "AsymmetricClipper"))
+            return;
+
+        const auto& feel = *GearLibrary::ampFeel(id);
+        struct Fixed { std::size_t at; const char* key; float value; };
+        const std::array<Fixed, 8> factory{{{pre - 2, "frequency", 100.0f}, {pre - 1, "gain", 2.0f},
+                                            {pre, "drive", feel.drive}, {pre, "stage2", feel.stage2},
+                                            {pre, "stage3", feel.stage3}, {pre, "interstage", 8000.0f},
+                                            {pre + 1, "drive", 3.0f}, {pre + 1, "bias", 0.25f}}};
+        const auto same = [&](std::size_t at, const Parameters& parameters) {
+            return std::all_of(factory.begin(), factory.end(), [&](const Fixed& fixed) {
+                return fixed.at != at || std::fabs(valueIn(parameters, fixed.key, fixed.value) - fixed.value)
+                                             <= 1e-3f * fixed.value;
+            });
+        };
+        for (std::size_t at = pre - 2; at <= pre + 1; ++at)
+        {
+            if (!same(at, modules[at].parameters)) return;
+            for (const auto& entry : preset.scenes)
+                if (entry && at < entry->slots.size() && !same(at, entry->slots[at].parameters)) return;
+        }
+
+        // Mesma sujeira e mesmo volume percebido do pré antigo, por medição.
+        constexpr float kGainAtHalf = 0.25f;
+        constexpr std::array<float, 5> kMakeupDb{-6.2f, -2.4f, -0.1f, 0.5f, 1.5f};
+        const float gain = valueIn(modules[pre].parameters, "gain", 0.5f);
+        std::size_t out = pre;
+        while (out < first + count && !typeAt(out, "PowerAmp")) ++out;
+        if (++out >= first + count || !typeAt(out, "Gain")) return;
+        const float savedOutput = valueIn(modules[out].parameters, "gain", 1.0f);
+        const auto level = [&](Parameters& output, const Parameters& preamp) {
+            storeIn(output, "gain", valueIn(output, "gain", savedOutput)
+                                        * makeupAt(kMakeupDb, valueIn(preamp, "gain", gain)));
+        };
+        level(modules[out].parameters, modules[pre].parameters);
+        for (auto& entry : preset.scenes)
+            if (entry && out < entry->slots.size()) level(entry->slots[out].parameters, entry->slots[pre].parameters);
+
+        const auto replace = [&](std::size_t at, std::string& type, Parameters& parameters) {
+            type = at == pre ? "JubileePreamp" : "Gain";
+            if (at == pre) parameters = {{"gain", circuitGain(kGainAtHalf, valueIn(parameters, "gain", gain))},
+                                          {"channel", 0.0f}, {"lead", 0.5f}};
+            else parameters = {{"gain", 1.0f}};
+        };
+        for (std::size_t at = pre - 2; at <= pre + 1; ++at)
+        {
+            for (auto& entry : preset.scenes)
+                if (entry && at < entry->slots.size()) replace(at, entry->slots[at].type, entry->slots[at].parameters);
+            replace(at, modules[at].type, modules[at].parameters);
+        }
+    });
+}
+
 void migrateEquipment(Preset& preset)
 {
     if (!preset.chainItems.empty())
@@ -875,6 +1126,9 @@ Preset deserialize(const std::string& text)
     // As migrações deduzem receitas antigas pela estrutura. Um arquivo que já
     // declara o formato atual foi gravado com as receitas atuais.
     if (result.sourceFormat < 2) migrateEquipment(result);
+    if (result.sourceFormat < 5) migrateAmpFeel(result);
+    migrateBritPreamp(result);  // reconhece o pré antigo pelo tipo do módulo
+    migrateJubileePreamp(result);
     // O Wah antigo se reconhece pelo parâmetro resonance, em qualquer formato.
     migrateWahModules(result);
     validateScenes(result);

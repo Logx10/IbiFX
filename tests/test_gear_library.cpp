@@ -15,11 +15,13 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <numbers>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "BritPreamp.h"
 #include "GearLibrary.h"
 #include "ModuleChain.h"
 #include "IronClamp.h"
@@ -142,8 +144,12 @@ void testBlackfacePresetMigration()
     checkClose(chain.moduleAt(0).findParameter("mid")->value(), 0.58f, "AB763: preserva Mid");
     checkClose(chain.moduleAt(0).findParameter("treble")->value(), 0.76f, "AB763: preserva Treble");
     checkClose(chain.moduleAt(1).findParameter("gain")->value(), 2.5f, "AB763: preserva Power Master");
-    checkClose(chain.moduleAt(2).findParameter("sag")->value(), 0.12f, "AB763: preserva Sag");
+    const auto& feel = *GearLibrary::ampFeel("amp.american-clean");
+    checkClose(chain.moduleAt(2).findParameter("sag")->value(),
+               std::lerp(feel.sag, 1.0f, (0.12f - feel.previousSag) / (1.0f - feel.previousSag)),
+               "AB763: Sag um pouco acima do de fabrica continua um pouco acima");
     checkClose(chain.moduleAt(3).findParameter("gain")->value(), 0.7f, "AB763: preserva Output");
+    checkClose(chain.moduleAt(0).findParameter("bright")->value(), 0.0f, "AB763: preset antigo abre sem Bright, como soava");
     checkClose(chain.moduleAt(4).findParameter("bass")->value(), 0.1f, "AB763: preserva EQ de rack ao lado");
     const std::string saved = preset::serialize(grouped);
     check(preset::serialize(preset::deserialize(saved)) == saved, "AB763: reabrir nao converte Volume outra vez");
@@ -154,6 +160,262 @@ void testBlackfacePresetMigration()
     const auto raw = preset::deserialize("preset AB763\n" + modules);
     check(raw.modules.size() == 7 && raw.modules[3].type == "ToneStack",
           "AB763: modulos avulsos conservam o circuito salvo");
+}
+using SavedParameters = std::vector<std::pair<std::string, float>>;
+
+float saved(const SavedParameters& parameters, const std::string& id)
+{
+    const auto found = std::find_if(parameters.begin(), parameters.end(), [&](const auto& p) { return p.first == id; });
+    return found == parameters.end() ? -1.0f : found->second;
+}
+
+void store(SavedParameters& parameters, const std::string& id, float value)
+{
+    for (auto& parameter : parameters)
+        if (parameter.first == id) { parameter.second = value; return; }
+    parameters.emplace_back(id, value);
+}
+
+// Devolve a receita de um amp com BritPreamp a quando ele usava o Preamp.
+// No Chime 30, o High Cut fica entre a potencia e o Output.
+std::size_t britOutput(const GearLibrary::BritVoicing& voice)
+{
+    return voice.circuit == static_cast<float>(BritPreamp::Chime30) ? 7 : 6;
+}
+
+void ageBritRecipe(Preset& preset, std::size_t first, const GearLibrary::BritVoicing& voice,
+                   const GearLibrary::AmpFeel& feel)
+{
+    auto& m = preset.modules;
+    store(m[first].parameters, "frequency", voice.previousHighPass);
+    store(m[first + 1].parameters, "gain", voice.previousInput);
+    m[first + 2].type = "Preamp";
+    m[first + 2].parameters = {{"drive", feel.drive}, {"stage2", feel.stage2}, {"stage3", feel.stage3}, {"gain", 0.5f}};
+    store(m[first + 4].parameters, "gain", voice.previousPowerMaster);
+    store(m[first + 5].parameters, "drive", voice.previousPowerDrive);
+    store(m[first + britOutput(voice)].parameters, "gain", voice.previousOutput);
+}
+
+// Devolve um modulo a como o formato 4 o gravava.
+void ageModule(const std::string& type, SavedParameters& parameters, const GearLibrary::AmpFeel& feel)
+{
+    const auto drop = [&](const std::string& id) {
+        std::erase_if(parameters, [&](const auto& parameter) { return parameter.first == id; });
+    };
+    if (type == "Preamp" && feel.drive > 0.0f)
+    {
+        drop("gain");
+        store(parameters, "stage2", feel.stage2 * 0.1f);
+    }
+    if (type == "PowerAmp")
+    {
+        drop("sagLoad");
+        drop("sagTime");
+        store(parameters, "sag", feel.previousSag);
+    }
+}
+
+std::string format4(const Preset& preset)
+{
+    std::string text = preset::serialize(preset);
+    const std::string line = "format " + std::to_string(preset::kFormat) + "\n";
+    text.replace(text.find(line), line.size(), "format 4\n");
+    return text;
+}
+
+// Presets ate o formato 4: cada amp volta aos valores de fabrica novos, com o
+// Output compensado, tambem nas cenas, no rig antigo e com um pedal no loop.
+void testAmpFeelMigration()
+{
+    std::cout << "Gain e Sag de presets antigos\n";
+    const GearLibrary library;
+    for (const auto* amp : library.modelsIn(GearCategory::Amp))
+    {
+        const auto* feel = GearLibrary::ampFeel(amp->id);
+        if (!feel || GearLibrary::britVoicing(amp->id)) continue;
+        for (const std::string shape : {"itens", "loop", "rig"})
+        {
+            const auto current = library.buildSignalChain({"stomp.clean-boost", amp->id}, "Antigo");
+            auto old = current;
+            std::size_t shift = 0;
+            const std::size_t first = current.chainItems[0].moduleCount;
+            const std::size_t split = first + *GearLibrary::loopPoint(*amp);
+            if (shape == "loop")
+            {
+                const auto effect = library.buildSignalChain({"stomp.clean-boost"}, "Loop");
+                shift = effect.chainItems[0].moduleCount;
+                old.modules.insert(old.modules.begin() + static_cast<std::ptrdiff_t>(split),
+                                   effect.modules.begin(), effect.modules.begin() + static_cast<std::ptrdiff_t>(shift));
+                old.chainItems.insert(old.chainItems.begin() + 2, effect.chainItems[0]);
+                old.chainItems[1].loopItems = 1;
+            }
+            if (shape == "rig")
+            {
+                old.chainItems.clear();
+                old.rig.amp = amp->id;
+            }
+            for (std::size_t i = first; i < old.modules.size(); ++i)
+                ageModule(old.modules[i].type, old.modules[i].parameters, *feel);
+
+            Scene scene;
+            scene.name = "Solo";
+            for (const auto& module : old.modules) scene.slots.push_back({module.type, false, false, module.parameters});
+            for (auto& slot : scene.slots)
+                if (slot.type == "PowerAmp") store(slot.parameters, "sag", 0.0f);
+            old.scenes[0] = scene;
+
+            const auto migrated = preset::deserialize(format4(old));
+            const std::string label = amp->id + " (" + shape + ")";
+            bool afterPower = false, outputSeen = false;
+            for (std::size_t i = first; i < first + current.chainItems[1].moduleCount; ++i)
+            {
+                const std::size_t at = i + (i >= split ? shift : 0);
+                const auto& type = current.modules[i].type;
+                const auto& now = migrated.modules[at].parameters;
+                const auto& inScene = migrated.scenes[0]->slots[at].parameters;
+                if (type == "Preamp" && feel->drive > 0.0f)
+                {
+                    check(std::fabs(saved(now, "gain") - 0.5f) < 1e-3f, label + ": Gain de fabrica cai no meio");
+                    check(std::fabs(saved(inScene, "gain") - 0.5f) < 1e-3f, label + ": Gain tambem na cena");
+                    checkClose(saved(now, "stage2"), feel->stage2, label + ": segundo estagio da receita");
+                }
+                if (type == "PowerAmp")
+                {
+                    checkClose(saved(now, "sag"), feel->sag, label + ": Sag de fabrica continua o de fabrica");
+                    checkClose(saved(now, "sagLoad"), feel->sagLoad, label + ": carga da receita");
+                    checkClose(saved(inScene, "sag"), 0.0f, label + ": Sag zero na cena continua zero");
+                    afterPower = true;
+                }
+                else if (afterPower && !outputSeen && type == "Gain")
+                {
+                    const float before = saved(old.modules[at].parameters, "gain");
+                    check(std::fabs(saved(now, "gain") - before * feel->level) < 1e-4f, label + ": Output compensado");
+                    check(std::fabs(saved(inScene, "gain") - before * feel->level) < 1e-4f, label + ": Output na cena");
+                    outputSeen = true;
+                }
+            }
+            check(afterPower && outputSeen, label + ": potencia e Output encontrados");
+            check(migrated.modules[0].parameters == old.modules[0].parameters, label + ": o pedal da frente nao muda");
+            const auto once = preset::serialize(migrated);
+            check(preset::serialize(preset::deserialize(once)) == once, label + ": reabrir nao converte outra vez");
+        }
+    }
+}
+// Amps britanicos salvos com o Preamp, no formato 4 e no 5: viram o circuito
+// novo com os knobs na proporcao de fabrica, tambem nas cenas.
+void testBritPreampMigration()
+{
+    std::cout << "amps com o Preamp antigo passam ao pre do circuito\n";
+    const GearLibrary library;
+    for (const std::string id : {"amp.brit-plexi", "amp.brit-800", "amp.brit-200", "amp.chime-30", "amp.tweed-59",
+                                 "amp.modern-hi-gain"})
+        for (const bool four : {true, false})
+        {
+            const auto& voice = *GearLibrary::britVoicing(id);
+            const auto& feel = *GearLibrary::ampFeel(id);
+            const std::size_t out = britOutput(voice);
+            const auto current = library.buildSignalChain({"stomp.clean-boost", id}, "Antigo");
+            const std::size_t first = current.chainItems[0].moduleCount;
+            auto old = current;
+            ageBritRecipe(old, first, voice, feel);
+            store(old.modules[first + 4].parameters, "gain", voice.previousPowerMaster * 1.5f);
+            store(old.modules[first + 3].parameters, "bass", 0.33f);
+            old.modules[first + 2].bypassed = true;
+            if (four)
+            {
+                ageModule("Preamp", old.modules[first + 2].parameters, feel);
+                ageModule("PowerAmp", old.modules[first + 5].parameters, feel);
+                store(old.modules[first + out].parameters, "gain", voice.previousOutput / feel.level);
+            }
+            Scene scene;
+            scene.name = "Solo";
+            for (const auto& module : old.modules) scene.slots.push_back({module.type, false, false, module.parameters});
+            old.scenes[1] = scene;
+
+            const auto migrated = preset::deserialize(four ? format4(old) : preset::serialize(old));
+            const std::string label = id + (four ? " (formato 4)" : " (formato 5)");
+            const auto& m = migrated.modules;
+            const auto& slots = migrated.scenes[1]->slots;
+            const bool modern = id == "amp.modern-hi-gain";
+            const std::string type = modern ? "ModernPreamp" : "BritPreamp";
+            check(m[first + 2].type == type && slots[first + 2].type == type, label + ": troca o pre, tambem na cena");
+            check(m[first + 2].bypassed, label + ": preserva o bypass");
+            check(std::fabs(saved(m[first + 2].parameters, "gain") - voice.gainAtHalf) < 1e-3f, label + ": Gain com a mesma sujeira");
+            checkClose(saved(m[first + 2].parameters, modern ? "channel" : "circuit"), voice.circuit, label + ": circuito do amp");
+            checkClose(saved(m[first].parameters, "frequency"), GearLibrary::kBritHighPass, label + ": o grave passa ao circuito");
+            check(std::fabs(saved(m[first + 4].parameters, "gain") - voice.powerMaster * 1.5f) < 1e-4f, label + ": Power Master na proporcao");
+            checkClose(saved(m[first + 3].parameters, "bass"), 0.33f, label + ": EQ intacto");
+            const float output = voice.output * std::pow(10.0f, voice.makeupDb[2] / 20.0f);
+            check(std::fabs(saved(m[first + out].parameters, "gain") - output) < 1e-3f, label + ": Output compensado");
+            check(std::fabs(saved(slots[first + out].parameters, "gain") - output) < 1e-3f, label + ": Output da cena compensado");
+            const auto once = preset::serialize(migrated);
+            check(preset::serialize(preset::deserialize(once)) == once, label + ": reabrir nao converte outra vez");
+        }
+}
+
+// O Brit Silver de um canal so abre no Lead, com a sujeira e o volume parecidos,
+// tambem nas cenas. Receita mexida a mao fica como esta.
+void testBritSilverMigration()
+{
+    std::cout << "Brit Silver antigo passa ao JubileePreamp no Lead\n";
+    const GearLibrary library;
+    const std::string id = "amp.brit-silver";
+    const auto& feel = *GearLibrary::ampFeel(id);
+    const auto current = library.buildSignalChain({"stomp.clean-boost", id}, "Antigo");
+    const std::size_t first = current.chainItems[0].moduleCount;
+    auto old = current;
+    const auto put = [&](std::size_t at, const char* type, std::vector<std::pair<std::string, float>> parameters) {
+        old.modules[first + at].type = type;
+        old.modules[first + at].parameters = std::move(parameters);
+    };
+    put(0, "HighPass", {{"frequency", 100.0f}});
+    put(1, "Gain", {{"gain", 2.0f}});
+    put(2, "Preamp", {{"interstage", 8000.0f}, {"drive", feel.drive}, {"stage2", feel.stage2},
+                      {"stage3", feel.stage3}, {"gain", 0.7f}});
+    put(3, "AsymmetricClipper", {{"drive", 3.0f}, {"bias", 0.25f}});
+    Scene scene;
+    scene.name = "Base";
+    for (const auto& module : old.modules) scene.slots.push_back({module.type, false, false, module.parameters});
+    store(scene.slots[first + 2].parameters, "gain", 0.2f);
+    old.scenes[1] = scene;
+
+    const auto migrated = preset::deserialize(preset::serialize(old));
+    const auto& m = migrated.modules;
+    const auto& slots = migrated.scenes[1]->slots;
+    check(m[first + 2].type == "JubileePreamp" && slots[first + 2].type == "JubileePreamp", "troca o pre, tambem na cena");
+    checkClose(saved(m[first + 2].parameters, "channel"), 0.0f, "abre no Lead");
+    checkClose(saved(m[first + 2].parameters, "gain"), 0.55f, "Gain com a mesma sujeira");
+    checkClose(saved(slots[first + 2].parameters, "gain"), 0.1f, "Gain da cena com a mesma sujeira");
+    const auto once = preset::serialize(migrated);
+    check(preset::serialize(preset::deserialize(once)) == once, "reabrir nao converte outra vez");
+
+    const auto play = [](Preset preset) {
+        preset.scenes = {};
+        ModuleChain chain;
+        preset::apply(preset, chain);
+        chain.prepare(48000.0, 128);
+        std::vector<float> out, block(128);
+        for (int n = 0; n < 24000; n += 128)
+        {
+            for (int k = 0; k < 128; ++k)
+                block[static_cast<std::size_t>(k)] = 0.2f * static_cast<float>(std::sin(0.0288 * (n + k)) * std::exp(-1e-4 * (n + k)));
+            chain.process(block);
+            out.insert(out.end(), block.begin(), block.end());
+        }
+        return out;
+    };
+    const auto rms = [](const std::vector<float>& signal) {
+        double sum = 0.0;
+        for (const float x : signal) sum += static_cast<double>(x) * x;
+        return std::sqrt(sum / static_cast<double>(signal.size()));
+    };
+    const double change = 20.0 * std::log10(rms(play(migrated)) / rms(play(old)));
+    std::cout << "  volume " << change << " dB\n";
+    check(std::fabs(change) < 3.0, "volume parecido com o de antes");
+
+    store(old.modules[first + 3].parameters, "bias", 0.1f);
+    const auto edited = preset::deserialize(preset::serialize(old));
+    check(edited.modules[first + 2].type == "Preamp", "receita mexida a mao fica como esta");
 }
 }
 
@@ -730,10 +992,11 @@ void testBlackRodentFilterFollowsRatCircuit()
           "LowPass avulso nao sofre migracao");
 
     // Medir o modulo isolado, sem a clipagem nao linear do restante do pedal.
-    const auto measure = [&](double rate, float position, double frequency, int blockSize) {
+    const auto measure = [&](double rate, float position, double frequency, int blockSize, float taper = 0.0f) {
         ModuleChain isolated;
         auto filter = preset::cloneModule(chain.moduleAt(1));
         filter->findParameter("position")->setValue(position);
+        filter->findParameter("taper")->setValue(taper);
         isolated.add(std::move(filter));
         WavFile input;
         input.sampleRate = rate;
@@ -762,6 +1025,11 @@ void testBlackRodentFilterFollowsRatCircuit()
                                      * 4000.0 * 101500.0 * 3.3e-9, 2.0));
         check(std::abs(closed - analog) < 0.4 && std::abs(closedShortBlock - closed) < 0.05,
               "extremo fechado acompanha RC e independe do bloco");
+        // Curso linear do pedal novo: o meio tem metade do potenciometro, e os extremos nao mudam.
+        const double half = -10.0 * std::log10(1.0 + std::pow(2.0 * 3.14159265358979323846 * 4000.0 * 51500.0 * 3.3e-9, 2.0));
+        check(std::abs(measure(rate, 0.5f, 4000.0, 128, 1.0f) - half) < 0.4
+              && std::abs(measure(rate, 0.0f, 4000.0, 128, 1.0f) - open) < 0.01
+              && std::abs(measure(rate, 1.0f, 4000.0, 128, 1.0f) - closed) < 0.01, "curso linear do Filter");
     }
 }
 
@@ -769,11 +1037,12 @@ void testBlackRodentDriveFollowsFeedbackNetwork()
 {
     std::cout << "Black Rodent: realimentacao do LM308 e resposta a palhetada\n";
     const GearLibrary library;
-    const auto measure = [&](double rate, int blockSize, double frequency, float amplitude, float distortion) {
+    const auto measure = [&](double rate, int blockSize, double frequency, float amplitude, float distortion, float voice = 0.0f) {
         const auto recipe = library.buildSignalChain({"stomp.black-rodent"}, "Black Rodent");
         ModuleChain chain;
         preset::apply(recipe, chain);
         chain.moduleAt(0).findParameter("distortion")->setValue(distortion);
+        chain.moduleAt(0).findParameter("voice")->setValue(voice);
         chain.remove(2);
         chain.remove(1);
         WavFile input;
@@ -813,6 +1082,142 @@ void testBlackRodentDriveFollowsFeedbackNetwork()
         check(hot > 1.0 && hot < 4.0, "diodos limitam o ganho em sinal forte");
         check(std::abs(hot - measure(rate, 64, 1000.0, 0.25f, 1.0f)) < 1e-6,
               "clipagem nao muda com tamanho do bloco");
+
+        // Voz 1: o Distortion sobe em dB por igual e o ganho e o mesmo do medio ao agudo.
+        const auto voiced = [&](double hz, float distortion) { return 20.0 * std::log10(measure(rate, 128, hz, 1e-5f, distortion, 1.0f)); };
+        for (float at : {0.25f, 0.5f, 0.75f, 1.0f})
+            check(std::abs(voiced(1000.0, at) - 49.6 * at) < 0.7, "voz nova: 12,4 dB a cada quarto do Distortion");
+        check(std::abs(voiced(4000.0, 1.0f) - voiced(1000.0, 1.0f)) < 0.7, "voz nova: sem realce nem perda de agudo no ganho");
+        check(voiced(80.0, 1.0f) - voiced(1000.0, 1.0f) > voiced(80.0, 0.2f) - voiced(1000.0, 0.2f) + 4.0,
+              "voz nova: o grave enche conforme o Distortion abre");
+    }
+}
+
+// Voz 2: o Round Fuzz recebe a guitarra 5 dB mais forte, e o Green Siberian segura a
+// nota fraca e satura o grave junto com o medio.
+void testFuzzSustainVoices()
+{
+    std::cout << "voz 2 do Round Fuzz e do Green Siberian: mais sustain\n";
+    const GearLibrary library;
+    const auto level = [&](const char* id, const char* gain, float position, float voice, double hz, float amplitude) {
+        ModuleChain chain;
+        preset::apply(library.buildSignalChain({id}, "Fuzz"), chain);
+        chain.moduleAt(0).findParameter(gain)->setValue(position);
+        chain.moduleAt(0).findParameter("voice")->setValue(voice);
+        WavFile input;
+        input.sampleRate = 48000.0;
+        auto& signal = input.channels.emplace_back(24000);
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = amplitude * static_cast<float>(std::sin(6.283185307179586 * hz * n / 48000.0));
+        const auto samples = offline::processFile(input, chain, 128).channels.front();
+        double energy = 0.0;
+        for (std::size_t n = 12000; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 10.0 * std::log10(energy / 12000.0);
+    };
+    for (float at : {0.0f, 0.5f, 1.0f})
+        checkClose(static_cast<float>(level("stomp.round-fuzz", "fuzz", at, 2.0f, 330.0, 0.01f)),
+                   static_cast<float>(level("stomp.round-fuzz", "fuzz", at, 1.0f, 330.0, 0.0178f)), "Round Fuzz: entrada 5 dB mais forte");
+    const auto muff = [&](float at, float voice, double hz, float amplitude) { return level("stomp.green-siberian", "sustain", at, voice, hz, amplitude); };
+    for (float at : {0.5f, 1.0f})
+    {
+        const double drop = muff(at, 2.0f, 330.0, 0.25f) - muff(at, 2.0f, 330.0, 0.001f);
+        check(drop < 2.5 && drop < muff(at, 1.0f, 330.0, 0.25f) - muff(at, 1.0f, 330.0, 0.001f) - 1.0,
+              "Green Siberian: a nota 48 dB mais fraca sai quase no mesmo volume");
+        check(muff(at, 2.0f, 98.0, 0.4f) - muff(at, 2.0f, 392.0, 0.4f) < 4.0
+              && muff(at, 1.0f, 98.0, 0.4f) - muff(at, 1.0f, 392.0, 0.4f) > 5.0, "Green Siberian: o grave satura junto com o medio");
+    }
+}
+
+// Voz 2 do Bakersfield: transistor quase em corte. A nota fraca quase nao ganha, a media
+// dispara e a forte satura, em qualquer taxa.
+void testBakersfieldStarvedVoice()
+{
+    std::cout << "voz 2 do Bakersfield: corta a nota fraca e estoura no ataque\n";
+    const GearLibrary library;
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto run = [&](float amplitude, float depth, int block) {
+            ModuleChain chain;
+            preset::apply(library.buildSignalChain({"stomp.bakersfield-fuzz"}, "Fuzz"), chain);
+            chain.moduleAt(0).findParameter("depth")->setValue(depth);
+            WavFile input;
+            input.sampleRate = rate;
+            auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = amplitude * static_cast<float>(std::sin(6.283185307179586 * 392.0 * n / rate));
+            return offline::processFile(input, chain, block).channels.front();
+        };
+        const auto gain = [&](float amplitude, float depth) {
+            const auto samples = run(amplitude, depth, 128);
+            double energy = 0.0;
+            for (std::size_t n = samples.size() / 2; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+            return 10.0 * std::log10(4.0 * energy / samples.size()) - 20.0 * std::log10(amplitude);
+        };
+        const double weak = gain(0.001f, 0.5f), middle = gain(0.063f, 0.5f), strong = gain(0.5f, 0.5f);
+        check(std::abs(weak - 9.7) < 1.5, "ganho em sinal fraco acompanha a medida");
+        check(middle > weak + 5.0 && strong < middle - 8.0, "a nota media dispara e a forte satura");
+        check(run(0.25f, 0.3f, 128) == run(0.25f, 0.3f, 64), "a voz independe do tamanho do bloco");
+    }
+}
+
+// Curso novo do Dist: no meio o pedal ainda distorce pouco, e a forca fica para o fim.
+void testOrangeTurboGradualTravel()
+{
+    std::cout << "Orange Turbo: Dist gradual\n";
+    const GearLibrary library;
+    const auto level = [&](float at, float taper) {
+        ModuleChain chain;
+        preset::apply(library.buildSignalChain({"stomp.orange-turbo"}, "Turbo"), chain);
+        chain.moduleAt(0).findParameter("distortion")->setValue(at);
+        chain.moduleAt(0).findParameter("taper")->setValue(taper);
+        WavFile input;
+        input.sampleRate = 48000.0;
+        auto& signal = input.channels.emplace_back(9600);
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = 0.0001f * static_cast<float>(std::sin(6.283185307179586 * 1000.0 * n / 48000.0));
+        const auto samples = offline::processFile(input, chain, 128).channels.front();
+        double energy = 0.0;
+        for (std::size_t n = 4800; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+        return 10.0 * std::log10(energy);
+    };
+    check(level(0.5f, 1.0f) < level(0.5f, 0.0f) - 8.0, "no meio do curso ha bem menos ganho que antes");
+    check(level(1.0f, 1.0f) - level(0.5f, 1.0f) > 2.0 * (level(0.5f, 1.0f) - level(0.0f, 1.0f)), "a segunda metade guarda a forca");
+}
+
+// A voz nova so vale para pedal novo: sem o parametro, o preset abre com o som de antes.
+void testPedalVoicingIsOptInForSavedPresets()
+{
+    std::cout << "volume novo dos fuzzes e voz nova do Black Rodent nao mudam presets salvos\n";
+    const GearLibrary library;
+    struct Case { const char* id; std::size_t module; const char* key; float voice; double minimumDb; };
+    for (const Case& item : {Case{"stomp.round-fuzz", 0, "voice", 2.0f, 9.9}, Case{"stomp.green-siberian", 0, "voice", 2.0f, 11.0},
+                             Case{"stomp.bakersfield-fuzz", 0, "voice", 2.0f, 15.9}, Case{"stomp.gate", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.orange-turbo", 0, "taper", 1.0f, -100.0}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.black-rodent", 1, "taper", 1.0f, -100.0}})
+    {
+        const std::string label = item.id;
+        auto current = library.buildSignalChain({item.id}, "Voz");
+        const auto run = [&](const Preset& preset) {
+            const Preset saved = preset::deserialize(preset::serialize(preset));
+            ModuleChain chain;
+            preset::apply(saved, chain);
+            WavFile input;
+            input.sampleRate = 48000.0;
+            auto& signal = input.channels.emplace_back(12000);
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = 0.1f * static_cast<float>(std::sin(6.283185307179586 * 330.0 * n / 48000.0));
+            const auto samples = offline::processFile(input, chain, 128).channels.front();
+            double energy = 0.0;
+            for (std::size_t n = 6000; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+            return std::pair{chain.moduleAt(item.module).findParameter(item.key)->value(), 10.0 * std::log10(energy / 6000.0)};
+        };
+        const auto fresh = run(current);
+        std::erase_if(current.modules[item.module].parameters, [&](const auto& parameter) { return parameter.first == item.key; });
+        const auto old = run(current);
+        check(fresh.first == item.voice && old.first == 0.0f, label + ": pedal novo guarda a voz e preset antigo fica sem ela");
+        check(fresh.second - old.second > item.minimumDb, label + ": a voz nova sobe o volume");
+        if (item.minimumDb > 0.0)
+            check(fresh.second > 20.0 * std::log10(0.1 / std::numbers::sqrt2), label + ": no ajuste de fabrica sai mais alto que a entrada");
     }
 }
 
@@ -1151,6 +1556,7 @@ void testBakersfieldFuzzCircuitAndPresetMigration()
     const auto run = [&](double rate, int block, double hz, float peak, float depth) {
         preset::apply(recipe, chain);
         chain.moduleAt(0).findParameter("depth")->setValue(depth);
+        chain.moduleAt(0).findParameter("voice")->setValue(1.0f);
         WavFile input;
         input.sampleRate = rate;
         auto& signal = input.channels.emplace_back(static_cast<std::size_t>(rate / 2));
@@ -1649,7 +2055,7 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
     constexpr double rate = 48000.0;
     constexpr double twoPi = 6.283185307179586;
     const GearLibrary library;
-    const auto signal = [&](const char* id, float amplitude, const std::vector<double>& frequencies) {
+    const auto signal = [&](const char* id, float amplitude, const std::vector<double>& frequencies, float voice) {
         const auto& model = *library.find(id);
         ModuleChain chain;
         preset::apply(library.buildSignalChain({id}, "Fuzz"), chain);
@@ -1658,6 +2064,8 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
             const float value = knob.label == "Fuzz" ? knob.minValue : knob.maxValue;
             chain.moduleAt(knob.moduleOffset).findParameter(knob.parameterId)->setValue(value);
         }
+        if (voice > chain.moduleAt(0).findParameter("voice")->maxValue()) voice = 1.0f;
+        chain.moduleAt(0).findParameter("voice")->setValue(voice);
 
         WavFile input;
         input.sampleRate = rate;
@@ -1670,7 +2078,7 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
 
     for (const char* id : {"stomp.round-fuzz", "stomp.bakersfield-fuzz"})
     {
-        const auto output = signal(id, 0.01f, {330.0});
+        const auto output = signal(id, 0.01f, {330.0}, 0.0f);
         const auto& samples = output.channels.front();
         double energy = 0.0;
         for (std::size_t n = samples.size() / 2; n < samples.size(); ++n)
@@ -1681,10 +2089,15 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
 
     for (const char* id : {"stomp.green-siberian", "stomp.bakersfield-fuzz"})
     {
-        const auto output = signal(id, 0.9f, {82.0, 330.0, 880.0, 1600.0, 3200.0, 6400.0});
-        const auto& samples = output.channels.front();
-        check(std::all_of(samples.begin(), samples.end(), [](float x) { return std::abs(x) < 1.0f; }),
-              std::string(id) + ": Volume maximo dentro da escala com sinal forte, sem limiter");
+        // A voz nova passa da escala no Volume maximo, como os drives: quem limita e o
+        // amp ou o fim da cadeia. O teto e a excursao que a bateria de 9 V permite.
+        for (const auto& [voice, ceiling] : {std::pair{0.0f, 1.0f}, std::pair{1.0f, 4.5f}, std::pair{2.0f, 4.5f}})
+        {
+            const auto output = signal(id, 0.9f, {82.0, 330.0, 880.0, 1600.0, 3200.0, 6400.0}, voice);
+            const auto& samples = output.channels.front();
+            check(std::all_of(samples.begin(), samples.end(), [&](float x) { return std::abs(x) < ceiling; }),
+                  std::string(id) + ": Volume maximo dentro da escala com sinal forte, sem limiter");
+        }
     }
 }
 
@@ -1859,6 +2272,9 @@ int main()
     testRigOrderIsStompAmpCabinetRackLimiter();
     testAmpTonePresetMigration();
     testBlackfacePresetMigration();
+    testAmpFeelMigration();
+    testBritPreampMigration();
+    testBritSilverMigration();
     testRigModelsMatchBuildPreset();
     testEmptyRigIsJustTheLimiter();
     testUnknownOrMisplacedGearThrows();
@@ -1871,6 +2287,10 @@ int main()
     testGreenScreamer808ActiveToneMatchesCircuit();
     testBlackRodentFilterFollowsRatCircuit();
     testBlackRodentDriveFollowsFeedbackNetwork();
+    testPedalVoicingIsOptInForSavedPresets();
+    testFuzzSustainVoices();
+    testBakersfieldStarvedVoice();
+    testOrangeTurboGradualTravel();
     testOrangeTurboModesAndPresetMigration();
     testYellowDriveCircuitAndPresetMigration();
     testCleanBoostHeadroomAndPresetMigration();

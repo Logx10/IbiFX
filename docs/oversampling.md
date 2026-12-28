@@ -84,8 +84,8 @@ O [CSV completo](oversampling.csv) traz 44,1, 48 e 96 kHz. A tabela abaixo
 | Brit 800 | 62 | −22 dB | −58 dB | −89 dB | −89 dB | 1,4% | 3,0% |
 | Modern Hi-Gain | 62 | −26 dB | −51 dB | −100 dB | −110 dB | 1,4% | 3,0% |
 | Brit Silver | 93 | −17 dB | −48 dB | −80 dB | −80 dB | 2,0% | 4,1% |
-| American Clean | 62 | −65 dB | −124 dB | −124 dB | −124 dB | 6,5% | 13,0% |
-| Ironheart 120 | 62 | −28 dB | −78 dB | −102 dB | −102 dB | 26,1% | 50,5% |
+| American Clean | 62 | −65 dB | −124 dB | −124 dB | −124 dB | 3,2% | 6,2% |
+| Ironheart 120 | 62 | −28 dB | −78 dB | −102 dB | −102 dB | 11,3% | 22,5% |
 
 Com essas receitas e esse nível, Clean Boost, Green Screamer, Green
 Screamer Simétrico, Brit 200, Ironheart Preamp, Ironheart Master e Tape
@@ -109,11 +109,12 @@ Estão no CSV.
   filtros internos discretizados a 48 kHz deixam de seguir o circuito.
   1× serve para economizar CPU num efeito leve, não para comparar timbre.
 - **Custo:** cada passo dobra o custo. O Ironheart 120 é o caso extremo:
-  26% do prazo em 4× e 50% em 8×.
+  11% do prazo em 4× e 23% em 8×. Em 28/12/2026 a curva das válvulas passou
+  para tabela, e o Ironheart e o American Clean caíram para menos da metade.
+  A tabela acima traz o custo novo dos dois; o CSV guarda o antigo.
 - **Outras taxas:** a 96 kHz, 2× roda a curva na mesma taxa interna que 4×
   a 48 kHz, e os números se parecem. O custo dobra com a taxa: o Ironheart
-  120 usa 53% do prazo em 4× e **102% em 8×**. Nessa combinação o bloco
-  não fecha a tempo e o áudio falha. A 44,1 kHz, os resultados ficam perto
+  120 usa 44% do prazo em 8×. A 44,1 kHz, os resultados ficam perto
   dos de 48 kHz.
 
 A medição usa um nível fixo e os controles da receita. Com outro ganho ou

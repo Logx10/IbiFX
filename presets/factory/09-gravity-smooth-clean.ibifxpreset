@@ -1,5 +1,5 @@
 preset Gravity Smooth Clean
-format 4
+format 5
 item stomp.orange-squeeze 1
 item stomp.green-screamer 4
 item amp.american-clean 4
@@ -25,14 +25,17 @@ param volume 0.330000013
 param bass 0.5
 param mid 0.5
 param treble 0.550000012
+param bright 0
 module Gain 0
 param gain 3
 module PowerAmp 0
 param drive 0.800000012
-param sag 0.100000001
+param sag 0.219999999
+param sagLoad 2.5
+param sagTime 20
 param coupling 5
 module Gain 0
-param gain 0.865999997
+param gain 0.926999986
 module Cabinet 0
 ir irs/Factory/Open 1x12.wav
 param mix 1

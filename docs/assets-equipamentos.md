@@ -26,7 +26,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Round Fuzz | `stomp.round-fuzz` | Dallas-Arbiter Fuzz Face de germânio, com dois AC128 | Fuzz, Level, Bias |
 | Orange Turbo | `stomp.orange-turbo` | Boss DS-2 Turbo Distortion, placa ET 7510952000 | Dist, Tone, Level, Turbo I/II |
 | Green Siberian | `stomp.green-siberian` | Sovtek Big Muff Pi V7C “Green Russian” Tall Font, com clipagem de diodos em dois estágios e Tone passivo | Sustain, Tone, Volume |
-| Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzz-Rite de silício. Depth mistura as saídas em oposição de fase dos dois estágios de emissor comum | Depth, Volume |
+| Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzz-Rite. Depth mistura as saídas em oposição de fase dos dois estágios de emissor comum | Depth, Volume |
 | Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante); mesmo módulo do Blue Chorus, com BBD de 1.024 estágios e LFO triangular | Rate, Depth, Mix |
 | Chapel Reverb | `stomp.chapel-reverb` | Electro-Harmonix Holy Grail, modo hall (By the Way, Stadium Arcadium); FDN de oito linhas com RT60 de 0,4 a 4 s | Decay, Damping, Mix |
 | Chrome Wah | `stomp.chrome-wah` | Ibanez WH-10 (rig do John Frusciante): sinal seco mais passa-banda, Depth de +6 a +12 dB, faixas de guitarra e baixo | Pedal, Depth, Range |
@@ -39,17 +39,37 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 
 ## Amps
 
-Todos os amps têm o mesmo painel; só os Brit têm Presence.
+Todos os amps têm o mesmo painel; só os Brit têm Presence. Channel, Bright e
+Lead Master não existem na arte e aparecem só no painel de controles. Os canais
+estão em [Canais dos amps](canais-amps.md).
 
 | Nome no IbiFX | Id | Provável referência | Knobs |
 |---|---|---|---|
-| American Clean | `amp.american-clean` | Fender Twin Reverb AB763, canal Normal | Volume, Bass, Middle, Treble, Sag, Power Master, Output |
-| Tweed '59 | `amp.tweed-59` | Fender '59 Bassman | Gain, Bass, Middle, Treble, Sag, Master |
-| Brit Plexi | `amp.brit-plexi` | Marshall 1959 Super Lead "Plexi" *(inferido)* | Gain, Bass, Middle, Treble, Presence, Sag, Master |
-| Brit 200 | `amp.brit-200` | Marshall Major 200 W (rig do John Frusciante): Plexi com muito headroom | Gain, Bass, Middle, Treble, Presence, Sag, Master |
-| Brit Silver | `amp.brit-silver` | Marshall Silver Jubilee 2555 (rig do John Frusciante): clipagem assimétrica por LED/diodo entre os estágios do preamp | Gain, Bass, Middle, Treble, Presence, Sag, Master |
+| American Clean | `amp.american-clean` | Fender Twin Reverb AB763, canais Normal e Vibrato | Channel, Volume, Bass, Middle, Treble, Bright, Sag, Power Master, Output |
+| Tweed '59 | `amp.tweed-59` | Fender '59 Bassman | Channel, Gain, Bass, Middle, Treble, Sag, Master |
+| Brit 45 | `amp.brit-plexi` | Marshall JTM45. O id é o de quando ele era um Plexi | Channel, Gain, Bass, Middle, Treble, Presence, Sag, Master |
+| Brit 200 | `amp.brit-200` | Marshall Major 200 W (rig do John Frusciante): Plexi com muito headroom | Channel, Gain, Bass, Middle, Treble, Presence, Sag, Master |
+| Brit Silver | `amp.brit-silver` | Marshall Silver Jubilee 2555 (rig do John Frusciante): clipagem assimétrica por LED/diodo entre os estágios do preamp; [três canais](canais-jubilee.md) | Channel, Gain, Lead Master, Bass, Middle, Treble, Presence, Sag, Power Master, Output |
 | Brit 800 | `amp.brit-800` | Marshall JCM800 2203 *(inferido)* | Gain, Bass, Middle, Treble, Presence, Sag, Master |
-| Modern Hi-Gain | `amp.modern-hi-gain` | Mesa Dual Rectifier / EVH 5150 *(inferido)* | Gain, Bass, Middle, Treble, Sag, Master |
+| Modern Hi-Gain | `amp.modern-hi-gain` | Mesa Dual Rectifier de três canais | Channel, Gain, Bass, Middle, Treble, Sag, Master |
+
+### Arte pendente dos canais
+
+Os canais já funcionam pelo painel de controles. Falta a chave no desenho:
+
+| Amp | Peças novas |
+|---|---|
+| Modern Hi-Gain | chave de 3 posições: Clean, Vintage, Modern |
+| Chime 30 | chave de 3 posições: Top Boost, Normal, Brilliant |
+| Tweed '59, Brit 45, Brit 200 | chave de 3 posições: Both, Bright, Normal |
+| Brit Silver | chave de 3 posições (Lead, Rhythm, Rhythm Clip) e knob Lead Master |
+| American Clean | chaves de 2 posições: Channel (Normal, Vibrato) e Bright |
+
+- A frente dos sete amps precisa ser refeita: os nomes dos knobs fazem parte da
+  imagem, e o Brit Silver, por exemplo, não tem espaço livre na fileira.
+- Peças que talvez sirvam: `toggle-off/on` da série 02, `toggle-0/1` e
+  `select-3-*` da série 05.
+- Fazer só depois que os canais forem aprovados na escuta.
 
 ## Rack
 

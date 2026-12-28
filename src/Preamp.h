@@ -116,10 +116,25 @@
 // saída é pequeno e morre no primeiro passa-alta adiante na cadeia. Os
 // capacitores só entram em cena com bias > 0; com bias 0 não há DC para
 // bloquear e eles ficam fora do caminho.
+//
+// O POTENCIÔMETRO DE GAIN (parâmetro "gain", 0 a 1)
+// Num ampli, o knob de Gain é um potenciômetro num lugar só: entre o
+// primeiro e o segundo estágio. As válvulas têm ganho fixo; o knob escolhe
+// quanto do sinal do primeiro chega ao segundo. Girar "drive" muda os três
+// estágios de uma vez, e o ganho total cresce com o cubo: quase todo o
+// curso útil ficava espremido no começo.
+//
+// A curva é a de um potenciômetro "audio": 10% no meio do curso, então a
+// metade de cima do knob vale 20 dB de ganho, distribuídos por igual.
+// Em 1 (o padrão) não atenua nada. Em 0 o pré fica mudo, como no ampli.
 class Preamp : public OversampledModule
 {
 public:
     Preamp();
+
+    // Posição do knob (0 a 1) -> fração do sinal que passa, e a volta.
+    static float gainTaper(float position);
+    static float gainPosition(float attenuation);
 
     // Quanto cada estágio empurra o sinal pra dentro da curva. Aplicado
     // igualmente aos 3 estágios nos presets legados. stage2/stage3 permitem
@@ -153,6 +168,7 @@ public:
 
 private:
     SmoothedValue m_smoothedDrive;
+    SmoothedValue m_smoothedGain;
 
 
     double m_sampleRate = 44100.0;
