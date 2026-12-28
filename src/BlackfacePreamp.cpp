@@ -16,6 +16,11 @@ constexpr double kOutputVoltsPerUnit = 15.0;
 // 470k do reverb fechado, e ~110 pF de Miller.
 constexpr double kMixSeries = 3.3e6, kMixSeriesFarads = 10e-12;
 constexpr double kMixGround = 153e3, kMixGroundFarads = 110e-12;
+
+// Voz por medição (docs/canais-amps.md): o que falta à rede de EQ para a cava e
+// o grave da referência.
+constexpr double kVoiceLevel = 1.05, kVoiceLowHz = 86.0, kVoiceLowDb = -1.95, kVoiceMidHz = 385.0, kVoiceMidDb = -3.2, kVoiceMidQ = 0.74;
+constexpr double kVoiceAirHz = 4500.0, kVoiceAirDb = -3.5;
 }
 
 BlackfacePreamp::BlackfacePreamp()
@@ -27,6 +32,7 @@ BlackfacePreamp::BlackfacePreamp()
     m_parameters.emplace_back("bright", "Bright", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: desligada
     m_parameters.emplace_back("channel", "Channel", 0.0f, 1.0f, 0.0f);  // 0 Normal, 1 Vibrato
     m_parameters.emplace_back("taper", "Tone Taper", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o curso de antes
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // idem: a voz de antes
     prepare(48000.0, 0);
 }
 
@@ -38,6 +44,7 @@ const char* BlackfacePreamp::name() const
 void BlackfacePreamp::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = std::isfinite(sampleRate) && sampleRate > 0.0 ? sampleRate : 48000.0;
+    m_sampleRate = rate;
     m_internalRate = rate * m_oversampler.factor();
     m_first.prepare(m_internalRate, {kBPlus, kPlateResistance, 1500.0, kCathodeBypass});
     // V1B e V2B compartilham 820 Ω. Na polarização, a outra válvula
@@ -55,8 +62,18 @@ void BlackfacePreamp::prepare(double sampleRate, int /*blockSize*/)
     reset();
 }
 
+void BlackfacePreamp::prepareVoice()
+{
+    m_voiced = voiced();
+    const double step = 1.0 / m_sampleRate;
+    m_voice[0].shelf(-1, kVoiceLowHz, kVoiceLowDb, step);
+    m_voice[1].bell(kVoiceMidHz, kVoiceMidDb, kVoiceMidQ, step);
+    m_voice[2].shelf(1, kVoiceAirHz, kVoiceAirDb, step);
+}
+
 void BlackfacePreamp::reset()
 {
+    prepareVoice();
     m_first.reset();
     m_second.reset();
     m_tone.reset(m_internalRate, AmpToneNetwork::Blackface, m_parameters[1].value(), m_parameters[2].value(),
@@ -101,6 +118,7 @@ void BlackfacePreamp::process(std::vector<float>& buffer)
 {
     m_tone.setTargets(m_parameters[1].value(), m_parameters[2].value(), m_parameters[3].value(), m_parameters[0].value(),
                       m_parameters[4].value() >= 0.5f, linearTone());
+    if (voiced() != m_voiced) prepareVoice();
     m_vibrato.setTarget(m_parameters[5].value() >= 0.5f ? 1.0f : 0.0f);
     for (float& sample : buffer)
     {
@@ -113,5 +131,7 @@ void BlackfacePreamp::process(std::vector<float>& buffer)
         }
         const float input = std::isfinite(sample) ? std::clamp(sample, -9.0f, 9.0f) : 0.0f;
         sample = m_oversampler.process(input, [this](float x) { return processSample(x); });
+        if (m_voiced)
+            sample = static_cast<float>(kVoiceLevel * m_voice[2].process(m_voice[1].process(m_voice[0].process(sample))));
     }
 }

@@ -184,6 +184,8 @@ int main()
     set(texas, "amp.american-clean", 0, "treble", 0.62f);
     set(texas, "amp.american-clean", 0, "bright", 0.0f);
     set(texas, "amp.american-clean", 0, "taper", 0.0f);  // afinado com o curso de antes
+    set(texas, "amp.american-clean", 0, "voice", 0.0f);
+    set(texas, "amp.american-clean", 2, "load", 0.0f);
     set(texas, "amp.american-clean", 2, "sag", 0.36f);
     set(texas, "stomp.spring-room", 0, "decay", 0.40f);
     set(texas, "stomp.spring-room", 0, "mix", 0.16f);
@@ -388,6 +390,8 @@ int main()
     set(gravity, "amp.american-clean", 0, "treble", 0.55f);
     set(gravity, "amp.american-clean", 0, "bright", 0.0f);
     set(gravity, "amp.american-clean", 0, "taper", 0.0f);
+    set(gravity, "amp.american-clean", 0, "voice", 0.0f);
+    set(gravity, "amp.american-clean", 2, "load", 0.0f);
     set(gravity, "stomp.spring-room", 0, "mix", 0.14f);
     set(gravity, "rack.hall", 0, "decay", 0.70f);
     set(gravity, "rack.hall", 0, "mix", 0.14f);

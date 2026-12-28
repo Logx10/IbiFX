@@ -75,6 +75,16 @@ constexpr double kLoaded45Input = 0.5, kLoaded45Output = 6.0, kLoaded45MidHz = 1
 constexpr double kLoaded45LowHz = 250.0, kLoaded45LowDb = 1.4, kLoaded45BodyHz = 400.0, kLoaded45BodyDb = 0.0, kLoaded45BodyQ = 0.6;
 constexpr double kLoaded45AirHz = 6300.0, kLoaded45AirDb = -3.5;
 constexpr double kLoaded45Bright = 0.0, kLoaded45BrightHz = 2000.0, kLoaded45BrightDb = 4.0, kLoaded45Normal = 2.0;
+// Voz 2 do 200. Aqui a potência não leva a carga do falante: medida, a saída
+// saturada da referência é plana. O Normal tem filtros só dele. No Bright, o
+// agudo recua conforme o volume passa de kFirmOpenFrom: na referência, até o 3 o
+// timbre não muda, e dali para cima o grave cresce mais que o agudo.
+constexpr double kFirmInput = 1.1, kFirmOutput = 2.0;
+constexpr double kFirmLowHz = 300.0, kFirmLowDb = -6.0, kFirmHighHz = 1500.0, kFirmHighDb = 8.5;
+constexpr double kFirmBassHz = 80.0, kFirmBassDb = -9.5, kFirmMidHz = 970.0, kFirmMidDb = 4.3, kFirmMidQ = 0.83;
+constexpr double kFirmAirHz = 6800.0, kFirmAirDb = 3.0;
+constexpr double kFirmOpenFrom = 0.37, kFirmOpenHz = 700.0, kFirmOpenDb = -9.0, kFirmOpenGain = 1.9;
+constexpr double kFirmNormalLowHz = 195.0, kFirmNormalLowDb = 5.8, kFirmNormalHighHz = 1290.0, kFirmNormalHighDb = 6.9;
 constexpr double kBrit45Input = 1.2, kBrit45Output = 3.0;
 constexpr double kBrit45MidHz = 1100.0, kBrit45MidDb = 3.5, kBrit45MidQ = 0.6, kBrit45AirHz = 3000.0, kBrit45AirDb = 0.0;
 
@@ -415,7 +425,7 @@ int BritPreamp::voiceParameter() const
     const int voice = std::clamp(static_cast<int>(std::lround(m_parameters[3].value())), 0, 2);
     if (m_circuit == Brit45) return std::max(voice, 1);
     if (m_circuit == Chime30 || m_circuit == Tweed59) return voice;
-    return m_circuit == Major200 ? std::min(voice, 1) : 0;
+    return m_circuit == Major200 ? voice : 0;
 }
 
 void BritPreamp::prepareVoice()
@@ -424,6 +434,17 @@ void BritPreamp::prepareVoice()
     m_voice = {};
     if (m_voiceRevision == 0) return;
     const double step = 1.0 / m_sampleRate;
+    if (m_circuit == Major200 && m_voiceRevision == 2)
+    {
+        m_voice.input = kFirmInput;
+        m_voice.output = kFirmOutput;
+        m_voice.before[0].shelf(-1, kFirmLowHz, kFirmLowDb, step);
+        m_voice.before[1].shelf(1, kFirmHighHz, kFirmHighDb, step);
+        m_voice.after[0].shelf(-1, kFirmBassHz, kFirmBassDb, step);
+        m_voice.after[1].bell(kFirmMidHz, kFirmMidDb, kFirmMidQ, step);
+        m_voice.after[2].shelf(1, kFirmAirHz, kFirmAirDb, step);
+        return;
+    }
     if (m_circuit == Major200)
     {
         m_voice.input = kMajorInput;
@@ -496,7 +517,7 @@ void BritPreamp::reset()
     m_secondWiper.snapTo(m_secondWiper.target());
     m_normalLevel.snapTo(m_normalLevel.target());
     m_currentNormalLevel = m_normalLevel.target();
-    m_brightShaped = false;
+    m_brightShaped = m_openShaped = false;
     const float wiper = m_currentWiper = m_wiper.target();
     const float second = m_currentSecond = m_secondWiper.target();
     for (std::size_t k = 0; k < m_weights.size(); ++k)
@@ -525,6 +546,13 @@ void BritPreamp::reset()
         m_gainNetwork.prepare({.source = 40e3, .coupling = 2.2e-9, .pot = kPot, .mixR = 470e3, .mixC = 500e-12,
                                .leak = 470e3, .gridC = 80e-12, .secondPot = kPot}, step, wiper, second);
         m_normal.prepare(shape.majorNormal, 820.0, 250e-6, step);
+        m_openShaped = m_voiceRevision == 2;
+        if (m_openShaped)
+        {
+            m_brightVoice.shelf(1, kFirmOpenHz, kFirmOpenDb, step);
+            m_normalVoice[0].shelf(-1, kFirmNormalLowHz, kFirmNormalLowDb, step);
+            m_normalVoice[1].shelf(1, kFirmNormalHighHz, kFirmNormalHighDb, step);
+        }
         m_normalStep = step / (kPot * 22e-9);
     }
     else if (m_circuit == Chime30)
@@ -657,8 +685,14 @@ double BritPreamp::processSample(double input)
         signal = chimeSample(signal);
     else
     {
-        const double normal = m_normal.process(grid) - m_normalVolts;
+        double normal = m_normal.process(grid) - m_normalVolts;
         m_normalVolts += m_normalStep * normal;
+        if (m_openShaped)
+        {
+            const double open = std::max(0.0, (m_currentWiper - kFirmOpenFrom) / (1.0 - kFirmOpenFrom));
+            signal += open * (kFirmOpenGain * m_brightVoice.process(signal) - signal);
+            normal = m_normalVoice[1].process(m_normalVoice[0].process(normal));
+        }
         if (m_brightShaped) signal = m_brightVoice.process(signal);
         signal = m_second.process(m_gainNetwork.process(signal, m_second.gridLimit(), m_currentNormalLevel * normal));
     }

@@ -60,7 +60,7 @@ constexpr GearLibrary::BritVoicing kMajorVoice{BritPreamp::Major200, 90.0f, 1.5f
                                                {-2.8f, -1.7f, 0.0f, -1.2f, -0.4f}};
 // A voz nova do pré empurra mais a potência; o Output traz o volume de volta. Os
 // presets antigos continuam com kMajorVoice.
-constexpr float kMajorVoicedOutput = 0.525f * kMajorVoice.output;
+constexpr float kMajorVoicedOutput = 0.45f * kMajorVoice.output;
 constexpr GearLibrary::BritVoicing kChimeVoice{BritPreamp::Chime30, 70.0f, 1.6f, 4.0f, 2.4f,
                                                0.55f * kChimeFeel.level, 2.0f, 4.0f, 2.4f, 0.214f, 0.35f,
                                                {-4.7f, -3.4f, 0.0f, 1.4f, 3.9f}};
@@ -352,9 +352,9 @@ void addAmps(std::vector<GearModel>& models)
     models.push_back(gear("amp.american-clean", "American Clean", GearCategory::Amp, "Clean",
         "Limpo grande e cristalino, com EQ e Volume entre as duas válvulas do pré. O canal Vibrato tem uma a mais e quebra antes.",
         {module("BlackfacePreamp", {{"volume", BlackfacePreamp::kDefaultVolume},
-                                     {"bass", 0.5f}, {"mid", 0.5f}, {"treble", 0.5f}, {"bright", 1.0f}, {"taper", 1.0f}}),
+                                     {"bass", 0.5f}, {"mid", 0.5f}, {"treble", 0.5f}, {"bright", 1.0f}, {"taper", 1.0f}, {"voice", 1.0f}}),
          module("Gain", {{"gain", 3.0f}}),
-         powerModule(kAmericanCleanFeel, {{"drive", 0.8f}}),
+         powerModule(kAmericanCleanFeel, {{"drive", 0.8f}, {"load", 0.2f}}),
          module("Gain", {{"gain", 0.714f * kAmericanCleanFeel.level}})}));
 
     // O ToneStack do IbiFX É o do '59 Bassman (ver ToneStack.h) — este é o
@@ -432,7 +432,7 @@ void addAmps(std::vector<GearModel>& models)
         "Plexi de 200 W: limpo grande e firme, quebra só quando empurrado.",
         {module("HighPass", {{"frequency", GearLibrary::kBritHighPass}}),
          module("Gain", {{"gain", kMajorVoice.input}}),
-         module("BritPreamp", {{"gain", 0.3f}, {"circuit", kMajorVoice.circuit}, {"voice", 1.0f}}),
+         module("BritPreamp", {{"gain", 0.3f}, {"circuit", kMajorVoice.circuit}, {"voice", 2.0f}}),
          module("ToneStack", {{"bass", 0.4f}, {"mid", 0.6f}, {"treble", 0.65f}, {"circuit", kMajorEq.circuit}}),
          module("Gain", {{"gain", kMajorVoice.powerMaster}}),
          powerModule(kMajorFeel, {{"drive", kMajorVoice.powerDrive}, {"presence", 0.4f}}),

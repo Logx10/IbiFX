@@ -3,6 +3,7 @@
 Seis amps ganharam a chave **Channel**, com os canais do painel original. O
 Brit Silver tem a dele, descrita em [Canais do Brit Silver](canais-jubilee.md).
 O Brit 800 segue sem chave: o original tem um canal só.
+A arte e os ajustes que faltam estão em [Amps: pendências](pendencias-amps.md).
 
 | Amp | Canais (o primeiro é o de fábrica) | Módulo |
 |---|---|---|
@@ -95,10 +96,18 @@ O circuito é o mesmo de antes, com o ajuste abaixo. A chave fecha o volume do c
 uso, e a mistura continua carregada pelos dois, como no amp. Bright sai magro;
 Normal, cheio.
 
-O Brit 200 tem um ajuste de voz por medição (parâmetro interno `voice`): 6 dB a
-menos de grave e 8,5 dB a mais de agudo antes de distorcer, 2,6 vezes mais entrada
-e 4 dB a menos em 100 Hz depois do pré. O Gain de fábrica foi de 3,5 para 3, com a
-mesma sujeira e o mesmo volume.
+**Ajuste** (`voice` 2, sem `load`):
+
+- A potência fica sem a carga do falante: saturada, a referência sai plana de 65 Hz a 8 kHz.
+- Antes de distorcer, 6 dB a menos de grave e 8,5 a mais de agudo, como na voz 1. Depois
+  do pré, menos grave abaixo de 80 Hz, +4 dB em 1 kHz e +3 acima de 6,8 kHz. O V2
+  recebe menos sinal e a potência faz mais da distorção.
+- **Normal** ganhou grave e agudo só dele, uns 6 dB em cada ponta. Faltavam os dois.
+- **Bright** muda com o Gain. Na referência, o timbre fica parado até o 3, e dali para cima
+  o grave cresce mais que o agudo. O nosso faz isso do 7 para cima. Um capacitor de
+  brilho no volume também faria, mas deixava o limpo 7 dB mais agudo que a referência
+  em 8 kHz, e foi descartado.
+- De fábrica, Gain em 3, com o volume e a sujeira de antes.
 
 ## American Clean
 
@@ -111,6 +120,15 @@ Com tudo no meio, sobrava grave e faltava agudo. Medindo botão por botão três
 amps americanos da referência, a mesma rede de EQ do esquema explica os três, com
 erro abaixo de 1 dB, se Middle e Treble forem lineares. É o parâmetro interno
 `taper`. Bass continua logarítmico. De fábrica, os três ficam em 5.
+
+**Ajuste** (`voice` 1, com `load` 0,2). A carga do falante do Showman é a do Tweed '59; a do
+Twin, cerca de metade. Depois do pré, 3 dB a menos em 385 Hz, 2 a menos abaixo de 86 Hz e
+3,5 a menos acima de 4,5 kHz, que descontam a carga e fundam a cava do médio. É um meio
+termo entre as duas referências.
+
+**O Volume da referência** não atrapalha aqui como atrapalhou no Bassman. No Twin, de 5
+para 10 ele só soma 6 dB. No Showman, acima de 5 ele soma mais de 30 e o amp deixa
+de ser limpo. A régua é o 5 nos dois.
 
 ## Fontes
 
@@ -131,18 +149,23 @@ comparado com o cursor na mesma resistência. Diferença de timbre em dB:
 | Modern, canal Vintage | 1,4 | 0,7 | 0,9 | 1,3 |
 | Modern, canal Clean | 1,4 | 0,8 | 0,9 | 1,4 |
 
-Os amps ajustados depois disso, antes e depois do ajuste, com o Gain na
-posição de distorção mais parecida (no limpo, na mesma posição):
+O Brit 200 e o American Clean, no mesmo Gain nas duas colunas. "Antes" é o primeiro
+ajuste, que já tinha tirado de 3 a 6 dB de diferença:
 
-| Som | Referência | Antes | Agora |
-|---|---|---:|---:|
-| American Clean, limpo, sem Bright | Showman, 5 | 5,9 | 1,3 |
-| American Clean, limpo, com Bright | Twin, 5 | 7,8 | 2,3 |
-| American Clean, no limite, com Bright | Twin, 7 | 7,4 | 1,5 |
-| Brit 200, Bright | Major, 3 | 4,7 | 1,3 |
-| Brit 200, Normal | Major, 3 | 6,7 | 2,1 |
-| Brit 200, Both | Major, 5 | 5,5 | 1,8 |
-| Brit 200, Normal, alto | Major, 5 | 5,3 | 1,4 |
+| Som | Referência | Nosso Gain | Antes | Agora |
+|---|---|---:|---:|---:|
+| Brit 200, Bright | Major, 3 | 7 | 1,3 | 0,5 |
+| Brit 200, Bright | Major, 5 | 9 | 0,9 | 0,6 |
+| Brit 200, Bright | Major, 7 | 9,5 | 1,7 | 0,9 |
+| Brit 200, Normal | Major, 3 | 7 | 2,4 | 0,4 |
+| Brit 200, Normal | Major, 5 | 8,5 | 2,1 | 0,4 |
+| Brit 200, Normal | Major, 7 | 9,5 | 1,2 | 0,9 |
+| American Clean, sem Bright | Showman, 3 | 3 | 1,4 | 1,0 |
+| American Clean, sem Bright | Showman, 5 | 4 | 1,3 | 0,9 |
+| American Clean, sem Bright | Showman, 7 | 6 | 1,4 | 0,9 |
+| American Clean, com Bright | Twin, 3 | 2 | 2,7 | 2,2 |
+| American Clean, com Bright | Twin, 5 | 4 | 1,9 | 1,3 |
+| American Clean, com Bright | Twin, 7 | 7 | 1,5 | 0,9 |
 
 O Tweed '59 contra o Bassman com o Volume em 10, e o Brit 45 contra o JTM45, no mesmo
 Gain nas duas colunas. "Antes" é o primeiro ajuste:
@@ -194,11 +217,13 @@ O que ainda difere:
   cima ele satura mais.
 - **Brit 200:** a referência ainda distorce bem antes na mesma posição do botão: o
   3 dela equivale ao nosso 7. Foi mantido assim, porque ele é o amp de limpo firme.
+  O Both não tem referência: o dela sai igual ao Bright.
 - **Tweed '59, Bright com Gain baixo:** mais agudo que a referência, que tem um
   canal só. É o capacitor de 100 pF do esquema.
 - **Brit 45, canal Both:** a referência não junta os dois canais, então segue o circuito.
 - **American Clean:** as referências discordam entre si em vários dB. O nosso fica
-  entre elas. O Vibrato não tem referência e segue só o esquema.
+  entre elas: com pouco Volume e Bright ligado, tem mais grave e menos agudo que o
+  Twin. O Vibrato não tem referência e segue só o esquema.
 
 Escolhas nossas:
 
@@ -226,4 +251,4 @@ Conferido amostra por amostra nos 18 presets do repositório. Para usar o ajuste
 rig salvo, troque o amp por um novo.
 
 Uso de um núcleo, com o amp inteiro: Modern 2,0% (Clean 1,7%), Chime 30, Tweed e
-Plexi 1,6%, American Clean 3,2%.
+Plexi 1,6%, Brit 200 1,7%, American Clean 3,4%.

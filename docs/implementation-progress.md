@@ -950,3 +950,14 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Segundo ajuste do Brit 200 e do American Clean
+
+- Brit 200: voz 2, sem a carga do falante, porque a saída saturada da referência é plana. O Normal ganhou grave e agudo, e o Bright engrossa quando o Gain passa do 7.
+- American Clean: carga do falante em 0,2 e um parâmetro interno novo, `voice`, no `BlackfacePreamp`, com a cava do médio mais funda.
+- O botão Volume do Twin da referência só muda o nível: a comparação antiga valia. No Showman, a régua continua no 5.
+- Distância até a referência: Brit 200 de 0,9–2,4 para 0,4–0,9 dB; American Clean de 1,3–2,7 para 0,9–2,2 dB. O volume de fábrica fica a menos de 0,3 dB do anterior.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+- Assets a gerar e adaptações possíveis em [Amps: pendências](pendencias-amps.md).
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.

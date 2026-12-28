@@ -177,10 +177,14 @@ private:
     std::array<VoiceFilter, 2> m_topBoostVoice;  // depois de V1, só no Top Boost
     double m_topBoostLevel = 1.0;
 
-    // Voz 2 do 45: o canal Bright tem o brilho dele num filtro, e o Normal sozinho
-    // chega mais forte a V2.
+    // Voz 2 do 45 e do 200: o canal Bright tem um filtro só dele. No 45, o Normal
+    // sozinho chega mais forte a V2.
     VoiceFilter m_brightVoice;
     bool m_brightShaped = false;
+    // Voz 2 do 200: o do Bright entra com o Gain aberto, e o Normal tem o grave e o
+    // agudo dele, antes da soma em V2.
+    std::array<VoiceFilter, 2> m_normalVoice;
+    bool m_openShaped = false;
     SmoothedValue m_normalLevel;
     float m_currentNormalLevel = 1.0f;
     int m_circuit = Plexi;

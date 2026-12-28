@@ -30,7 +30,7 @@ struct Amp
 const std::vector<Amp> kAmps{{"Modern", -1, 3}, {"American Clean", -2, 2}, {"Plexi", BritPreamp::Plexi, 3},
                              {"200", BritPreamp::Major200, 3}, {"30", BritPreamp::Chime30, 3},
                              {"Tweed", BritPreamp::Tweed59, 3},
-                             {"American Clean novo", -2, 2, 1}, {"200 novo", BritPreamp::Major200, 3, 1},
+                             {"American Clean novo", -2, 2, 1}, {"200, primeiro ajuste", BritPreamp::Major200, 3, 1}, {"200 novo", BritPreamp::Major200, 3, 2},
                              {"Tweed novo", BritPreamp::Tweed59, 3, 1}, {"30, primeiro ajuste", BritPreamp::Chime30, 3, 1},
                              {"30 novo", BritPreamp::Chime30, 3, 2},
                              {"Tweed com carga", BritPreamp::Tweed59, 3, 2},
@@ -46,7 +46,8 @@ std::unique_ptr<OversampledModule> make(const Amp& amp, int channel, float gain,
         preamp = std::make_unique<BritPreamp>();
         preamp->findParameter("circuit")->setValue(static_cast<float>(amp.circuit));
     }
-    if (auto* voice = preamp->findParameter(amp.circuit == -2 ? "taper" : "voice")) voice->setValue(static_cast<float>(amp.voice));
+    if (auto* voice = preamp->findParameter("voice")) voice->setValue(static_cast<float>(amp.voice));
+    if (auto* taper = preamp->findParameter("taper")) taper->setValue(static_cast<float>(amp.voice));
     preamp->findParameter("channel")->setValue(static_cast<float>(channel));
     preamp->findParameter(amp.circuit == -2 ? "volume" : "gain")->setValue(gain);
     preamp->setOversampling(factor);
@@ -229,7 +230,8 @@ void testVoicingIsOptInForSavedPresets()
 {
     const GearLibrary library;
     struct Case { const char* id; const char* type; const char* key; float expected = 1.0f; };
-    for (const Case& item : {Case{"amp.american-clean", "BlackfacePreamp", "taper"}, Case{"amp.brit-200", "BritPreamp", "voice"},
+    for (const Case& item : {Case{"amp.american-clean", "BlackfacePreamp", "taper"}, Case{"amp.american-clean", "BlackfacePreamp", "voice"},
+                             Case{"amp.american-clean", "PowerAmp", "load", 0.2f}, Case{"amp.brit-200", "BritPreamp", "voice", 2.0f},
                              Case{"amp.tweed-59", "BritPreamp", "voice", 2.0f}, Case{"amp.chime-30", "BritPreamp", "voice", 2.0f},
                              Case{"amp.brit-plexi", "BritPreamp", "voice", 2.0f}, Case{"amp.brit-plexi", "PowerAmp", "load", 0.2f},
                              Case{"amp.tweed-59", "PowerAmp", "load", 0.2f},
@@ -314,7 +316,48 @@ void testVoiceShapesOnlyItsCircuits()
     check(lift(BritPreamp::Chime30, 6000.0) > lift(BritPreamp::Chime30, 900.0) + 6.0, "30: agudo aberto no Top Boost");
     for (const int circuit : {BritPreamp::Plexi, BritPreamp::Lead800, BritPreamp::Brit45})
         check(run(circuit, 1.0f, 440.0, 0.1f) == run(circuit, 0.0f, 440.0, 0.1f), "os outros circuitos ignoram a voz");
-    check(run(BritPreamp::Major200, 2.0f, 440.0, 0.1f) == run(BritPreamp::Major200, 1.0f, 440.0, 0.1f), "o 200 nao tem voz 2");
+}
+
+// Voz 2 do 200: abrir o Gain do Bright traz mais grave que agudo, e o Normal
+// segue mais cheio que ele. A potência dele fica sem a carga do falante.
+void testBrit200BrightThickensWithGain()
+{
+    const auto tilt = [](int channel, float gain, int voice) {
+        const auto level = [&](double hertz) {
+            auto preamp = make({"200", BritPreamp::Major200, 3, voice}, channel, gain);
+            auto signal = sine(0.0005f, hertz);
+            preamp->process(signal);
+            return 20.0 * std::log10(magnitude(signal, hertz));
+        };
+        return level(4000.0) - level(200.0);
+    };
+    check(tilt(BritPreamp::Bright, 0.7f, 2) - tilt(BritPreamp::Bright, 0.95f, 2) > 5.0, "200: aberto, o Bright engrossa");
+    check(std::fabs(tilt(BritPreamp::Bright, 0.7f, 1) - tilt(BritPreamp::Bright, 0.95f, 1)) < 2.0, "200: na voz de antes o timbre nao mudava");
+    check(std::fabs(tilt(BritPreamp::Normal, 0.7f, 2) - tilt(BritPreamp::Normal, 0.95f, 2)) < 2.0, "200: o Normal nao tem o capacitor");
+    check(tilt(BritPreamp::Bright, 0.7f, 2) > tilt(BritPreamp::Normal, 0.7f, 2) + 6.0, "200: o Normal e mais cheio que o Bright");
+    const auto recipe = GearLibrary().buildSignalChain({"amp.brit-200"}, "200");
+    for (const auto& module : recipe.modules)
+        for (const auto& [key, value] : module.parameters)
+            check(module.type != "PowerAmp" || key != "load" || value == 0.0f, "200: potencia sem a carga do falante");
+}
+
+// Voz do American Clean: a cava de 400 Hz mais funda e o agudo mais contido.
+void testBlackfaceVoiceDeepensTheScoop()
+{
+    const auto lift = [](double hertz) {
+        const auto level = [&](float voice) {
+            BlackfacePreamp preamp;
+            preamp.findParameter("taper")->setValue(1.0f);
+            preamp.findParameter("voice")->setValue(voice);
+            preamp.prepare(kRate, 128);
+            auto signal = sine(0.0005f, hertz);
+            preamp.process(signal);
+            return 20.0 * std::log10(magnitude(signal, hertz));
+        };
+        return level(1.0f) - level(0.0f);
+    };
+    check(lift(1500.0) - lift(400.0) > 2.0, "American: medio-grave mais cavado");
+    check(lift(1500.0) - lift(9000.0) > 2.0, "American: agudo mais contido");
 }
 
 void testBrit45ChannelsKeepTheirBalance()
@@ -358,6 +401,8 @@ int main()
     testVoicingIsOptInForSavedPresets();
     testBlackfaceToneKnobsWorkAcrossTheirTravel();
     testVoiceShapesOnlyItsCircuits();
+    testBrit200BrightThickensWithGain();
+    testBlackfaceVoiceDeepensTheScoop();
     testBrit45ChannelsKeepTheirBalance();
     testBrilliantLosesBassAsTheVolumeOpens();
     testModernChannelsDistortInOrder();
