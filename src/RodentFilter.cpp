@@ -12,6 +12,7 @@ constexpr double kCapacitance = 3.3e-9;
 RodentFilter::RodentFilter()
 {
     m_parameters.emplace_back("position", "Filter", 0.0f, 1.0f, 0.5f);
+    m_parameters.emplace_back("taper", "Filter Taper", 0.0f, 1.0f, 0.0f);  // 1 é o curso linear; ausente em presets antigos
     prepare(48000.0, 0);
 }
 
@@ -39,7 +40,9 @@ void RodentFilter::updateCoefficients(float position)
 {
     // Audio taper aproximado: 10% da resistencia no meio do curso.
     // H(s) = 1 / (1 + R*C*s), discretizado por transformada bilinear.
-    const double fraction = (std::pow(81.0, static_cast<double>(position)) - 1.0) / 80.0;
+    // No curso linear (taper 1) o meio já corta perto de 940 Hz.
+    const double fraction = m_parameters[1].value() >= 0.5f
+        ? position : (std::pow(81.0, static_cast<double>(position)) - 1.0) / 80.0;
     const double resistance = kSeriesResistance + kPotResistance * fraction;
     const double k = 2.0 * m_sampleRate * resistance * kCapacitance;
     m_b = 1.0 / (1.0 + k);

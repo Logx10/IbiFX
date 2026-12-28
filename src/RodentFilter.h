@@ -6,6 +6,7 @@
 // Rede passiva do Filter do RAT: potenciometro de 100 kOhm em serie com
 // 1,5 kOhm e capacitor de 3,3 nF para terra. Posicao 0 = aberto;
 // posicao 1 = agudos cortados. O taper de 10% no meio e uma estimativa.
+// Com taper = 1 o curso e linear, ajustado por medicao; ausente, vale 0.
 class RodentFilter : public AudioModule
 {
 public:

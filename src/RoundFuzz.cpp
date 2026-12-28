@@ -19,6 +19,9 @@ constexpr double kFirstCollectorConductance = 1.0 / 33000.0;
 constexpr double kTapConductance = 1.0 / 470.0;
 constexpr double kOutputResistance = 500000.0;
 constexpr double kFuzzPot = 1000.0;
+// Voz 1 (docs/plano-revisao-pedais.md): a saída do circuito é baixa e não chegava a
+// empurrar o amp. O Level do meio passa a render mais que o máximo de antes.
+constexpr float kVoicedLevel = 3.16f;
 constexpr double kTolerance = 1e-9; // corrente residual por nó, em A
 
 struct Junction
@@ -46,6 +49,7 @@ RoundFuzz::RoundFuzz()
     m_parameters.emplace_back("fuzz", "Fuzz", 0.0f, 1.0f, 5.0f / 7.0f);
     m_parameters.emplace_back("bias", "Bias", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("level", "Level", 0.0f, 1.0f, 1.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o volume de antes
     prepare(48000.0, 0);
 }
 
@@ -225,11 +229,12 @@ void RoundFuzz::process(std::vector<float>& buffer)
     m_fuzz.setTarget(value(0));
     m_bias.setTarget(value(1));
     m_level.setTarget(value(2));
+    const float scale = m_parameters[3].value() >= 0.5f ? kVoicedLevel : 1.0f;
     for (float& sample : buffer)
     {
         if (m_fuzz.isSmoothing()) updateFuzz(m_fuzz.nextValue());
         if (m_bias.isSmoothing()) updateBias(m_bias.nextValue());
-        sample = m_level.nextValue() * m_oversampler.process(std::isfinite(sample) ? sample : 0.0f,
+        sample = scale * m_level.nextValue() * m_oversampler.process(std::isfinite(sample) ? sample : 0.0f,
                                                             [this](float input) { return processSample(input); });
     }
 }

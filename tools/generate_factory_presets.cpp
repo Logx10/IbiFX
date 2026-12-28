@@ -208,6 +208,7 @@ int main()
     set(numb, "stomp.green-siberian", 0, "sustain", 0.72f);
     set(numb, "stomp.green-siberian", 0, "tone", 0.55f);
     set(numb, "stomp.green-siberian", 0, "volume", 0.45f);
+    set(numb, "stomp.green-siberian", 0, "voice", 0.0f);  // afinado com o volume de antes
     set(numb, "amp.brit-200", 2, "gain", 0.35f);
     set(numb, "amp.brit-200", 2, "voice", 0.0f);  // afinado com a voz de antes
     set(numb, "amp.brit-200", 3, "bass", 0.40f);

@@ -17,6 +17,14 @@ constexpr double kGainBandwidth = 1e6;
 constexpr double kSlewRate = 0.3e6;
 constexpr double kOutputSwing = 3.5;
 
+// Voz 1, por medição (docs/plano-revisao-pedais.md): um só ramo, sem o realce de
+// agudo. Ele não leva capacitor: com ganho alto, a carga guardada nele arrastava uma
+// cauda depois de cada nota. O corte de grave da entrada já tira o DC.
+constexpr double kVoicedBranchResistance = 110.0;
+constexpr double kVoicedGainDecades = 2.48;  // 49,6 dB no fim do curso
+constexpr double kVoicedGainBandwidth = 3e7;
+constexpr double kVoicedLowCut = 290.0, kVoicedLowCutTravel = 190.0;  // Hz
+
 constexpr std::size_t kTableIntervals = 1024;
 
 const std::array<double, kTableIntervals + 1>& diodeCurve()
@@ -54,6 +62,7 @@ const std::array<double, kTableIntervals + 1>& diodeCurve()
 RodentDrive::RodentDrive()
 {
     m_parameters.emplace_back("distortion", "Distortion", 0.0f, 1.0f, 0.35f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: a rede do esquema
     diodeCurve();
     prepare(48000.0, 0);
 }
@@ -66,23 +75,35 @@ const char* RodentDrive::name() const
 void RodentDrive::prepare(double sampleRate, int /*blockSize*/)
 {
     const double rate = std::isfinite(sampleRate) && sampleRate > 0.0 ? sampleRate : 48000.0;
-    const double internalRate = rate * m_oversampler.factor();
-    m_inputCoefficient = -std::expm1(-1.0 / (internalRate * kInputTimeConstant));
-    m_opAmpStep = 2.0 * std::numbers::pi * kGainBandwidth / internalRate;
-    m_slewStep = kSlewRate / internalRate;
-    for (std::size_t i = 0; i < kBranchResistance.size(); ++i)
-    {
-        const double capacitorResistance = 1.0 / (internalRate * kBranchCapacitance[i]);
-        m_branchConductance[i] = 1.0 / (kBranchResistance[i] + capacitorResistance);
-        m_branchStep[i] = capacitorResistance * m_branchConductance[i];
-    }
-    m_feedbackCapConductance = internalRate * kFeedbackCapacitance;
+    m_internalRate = rate * m_oversampler.factor();
+    m_slewStep = kSlewRate / m_internalRate;
+    m_feedbackCapConductance = m_internalRate * kFeedbackCapacitance;
     m_distortion.prepare(rate, kDefaultRampSeconds, m_parameters[0].defaultValue());
     reset();
 }
 
+void RodentDrive::prepareNetwork()
+{
+    m_voiced = voiced();
+    m_inputCoefficient = -std::expm1(-1.0 / (m_internalRate * kInputTimeConstant));
+    m_opAmpStep = 2.0 * std::numbers::pi * (m_voiced ? kVoicedGainBandwidth : kGainBandwidth) / m_internalRate;
+    for (std::size_t i = 0; i < kBranchResistance.size(); ++i)
+    {
+        const double capacitorResistance = 1.0 / (m_internalRate * kBranchCapacitance[i]);
+        m_branchConductance[i] = 1.0 / (kBranchResistance[i] + capacitorResistance);
+        m_branchStep[i] = capacitorResistance * m_branchConductance[i];
+    }
+    if (m_voiced)
+    {
+        m_branchConductance = {1.0 / kVoicedBranchResistance, 0.0};
+        m_branchStep.fill(0.0);
+        m_branchVoltage.fill(0.0);
+    }
+}
+
 void RodentDrive::reset()
 {
+    prepareNetwork();
     const float position = m_parameters[0].value();
     m_distortion.snapTo(std::isfinite(position) ? position : m_parameters[0].defaultValue());
     updateFeedback(m_distortion.current());
@@ -94,7 +115,13 @@ void RodentDrive::reset()
 void RodentDrive::updateFeedback(float position)
 {
     // Taper estimado de 10% no meio. O ohm residual evita curto numérico.
-    const double resistance = 1.0 + kDistortionPot * std::expm1(std::log(81.0) * position) / 80.0;
+    double resistance = 1.0 + kDistortionPot * std::expm1(std::log(81.0) * position) / 80.0;
+    if (m_voiced)
+    {
+        resistance = 1.0 + kVoicedBranchResistance * std::expm1(kVoicedGainDecades * std::numbers::ln10 * position);
+        const double hertz = kVoicedLowCut - kVoicedLowCutTravel * position;
+        m_inputCoefficient = -std::expm1(-2.0 * std::numbers::pi * hertz / m_internalRate);
+    }
     m_feedbackConductance = 1.0 / resistance + m_feedbackCapConductance;
     m_nodeResistance = 1.0 / (m_feedbackConductance + m_branchConductance[0] + m_branchConductance[1]);
     m_opAmpDenominator = 1.0 + m_opAmpStep * m_feedbackConductance * m_nodeResistance;
@@ -130,6 +157,11 @@ float RodentDrive::processOversampled(float input)
 
 void RodentDrive::process(std::vector<float>& buffer)
 {
+    if (voiced() != m_voiced)
+    {
+        prepareNetwork();
+        updateFeedback(m_distortion.current());
+    }
     const float distortion = m_parameters[0].value();
     m_distortion.setTarget(std::isfinite(distortion) ? distortion : m_parameters[0].defaultValue());
     for (float& sample : buffer)

@@ -11,6 +11,8 @@ constexpr double kDepthPot = 350000.0;
 constexpr double kVolumePot = 33000.0;
 constexpr double kSourceResistance = 5000.0;
 constexpr double kOutputVoltsPerUnit = 3.0;
+// Voz 1 (docs/plano-revisao-pedais.md): sem ela o pedal fica mais baixo que a guitarra.
+constexpr float kVoicedLevel = 6.3f;
 
 void addTransistor(const circuit::Voltages& nodes, circuit::Voltages& current, circuit::Matrix& slopes,
                    std::size_t base, std::size_t collector)
@@ -54,6 +56,7 @@ BakersfieldFuzz::BakersfieldFuzz()
 {
     m_parameters.emplace_back("depth", "Depth", 0.0f, 1.0f, 7.0f / 29.0f);
     m_parameters.emplace_back("volume", "Volume", 0.0f, 1.0f, kDefaultVolume);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o volume de antes
     prepare(48000.0, 0);
 }
 
@@ -178,11 +181,12 @@ void BakersfieldFuzz::process(std::vector<float>& buffer)
 {
     m_depth.setTarget(controlValue(m_parameters[0]));
     m_volume.setTarget(controlValue(m_parameters[1]));
+    const float scale = m_parameters[2].value() >= 0.5f ? kVoicedLevel : 1.0f;
     for (float& sample : buffer)
     {
         if (m_depth.isSmoothing()) updateDepth(m_depth.nextValue());
         const float input = std::isfinite(sample) ? std::clamp(sample, -9.0f, 9.0f) : 0.0f;
-        sample = m_volume.nextValue() * m_oversampler.process(input,
+        sample = scale * m_volume.nextValue() * m_oversampler.process(input,
             [this](float oversampled) { return processSample(oversampled); });
     }
 }

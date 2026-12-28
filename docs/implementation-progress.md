@@ -961,3 +961,12 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Assets a gerar e adaptações possíveis em [Amps: pendências](pendencias-amps.md).
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste dos canais e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Volume dos fuzzes e voz do Black Rodent
+
+- Round Fuzz, Green Siberian e Bakersfield Fuzz: saída 10, 12,5 e 16 dB mais alta. Antes, o Bakersfield e o Green Siberian saíam mais baixos que a guitarra sem pedal.
+- Black Rodent: Distortion gradual, som mais cheio e Filter com curso linear. Com o Distortion no meio, a diferença até a referência caiu de 5,6 para 0,9 dB dentro do amp.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+- Números e pendências em [Revisão dos pedais](plano-revisao-pedais.md#volume-dos-fuzzes-e-voz-do-black-rodent).
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do catálogo e `tsc`. Falta a audição com guitarra.

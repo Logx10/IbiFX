@@ -212,8 +212,8 @@ void addStomps(std::vector<GearModel>& models)
 
     models.push_back(gear("stomp.black-rodent", "Black Rodent", GearCategory::Stomp, "Distortion",
         "Distorção de diodos com ganho dependente da frequência e Filter que corta agudos.",
-        {module("RodentDrive", {{"distortion", 0.35f}}),
-         module("RodentFilter", {{"position", 0.5f}}),
+        {module("RodentDrive", {{"distortion", 0.6f}, {"voice", 1.0f}}),
+         module("RodentFilter", {{"position", 0.5f}, {"taper", 1.0f}}),
          module("Gain", {{"gain", 0.5f}})}));
     models.back().controls = {control("Distortion", 0, "distortion", 0.0f, 1.0f),
                               control("Filter", 1, "position", 0.0f, 1.0f),
@@ -221,7 +221,7 @@ void addStomps(std::vector<GearModel>& models)
 
     models.push_back(gear("stomp.round-fuzz", "Round Fuzz", GearCategory::Stomp, "Fuzz",
         "Fuzz de dois transistores de germânio com realimentação e Bias ajustável.",
-        {module("RoundFuzz")}));
+        {module("RoundFuzz", {{"level", 0.6f}, {"voice", 1.0f}})}));
     models.back().controls = {control("Fuzz", 0, "fuzz", 0.0f, 1.0f),
                               control("Level", 0, "level", 0.0f, 1.0f),
                               control("Bias", 0, "bias", 0.0f, 1.0f)};
@@ -245,14 +245,14 @@ void addStomps(std::vector<GearModel>& models)
 
     models.push_back(gear("stomp.green-siberian", "Green Siberian", GearCategory::Stomp, "Fuzz",
         "Fuzz russo Tall Font com duas malhas de diodos e Tone passivo entre graves e agudos.",
-        {module("GreenSiberian")}));
+        {module("GreenSiberian", {{"voice", 1.0f}})}));
     models.back().controls = {control("Sustain", 0, "sustain", 0.0f, 1.0f),
                               control("Tone", 0, "tone", 0.0f, 1.0f),
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
 
     models.push_back(gear("stomp.bakersfield-fuzz", "Bakersfield Fuzz", GearCategory::Stomp, "Fuzz",
         "Fuzz de silício dos anos 60. Depth mistura as saídas dos dois transistores em oposição de fase.",
-        {module("BakersfieldFuzz")}));
+        {module("BakersfieldFuzz", {{"voice", 1.0f}})}));
     models.back().controls = {control("Depth", 0, "depth", 0.0f, 1.0f),
                               control("Volume", 0, "volume", 0.0f, 1.0f)};
 

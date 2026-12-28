@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <numbers>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -991,10 +992,11 @@ void testBlackRodentFilterFollowsRatCircuit()
           "LowPass avulso nao sofre migracao");
 
     // Medir o modulo isolado, sem a clipagem nao linear do restante do pedal.
-    const auto measure = [&](double rate, float position, double frequency, int blockSize) {
+    const auto measure = [&](double rate, float position, double frequency, int blockSize, float taper = 0.0f) {
         ModuleChain isolated;
         auto filter = preset::cloneModule(chain.moduleAt(1));
         filter->findParameter("position")->setValue(position);
+        filter->findParameter("taper")->setValue(taper);
         isolated.add(std::move(filter));
         WavFile input;
         input.sampleRate = rate;
@@ -1023,6 +1025,11 @@ void testBlackRodentFilterFollowsRatCircuit()
                                      * 4000.0 * 101500.0 * 3.3e-9, 2.0));
         check(std::abs(closed - analog) < 0.4 && std::abs(closedShortBlock - closed) < 0.05,
               "extremo fechado acompanha RC e independe do bloco");
+        // Curso linear do pedal novo: o meio tem metade do potenciometro, e os extremos nao mudam.
+        const double half = -10.0 * std::log10(1.0 + std::pow(2.0 * 3.14159265358979323846 * 4000.0 * 51500.0 * 3.3e-9, 2.0));
+        check(std::abs(measure(rate, 0.5f, 4000.0, 128, 1.0f) - half) < 0.4
+              && std::abs(measure(rate, 0.0f, 4000.0, 128, 1.0f) - open) < 0.01
+              && std::abs(measure(rate, 1.0f, 4000.0, 128, 1.0f) - closed) < 0.01, "curso linear do Filter");
     }
 }
 
@@ -1030,11 +1037,12 @@ void testBlackRodentDriveFollowsFeedbackNetwork()
 {
     std::cout << "Black Rodent: realimentacao do LM308 e resposta a palhetada\n";
     const GearLibrary library;
-    const auto measure = [&](double rate, int blockSize, double frequency, float amplitude, float distortion) {
+    const auto measure = [&](double rate, int blockSize, double frequency, float amplitude, float distortion, float voice = 0.0f) {
         const auto recipe = library.buildSignalChain({"stomp.black-rodent"}, "Black Rodent");
         ModuleChain chain;
         preset::apply(recipe, chain);
         chain.moduleAt(0).findParameter("distortion")->setValue(distortion);
+        chain.moduleAt(0).findParameter("voice")->setValue(voice);
         chain.remove(2);
         chain.remove(1);
         WavFile input;
@@ -1074,6 +1082,50 @@ void testBlackRodentDriveFollowsFeedbackNetwork()
         check(hot > 1.0 && hot < 4.0, "diodos limitam o ganho em sinal forte");
         check(std::abs(hot - measure(rate, 64, 1000.0, 0.25f, 1.0f)) < 1e-6,
               "clipagem nao muda com tamanho do bloco");
+
+        // Voz 1: o Distortion sobe em dB por igual e o ganho e o mesmo do medio ao agudo.
+        const auto voiced = [&](double hz, float distortion) { return 20.0 * std::log10(measure(rate, 128, hz, 1e-5f, distortion, 1.0f)); };
+        for (float at : {0.25f, 0.5f, 0.75f, 1.0f})
+            check(std::abs(voiced(1000.0, at) - 49.6 * at) < 0.7, "voz nova: 12,4 dB a cada quarto do Distortion");
+        check(std::abs(voiced(4000.0, 1.0f) - voiced(1000.0, 1.0f)) < 0.7, "voz nova: sem realce nem perda de agudo no ganho");
+        check(voiced(80.0, 1.0f) - voiced(1000.0, 1.0f) > voiced(80.0, 0.2f) - voiced(1000.0, 0.2f) + 4.0,
+              "voz nova: o grave enche conforme o Distortion abre");
+    }
+}
+
+// A voz nova so vale para pedal novo: sem o parametro, o preset abre com o som de antes.
+void testPedalVoicingIsOptInForSavedPresets()
+{
+    std::cout << "volume novo dos fuzzes e voz nova do Black Rodent nao mudam presets salvos\n";
+    const GearLibrary library;
+    struct Case { const char* id; std::size_t module; const char* key; double minimumDb; };
+    for (const Case& item : {Case{"stomp.round-fuzz", 0, "voice", 9.9}, Case{"stomp.green-siberian", 0, "voice", 12.4},
+                             Case{"stomp.bakersfield-fuzz", 0, "voice", 15.9}, Case{"stomp.black-rodent", 0, "voice", -100.0},
+                             Case{"stomp.black-rodent", 1, "taper", -100.0}})
+    {
+        const std::string label = item.id;
+        auto current = library.buildSignalChain({item.id}, "Voz");
+        const auto run = [&](const Preset& preset) {
+            const Preset saved = preset::deserialize(preset::serialize(preset));
+            ModuleChain chain;
+            preset::apply(saved, chain);
+            WavFile input;
+            input.sampleRate = 48000.0;
+            auto& signal = input.channels.emplace_back(12000);
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = 0.1f * static_cast<float>(std::sin(6.283185307179586 * 330.0 * n / 48000.0));
+            const auto samples = offline::processFile(input, chain, 128).channels.front();
+            double energy = 0.0;
+            for (std::size_t n = 6000; n < samples.size(); ++n) energy += static_cast<double>(samples[n]) * samples[n];
+            return std::pair{chain.moduleAt(item.module).findParameter(item.key)->value(), 10.0 * std::log10(energy / 6000.0)};
+        };
+        const auto fresh = run(current);
+        std::erase_if(current.modules[item.module].parameters, [&](const auto& parameter) { return parameter.first == item.key; });
+        const auto old = run(current);
+        check(fresh.first == 1.0f && old.first == 0.0f, label + ": pedal novo guarda a voz e preset antigo fica sem ela");
+        check(fresh.second - old.second > item.minimumDb, label + ": a voz nova sobe o volume");
+        if (label != "stomp.black-rodent")
+            check(fresh.second > 20.0 * std::log10(0.1 / std::numbers::sqrt2), label + ": no ajuste de fabrica sai mais alto que a entrada");
     }
 }
 
@@ -1910,7 +1962,7 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
     constexpr double rate = 48000.0;
     constexpr double twoPi = 6.283185307179586;
     const GearLibrary library;
-    const auto signal = [&](const char* id, float amplitude, const std::vector<double>& frequencies) {
+    const auto signal = [&](const char* id, float amplitude, const std::vector<double>& frequencies, float voice) {
         const auto& model = *library.find(id);
         ModuleChain chain;
         preset::apply(library.buildSignalChain({id}, "Fuzz"), chain);
@@ -1919,6 +1971,7 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
             const float value = knob.label == "Fuzz" ? knob.minValue : knob.maxValue;
             chain.moduleAt(knob.moduleOffset).findParameter(knob.parameterId)->setValue(value);
         }
+        chain.moduleAt(0).findParameter("voice")->setValue(voice);
 
         WavFile input;
         input.sampleRate = rate;
@@ -1931,7 +1984,7 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
 
     for (const char* id : {"stomp.round-fuzz", "stomp.bakersfield-fuzz"})
     {
-        const auto output = signal(id, 0.01f, {330.0});
+        const auto output = signal(id, 0.01f, {330.0}, 0.0f);
         const auto& samples = output.channels.front();
         double energy = 0.0;
         for (std::size_t n = samples.size() / 2; n < samples.size(); ++n)
@@ -1942,10 +1995,15 @@ void testFuzzControlsKeepWeakNotesAndHeadroom()
 
     for (const char* id : {"stomp.green-siberian", "stomp.bakersfield-fuzz"})
     {
-        const auto output = signal(id, 0.9f, {82.0, 330.0, 880.0, 1600.0, 3200.0, 6400.0});
-        const auto& samples = output.channels.front();
-        check(std::all_of(samples.begin(), samples.end(), [](float x) { return std::abs(x) < 1.0f; }),
-              std::string(id) + ": Volume maximo dentro da escala com sinal forte, sem limiter");
+        // A voz nova passa da escala no Volume maximo, como os drives: quem limita e o
+        // amp ou o fim da cadeia. O teto e a excursao que a bateria de 9 V permite.
+        for (const auto& [voice, ceiling] : {std::pair{0.0f, 1.0f}, std::pair{1.0f, 4.5f}})
+        {
+            const auto output = signal(id, 0.9f, {82.0, 330.0, 880.0, 1600.0, 3200.0, 6400.0}, voice);
+            const auto& samples = output.channels.front();
+            check(std::all_of(samples.begin(), samples.end(), [&](float x) { return std::abs(x) < ceiling; }),
+                  std::string(id) + ": Volume maximo dentro da escala com sinal forte, sem limiter");
+        }
     }
 }
 
@@ -2135,6 +2193,7 @@ int main()
     testGreenScreamer808ActiveToneMatchesCircuit();
     testBlackRodentFilterFollowsRatCircuit();
     testBlackRodentDriveFollowsFeedbackNetwork();
+    testPedalVoicingIsOptInForSavedPresets();
     testOrangeTurboModesAndPresetMigration();
     testYellowDriveCircuitAndPresetMigration();
     testCleanBoostHeadroomAndPresetMigration();

@@ -23,6 +23,9 @@ constexpr double kRecoveryCollector = 10000.0;
 constexpr double kVolumePot = 100000.0;
 // Escala nominal de saída do IbiFX para a excursão do estágio de recuperação.
 constexpr double kOutputVoltsPerUnit = 6.0;
+// Voz 1 (docs/plano-revisao-pedais.md): devolve boa parte da divisão acima, para o
+// pedal sair mais alto que a guitarra e empurrar o amp.
+constexpr float kVoicedLevel = 4.2f;
 constexpr double kDiodeTableVoltage = 128.0;
 
 constexpr double kRecoveryBaseBias = kBattery * kBaseResistor / (kBaseResistor + kBaseFeedbackResistor);
@@ -48,6 +51,7 @@ GreenSiberian::GreenSiberian()
     m_parameters.emplace_back("sustain", "Sustain", 0.0f, 1.0f, 2.0f / 7.0f);
     m_parameters.emplace_back("tone", "Tone", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("volume", "Volume", 0.0f, 1.0f, 0.6f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o volume de antes
     prepare(48000.0, 0);
 }
 
@@ -225,12 +229,13 @@ void GreenSiberian::process(std::vector<float>& buffer)
     m_sustain.setTarget(controlValue(m_parameters[0]));
     m_tone.setTarget(controlValue(m_parameters[1]));
     m_volume.setTarget(controlValue(m_parameters[2]));
+    const float scale = m_parameters[3].value() >= 0.5f ? kVoicedLevel : 1.0f;
     for (float& sample : buffer)
     {
         if (m_tone.isSmoothing()) updateTone(m_tone.nextValue());
         const float sustain = m_sustain.nextValue();
         const float input = std::isfinite(sample) ? std::clamp(sample, -9.0f, 9.0f) : 0.0f;
-        sample = m_volume.nextValue() * m_oversampler.process(input,
+        sample = scale * m_volume.nextValue() * m_oversampler.process(input,
             [this, sustain](float oversampled) { return processSample(oversampled, sustain); });
     }
 }

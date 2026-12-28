@@ -647,6 +647,36 @@ Após essa calibração, o Round Fuzz usava Drive interno 8 e Bias entre 0 e 0,1
 
 Presets anteriores guardam os parâmetros da época. O botão **Reset** no painel do pedal aplica a calibração nova aos módulos do preset aberto. Para um pedal avulso sem painel agrupado, reinsira o fuzz pelo catálogo. Salve uma nova versão do preset para manter o ajuste aplicado.
 
+## Volume dos fuzzes e voz do Black Rodent
+
+Em 28/12/2026 os oito pedais de drive e fuzz foram comparados com os equivalentes do AmpliTube 5, sozinhos e dentro do amp mais próximo. O Green Screamer, o Yellow Drive e o Clean Boost já estavam a até 1,3 dB da referência. Os fuzzes saíam baixos demais, e o Black Rodent distorcia cedo e soava magro.
+
+As mudanças entram por parâmetros internos, fora do painel. Pedal novo já vem com eles. Preset salvo não os tem e abre com o som de antes.
+
+| Pedal | Parâmetro | O que muda |
+| --- | --- | --- |
+| Round Fuzz | `voice` = 1 | +10 dB na saída; Level de fábrica de 1 para 0,6 |
+| Green Siberian | `voice` = 1 | +12,5 dB na saída |
+| Bakersfield Fuzz | `voice` = 1 | +16 dB na saída |
+| Black Rodent, drive | `voice` = 1 | Distortion sobe 12,4 dB a cada quarto do curso, até 49,6 dB; ganho igual em toda a faixa; corte de grave de 290 Hz no mínimo a 100 Hz no máximo; Distortion de fábrica de 0,35 para 0,6 |
+| Black Rodent, filtro | `taper` = 1 | Filter com curso linear: o meio corta perto de 940 Hz |
+
+A voz nova do Black Rodent segue a medição, não o esquema. A rede do esquema (dois ramos, com realce acima de 1,5 kHz) continua disponível com `voice` = 0.
+
+| Medida, com a mesma DI | Antes | Agora |
+| --- | ---: | ---: |
+| Black Rodent sozinho, Distortion no meio | 9,0 dB | 0,6 dB |
+| Black Rodent no American Clean, Distortion no meio | 5,6 dB | 0,9 dB |
+| Black Rodent no American Clean, Distortion no máximo | 2,8 dB | 0,8 dB |
+| Green Siberian de fábrica depois do amp, contra a guitarra sem pedal | −1,2 dB | +8,8 dB |
+| Round Fuzz de fábrica, idem | +9,9 dB | +13,2 dB |
+| Bakersfield Fuzz de fábrica, idem | +1,5 dB | +12,9 dB |
+| Black Rodent de fábrica, idem | +14,6 dB | +8,8 dB |
+
+As três primeiras linhas são a diferença de timbre até a referência. Com Volume no máximo e sinal muito forte, os fuzzes agora passam de 0 dBFS, como os drives já passavam; quem limita é o amp ou o fim da cadeia.
+
+Pendente: mais ganho no Round Fuzz, mais sustain no Green Siberian, a dinâmica do Bakersfield (a referência corta as notas fracas) e o curso do Dist no Orange Turbo. Falta a audição com guitarra.
+
 ## Critério para concluir cada rodada
 
 - A medição mostra o efeito esperado dentro da faixa combinada para a revisão, e o A/B com nível ajustado confirma que a mudança ajuda no uso pretendido.
