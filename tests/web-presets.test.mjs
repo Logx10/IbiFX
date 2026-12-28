@@ -47,7 +47,7 @@ test('preset de fábrica abre com itens, cenas e saída, sem pedir arquivo', () 
 test('salvar e abrir de novo devolve o mesmo rig e as mesmas cenas', () => {
   const opened = presets.open(factory);
   const text = presets.save({ name: 'Cópia', outputDb: opened.outputDb, items: opened.items, scenes: opened.scenes });
-  assert.match(text, /^preset Cópia\nformat 4\n/);
+  assert.match(text, /^preset Cópia\nformat 5\n/);
   const again = presets.open(text);
   assert.deepEqual(again.items, opened.items);
   assert.deepEqual(again.scenes, opened.scenes);
@@ -246,7 +246,7 @@ test('o oversampling do equipamento chega ao motor e ao arquivo', () => {
   assert.equal(latency(rig(1)), 0);
 
   const text = presets.save(rig(8));
-  assert.match(text, /^format 4$/m);
+  assert.match(text, /^format 5$/m);
   assert.equal(text.match(/^oversampling 8$/gm)?.length, 3);
   assert.deepEqual(presets.open(text).items.map((item) => item.oversampling), [8, 8]);
   assert.ok(!presets.save(rig()).includes('oversampling'), 'o padrão de 4× não vai para o arquivo');

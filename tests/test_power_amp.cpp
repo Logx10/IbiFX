@@ -13,8 +13,8 @@
 
 // ---------------------------------------------------------------------
 
-// Silêncio continua silêncio — o envelope de sag parte de 0, e com entrada
-// 0 a tanh continua devolvendo 0 não importa o drive efetivo.
+// Silêncio continua silêncio: a fonte parte do repouso, e a tanh de 0 é 0
+// com qualquer tensão.
 void testSilenceStaysSilent()
 {
     std::cout << "silencio continua silencio\n";
@@ -31,10 +31,8 @@ void testSilenceStaysSilent()
     checkClose(buffer[2], 0.0f, "0.0 continua 0.0 (3a amostra)");
 }
 
-// A saída nunca escapa de [-1, +1] — a saída é sempre teto * tanh(...),
-// com o teto entre 0,75 e 1 (o envelope entra limitado a 1 na conta do
-// teto), então o produto nunca passa de ±1 — mesmo com entradas absurdas
-// inflando o envelope.
+// A saída nunca escapa de [-1, +1]: é tensão * tanh(...), com a tensão entre
+// 0,25 e 1 — mesmo com entradas absurdas.
 void testOutputNeverLeavesRange()
 {
     std::cout << "saida nunca sai de [-1, +1]\n";
@@ -54,7 +52,7 @@ void testOutputNeverLeavesRange()
 }
 
 // Com sag 0.0, o drive efetivo é sempre igual ao drive base — o módulo vira
-// um único estágio tanh(drive*x) comum, sem nenhuma influência do envelope.
+// um único estágio tanh(drive*x) comum, sem nenhuma influência da fonte.
 void testZeroSagIsPlainTanh()
 {
     std::cout << "sag 0.0 vira tanh(drive*x) simples\n";
@@ -73,119 +71,101 @@ void testZeroSagIsPlainTanh()
     checkClose(buffer[2], std::tanh(drive * 0.9f), "0.9 bate com tanh(drive*x) puro");
 }
 
-// O CORAÇÃO DO MÓDULO: uma passagem tocada forte deixa a amostra seguinte
-// mais comprimida, mesmo que ela mesma seja fraca — a "memória" do sag.
-// Testado comparando a MESMA nota fraca depois de um trecho alto vs depois
-// de silêncio.
-void testLoudPassageLeavesMemoryOnQuietNote()
+// Uma nota fraca depois de 0,5 s de silêncio ou de som forte, a 1000 Hz.
+float quietNoteAfter(float sag, bool loud)
 {
-    std::cout << "trecho alto deixa memoria (sag) na nota fraca seguinte\n";
+    PowerAmp powerAmp;
+    powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
+    powerAmp.setDrive(1.0f);
+    powerAmp.setSag(sag);
+    powerAmp.prepare(1000.0, 64);
 
-    auto testarDepoisDoHistorico = [](bool historicoAlto) -> float
-    {
-        PowerAmp powerAmp;
-        powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
-        powerAmp.setDrive(1.0f);
-        powerAmp.setSag(1.0f);
-        powerAmp.prepare(1000.0, 64);
+    std::vector<float> history(500, loud ? 0.9f : 0.0f);
+    powerAmp.process(history);
 
-        // 500 amostras a 1000 Hz = 0.5 s — de sobra para o envelope (ataque
-        // de 50 ms) convergir perto do valor sustentado.
-        std::vector<float> historico(500, historicoAlto ? 0.9f : 0.0f);
-        powerAmp.process(historico);
-
-        std::vector<float> notaFraca = {0.05f};
-        powerAmp.process(notaFraca);
-
-        return notaFraca[0];
-    };
-
-    const float depoisDeAlto = testarDepoisDoHistorico(true);
-    const float depoisDeSilencio = testarDepoisDoHistorico(false);
-
-    check(std::fabs(depoisDeAlto) > std::fabs(depoisDeSilencio),
-          "a mesma nota fraca sai mais forte/comprimida depois de um trecho alto");
+    std::vector<float> note = {0.05f};
+    powerAmp.process(note);
+    return note[0];
 }
 
-// Sag maior amplifica esse efeito de memória — o parâmetro faz o que
-// promete.
+// O CORAÇÃO DO MÓDULO: um trecho forte deixa a fonte caída, e a nota fraca
+// seguinte sai mais BAIXA — com menos tensão a válvula amplifica menos.
+void testLoudPassageLeavesMemoryOnQuietNote()
+{
+    std::cout << "trecho alto deixa a fonte caida para a nota fraca seguinte\n";
+    check(quietNoteAfter(1.0f, true) < 0.9f * quietNoteAfter(1.0f, false),
+          "a mesma nota fraca sai mais baixa depois de um trecho alto");
+}
+
 void testHigherSagAmplifiesTheMemoryEffect()
 {
     std::cout << "sag maior amplifica o efeito de memoria\n";
-
-    auto diferencaComSag = [](float sagValue) -> float
-    {
-        auto testarDepoisDoHistorico = [sagValue](bool historicoAlto) -> float
-        {
-            PowerAmp powerAmp;
-            powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
-            powerAmp.setDrive(1.0f);
-            powerAmp.setSag(sagValue);
-            powerAmp.prepare(1000.0, 64);
-
-            std::vector<float> historico(500, historicoAlto ? 0.9f : 0.0f);
-            powerAmp.process(historico);
-
-            std::vector<float> notaFraca = {0.05f};
-            powerAmp.process(notaFraca);
-
-            return notaFraca[0];
-        };
-
-        return testarDepoisDoHistorico(true) - testarDepoisDoHistorico(false);
-    };
-
-    const float diferencaComSagBaixo = diferencaComSag(0.2f);
-    const float diferencaComSagAlto = diferencaComSag(1.0f);
-
-    check(diferencaComSagAlto > diferencaComSagBaixo,
-          "sag 1.0 produz uma diferenca maior que sag 0.2");
+    const auto loss = [](float sag) { return quietNoteAfter(sag, false) - quietNoteAfter(sag, true); };
+    check(loss(1.0f) > loss(0.4f) && loss(0.4f) > 0.0f, "a perda cresce com o knob");
+    checkClose(loss(0.0f), 0.0f, "sag 0 nao tem memoria");
 }
 
-// A SEGUNDA FACE DO SAG: além de apertar o drive, a demanda sustentada
-// AFUNDA O TETO da saída (ver "COMO MODELAMOS ISSO" em PowerAmp.h). Com
-// drive alto o bastante para cravar a tanh no teto, a diferença fica nua:
-// sem sag o teto é ~1, com sag máximo e sinal quente sustentado ele desce
-// para ~0,775 (1 - 0,25 * envelope de ~0,9).
+// O teto é a tensão da fonte. Com drive alto a saída encosta nele, e a
+// diferença fica nua: sem sag, ~1; na posição do Plexi, uns 17% abaixo.
 void testSagDipsTheOutputCeiling()
 {
     std::cout << "sag sustentado afunda o teto da saida\n";
 
-    auto tetoComSag = [](float sagValue) -> float
+    const auto ceiling = [](float sag) -> float
     {
         PowerAmp powerAmp;
-        powerAmp.setOversampling(1);  // curva pura, sem o atraso do filtro
-        powerAmp.setDrive(5.0f);  // bem dentro da saturação: a saída E o teto
-        powerAmp.setSag(sagValue);
+        powerAmp.setOversampling(1);
+        powerAmp.setDrive(5.0f);
+        powerAmp.setSag(sag);
         powerAmp.prepare(1000.0, 64);
-
-        // 500 amostras a 1000 Hz = 0.5 s de sinal quente — de sobra para o
-        // envelope do sag (ataque de 50 ms) convergir.
-        std::vector<float> sustentado(500, 0.9f);
-        powerAmp.process(sustentado);
-
-        return sustentado.back();
+        std::vector<float> sustained(1500, 0.9f);
+        powerAmp.process(sustained);
+        return sustained.back();
     };
 
-    const float semSag = tetoComSag(0.0f);
-    const float comSag = tetoComSag(1.0f);
-
-    check(semSag > 0.95f, "sem sag, o teto fica onde a tanh crava (~1)");
-    check(comSag < 0.85f, "com sag maximo, o teto desceu de verdade");
-    check(comSag > 0.7f, "mas nunca mais que os 25% do kSagDipDepth");
+    check(ceiling(0.0f) > 0.95f, "sem sag, o teto fica onde a tanh crava (~1)");
+    check(std::fabs(ceiling(0.37f) - 0.83f) < 0.02f, "sag 0.37 da a queda de ~17% de um Plexi");
+    check(ceiling(1.0f) > 0.2f && ceiling(1.0f) < 0.6f, "sag 1 exagera sem calar a potencia");
 }
 
-// reset() apaga a memória do envelope — depois dele, uma nota fraca não
+// Sag tira volume, nunca soma, e poupa o ataque: a palhetada sai antes de a
+// fonte ceder. A versão anterior falhava aqui: Sag alto soava mais alto.
+void testSagCompressesInsteadOfAddingVolume()
+{
+    std::cout << "sag comprime a sustentacao e poupa o ataque\n";
+
+    const auto rms = [](const std::vector<float>& signal, std::size_t from, std::size_t to) {
+        double sum = 0.0;
+        for (std::size_t n = from; n < to; ++n) sum += static_cast<double>(signal[n]) * signal[n];
+        return 10.0 * std::log10(sum / static_cast<double>(to - from));
+    };
+    for (const float level : {0.05f, 0.3f, 1.0f})
+    {
+        const auto render = [level](float sag) {
+            PowerAmp powerAmp;
+            powerAmp.setDrive(2.0f);
+            powerAmp.setSag(sag);
+            powerAmp.prepare(48000.0, 128);
+            std::vector<float> signal(48000);
+            for (std::size_t n = 0; n < signal.size(); ++n)
+                signal[n] = level * static_cast<float>(std::sin(6.283185307179586 * 110.0 * n / 48000.0));
+            powerAmp.process(signal);
+            return signal;
+        };
+        const auto dry = render(0.0f), wet = render(1.0f);
+        const double attack = rms(wet, 0, 480) - rms(dry, 0, 480);
+        const double sustain = rms(wet, 24000, 48000) - rms(dry, 24000, 48000);
+        check(attack < 0.01 && sustain < 0.0, "sag nao aumenta o volume");
+        check(attack > sustain, "o ataque perde menos que a sustentacao");
+        if (level == 1.0f) check(sustain < -3.0, "a pleno, sag 1 tira mais de 3 dB da sustentacao");
+    }
+}
+
+// reset() devolve a fonte ao repouso — depois dele, uma nota fraca não
 // deveria carregar nenhum resquício de sinal alto anterior.
 //
-// NÃO comparamos contra tanh(drive*x) calculado à mão: dentro do laço, o
-// envelope é atualizado a partir da AMOSTRA ATUAL antes de ser usado nela
-// mesma (mesma ordem do NoiseGate e do Compressor) — então até a primeira
-// amostra depois de um reset contribui um pouquinho pra si própria, e o
-// resultado não é EXATAMENTE tanh(drive*x) puro. Em vez disso, comparamos
-// contra uma instância nova processando a mesma amostra isolada: as duas
-// partem de m_envelope = 0 de forma idêntica, então devem bater byte a
-// byte — é essa igualdade que prova que reset() realmente zerou tudo.
+// Comparamos contra uma instância nova processando a mesma amostra: as duas
+// partem da fonte em repouso, então devem bater byte a byte.
 void testResetClearsTheSagMemory()
 {
     std::cout << "reset apaga a memoria do sag\n";
@@ -373,6 +353,7 @@ int main()
     testLoudPassageLeavesMemoryOnQuietNote();
     testHigherSagAmplifiesTheMemoryEffect();
     testSagDipsTheOutputCeiling();
+    testSagCompressesInsteadOfAddingVolume();
     testResetClearsTheSagMemory();
     testParameterRoundTrip();
     testEmptyBufferDoesNotCrash();

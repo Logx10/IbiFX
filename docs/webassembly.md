@@ -238,13 +238,15 @@ um controle deslizante por parâmetro, bypass e restauração dos valores.
 
 ### Formato e compatibilidade
 
-Os arquivos novos têm a linha `format 4`, logo depois de `preset`. Um
+Os arquivos novos têm a linha `format 5`, logo depois de `preset`. Um
 arquivo sem essa linha é do formato 1 e passa pelas migrações de
-equipamentos que já existiam. Os formatos 2 a 4 não passam por elas. O
+equipamentos que já existiam. Os formatos 2 a 5 não passam por elas. O
 formato 3 acrescentou a linha `oversampling N` nos módulos que distorcem
 (veja [Oversampling](oversampling.md)). O formato 4 acrescentou `ir2`, a IR
 do segundo microfone de um gabinete (veja
-[Gabinete com dois microfones](dual-mic-cabinet.md)).
+[Gabinete com dois microfones](dual-mic-cabinet.md)). O formato 5 mudou o
+Gain e o Sag dos amps; arquivos até o 4 são convertidos ao abrir (veja
+[Sag e Gain](sag-e-gain.md)).
 Um formato mais novo que o do IbiFX é recusado com o pedido de atualização,
 em vez de abrir pela metade. O loop de efeitos vai na linha do amp, como
 `item amp.brit-800 7 loop 1`. O número final conta os itens seguintes que

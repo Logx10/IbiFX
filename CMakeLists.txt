@@ -216,6 +216,7 @@ add_library(ibifx_core STATIC
     src/AutoPan.cpp
     src/Preamp.cpp
     src/BlackfacePreamp.cpp
+    src/BritPreamp.cpp
     src/IronheartPreamp.cpp
     src/IronheartInputStage.cpp
     src/IronheartTriodeStage.cpp

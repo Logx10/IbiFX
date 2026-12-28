@@ -1,5 +1,5 @@
 preset Numb Sky Lead
-format 4
+format 5
 item stomp.green-siberian 1
 item amp.brit-200 7
 item cab.factory.brit-4x12 1
@@ -18,8 +18,11 @@ param frequency 90
 module Gain 0
 param gain 1.5
 module Preamp 0
-param drive 1
 param interstage 10000
+param drive 1
+param stage2 10
+param stage3 1
+param gain 0.5
 module ToneStack 0
 param bass 0.400000006
 param mid 0.620000005
@@ -29,11 +32,13 @@ module Gain 0
 param gain 2
 module PowerAmp 0
 param drive 0.800000012
-param sag 0.150000006
 param presence 0.400000006
+param sag 0.189999998
+param sagLoad 2.5
+param sagTime 30
 param coupling 5
 module Gain 0
-param gain 2.87400007
+param gain 2.96700001
 module Cabinet 0
 ir irs/Factory/Brit 4x12.wav
 param mix 1

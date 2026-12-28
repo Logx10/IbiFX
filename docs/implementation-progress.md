@@ -853,3 +853,21 @@ Validação: 76/76 no CTest (testes novos de plate, harmônicos, efeitos criativ
 - a lista de presets mostrando "Chime 30 · Limpo";
 - os visores 3D com leituras simuladas;
 - nenhum erro no console.
+
+## 28/12/2026 · Sag e Gain dos amps
+
+- **Sag:** a queda da fonte agora vem da saída da potência e tira volume da sustentação, em vez de somar drive. Cada amp tem queda, tempo e carga próprios (`sagLoad`, `sagTime`).
+- **Gain:** potenciômetro logarítmico entre o primeiro e o segundo estágio. A chave do painel passou de `drive` para `gain`; a arte continua ligada por `visual-bindings.json`.
+- **Presets:** formato 5, com conversão dos anteriores (cenas, loop e rig antigo). Os oito de fábrica gerados foram refeitos em -18 LUFS.
+- O timbre de fábrica mudou no máximo 0,23 dB. Fontes, valores e confiança em [Sag e Gain](sag-e-gain.md).
+
+Validação: 76/76 no CTest, 93 testes Node (92 na rodada comum e o de paridade com o motor nativo) e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Pré próprio no Brit Plexi e no Brit 800
+
+- Novo `BritPreamp`, com os estágios do 1959 e do 2203: bright no Gain, cold clipper no 800, corrente de grade e seguidor de cátodo. Valores, fontes e escolhas em [Pré do Plexi e do 800](pre-plexi-800.md).
+- Os presets antigos dos dois amps são convertidos ao abrir. Brown Phase Rock e Sandman Dual Amp foram refeitos.
+- A distância média de timbre entre os sete amps com EQ separado subiu de 4,8 para cerca de 7 dB no ajuste de fábrica.
+- Custo igual ao do pré anterior: cerca de 1,6% de um núcleo.
+
+Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.

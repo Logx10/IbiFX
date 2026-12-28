@@ -1,5 +1,5 @@
 preset Streets Dotted Eighth
-format 4
+format 5
 item amp.chime-30 8
 item cab.factory.open-1x12 1
 item rack.digital-delay 1
@@ -13,11 +13,12 @@ param frequency 70
 module Gain 0
 param gain 1.60000002
 module Preamp 0
-param drive 0.899999976
 param interstage 12000
 param bias 0.0500000007
-param stage2 0.600000024
+param drive 1
+param stage2 6
 param stage3 0.400000006
+param gain 0.439999998
 module ToneStack 0
 param bass 0.349999994
 param mid 0.5
@@ -27,12 +28,14 @@ module Gain 0
 param gain 4
 module PowerAmp 0
 param drive 2.4000001
-param sag 0.449999988
+param sag 0.219999999
+param sagLoad 4
+param sagTime 20
 param coupling 5
 module LowPass 0
 param frequency 8500
 module Gain 0
-param gain 5.49300003
+param gain 5.58500004
 module Cabinet 0
 ir irs/Factory/Open 1x12.wav
 param mix 1

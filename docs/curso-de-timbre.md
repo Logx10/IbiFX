@@ -51,7 +51,7 @@ O erro mais comum é ganho demais. Ganho alto comprime tudo, apaga a palhetada e
 - **Comece com tudo ao meio-dia** (os knobs apontando para cima). Mexa a partir daí.
 - O EQ do amp **não é um equalizador gráfico**. Bass, Middle e Treble conversam entre si: subir um muda os outros. Por isso vale mexer de ouvido, não por número.
 - **Alto ganho pede Bass contido.** Grave demais antes da distorção vira lama. Se faltar peso, ajuste o grave **depois** (no gabinete ou no Studio EQ).
-- **Sag** imita a fonte do amp cedendo quando você ataca forte: mais Sag, mais "macio" e com mais resposta à palheta. Menos Sag, mais firme e rápido, bom para metal.
+- **Sag** imita a fonte do amp cedendo quando você ataca forte: mais Sag, mais "macio" e com mais resposta à palheta. Menos Sag, mais firme e rápido, bom para metal. Ele não aumenta o volume; para ouvir, toque um acorde forte e deixe soar.
 - **Power Master** é o quanto a parte de potência trabalha (e distorce). **Output** é só o volume final. Se o som está bom mas alto demais, mexa no **Output**.
 - Cada amp tem uma cara:
   - limpos: **American Clean**, **Chime 30** (brilho britânico), **Brit 200**;

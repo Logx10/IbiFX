@@ -1,5 +1,6 @@
 #include "Preamp.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 
@@ -22,6 +23,10 @@ constexpr float kInterStageBoost = 2.0f;
 // grade de 1 MΩ típico dá num ampli real: bem abaixo do Mi grave da
 // guitarra (82 Hz), bloqueia só o DC.
 constexpr float kCouplingHz = 10.0f;
+
+// Curva "audio" do potenciômetro de Gain: 10% da resistência no meio do
+// curso — ver "O POTENCIÔMETRO DE GAIN" no .h.
+constexpr float kTaperBase = 81.0f;
 }
 
 Preamp::Preamp()
@@ -41,8 +46,21 @@ Preamp::Preamp()
     m_parameters.emplace_back("bias", "Bias", 0.0f, 0.3f, 0.0f);
     // Escalas de ganho dos estágios seguintes. Padrão 1 preserva presets
     // antigos; cada receita pode distribuir a saturação pela cascata.
-    m_parameters.emplace_back("stage2", "Stage 2 Gain", 0.1f, 2.0f, 1.0f);
+    // stage2 vai além porque o potenciômetro de Gain atenua logo antes dele.
+    m_parameters.emplace_back("stage2", "Stage 2 Gain", 0.1f, 20.0f, 1.0f);
     m_parameters.emplace_back("stage3", "Stage 3 Gain", 0.1f, 2.0f, 1.0f);
+    // Aberto (1) por padrão: sem a receita usá-lo, a cascata é a de antes.
+    m_parameters.emplace_back("gain", "Gain", 0.0f, 1.0f, 1.0f);
+}
+
+float Preamp::gainTaper(float position)
+{
+    return (std::pow(kTaperBase, std::clamp(position, 0.0f, 1.0f)) - 1.0f) / (kTaperBase - 1.0f);
+}
+
+float Preamp::gainPosition(float attenuation)
+{
+    return std::log1p((kTaperBase - 1.0f) * std::clamp(attenuation, 0.0f, 1.0f)) / std::log(kTaperBase);
 }
 
 void Preamp::setBias(float amount)
@@ -89,12 +107,14 @@ const char* Preamp::name() const
 void Preamp::prepare(double sampleRate, int /*blockSize*/)
 {
     m_smoothedDrive.prepare(sampleRate, kDefaultRampSeconds, m_parameters[0].value());
+    m_smoothedGain.prepare(sampleRate, kDefaultRampSeconds, gainTaper(m_parameters[5].value()));
     m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
 }
 
 void Preamp::reset()
 {
     m_smoothedDrive.snapTo(m_parameters[0].value());
+    m_smoothedGain.snapTo(gainTaper(m_parameters[5].value()));
     m_oversampler.reset();
     m_interstageState.fill(0.0f);
     m_couplingX.fill(0.0f);
@@ -104,6 +124,7 @@ void Preamp::reset()
 void Preamp::process(std::vector<float>& buffer)
 {
     m_smoothedDrive.setTarget(m_parameters[0].value());
+    m_smoothedGain.setTarget(gainTaper(m_parameters[5].value()));
 
     // O filtro roda na taxa em que a cascata roda — F vezes a do motor
     // (ver Oversampler.h). Uma conta por bloco, não por amostra: o corte só muda
@@ -137,9 +158,10 @@ void Preamp::process(std::vector<float>& buffer)
     for (float& sample : buffer)
     {
         const float driveValue = m_smoothedDrive.nextValue();
+        const float secondStage = stage2 * m_smoothedGain.nextValue();
 
         const auto cascade = [this, driveValue, interstageCoefficient,
-                              biasValue, tanhBias, onePlusTanhBias, couplingR, couplingG, stage2, stage3](float stageSignal)
+                              biasValue, tanhBias, onePlusTanhBias, couplingR, couplingG, secondStage, stage3](float stageSignal)
         {
             for (int stage = 0; stage < kStageCount; ++stage)
             {
@@ -147,7 +169,7 @@ void Preamp::process(std::vector<float>& buffer)
                 // Com bias 0 isto é exatamente tanh(drive*x), como sempre
                 // foi. A renormalização garante a faixa [-1, +1] da saída
                 // sem precisar de nada depois dela.
-                const float stageGain = stage == 0 ? 1.0f : (stage == 1 ? stage2 : stage3);
+                const float stageGain = stage == 0 ? 1.0f : (stage == 1 ? secondStage : stage3);
                 stageSignal = (std::tanh(driveValue * stageGain * stageSignal + biasValue) - tanhBias) / onePlusTanhBias;
 
                 // Reexpande antes do PRÓXIMO estágio, exceto depois do último —

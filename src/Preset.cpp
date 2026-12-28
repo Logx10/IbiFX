@@ -12,6 +12,7 @@
 
 #include "AsymmetricClipper.h"
 #include "BlackfacePreamp.h"
+#include "BritPreamp.h"
 #include "Cabinet.h"
 #include "Chorus.h"
 #include "PitchShifter.h"
@@ -111,6 +112,7 @@ std::unique_ptr<AudioModule> createModule(const std::string& type)
     if (type == "Merge") return std::make_unique<ParallelMarker>(ParallelMarker::Kind::Merge);
     if (type == "Preamp") return std::make_unique<Preamp>();
     if (type == "BlackfacePreamp") return std::make_unique<BlackfacePreamp>();
+    if (type == "BritPreamp") return std::make_unique<BritPreamp>();
     if (type == "IronheartPreamp") return std::make_unique<IronheartPreamp>();
     if (type == "IronheartMaster") return std::make_unique<IronheartMaster>();
     if (type == "ToneStack") return std::make_unique<ToneStack>();

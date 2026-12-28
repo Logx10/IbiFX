@@ -178,7 +178,7 @@ test('a arte da Série 05 cobre cada controle do motor, e o Channel Strip mede a
     assert.ok(model, visual.id);
     assert.equal(visual.controls.length, model.controls.length, visual.id);
     for (const control of model.controls) {
-      const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === control.key);
+      const piece = visual.controls.find((entry) => `${entry.module}:${entry.id}` === (aliases[visual.id]?.[control.key] ?? control.key));
       assert.ok(piece, `${visual.id}/${control.key} sem peça visual`);
       assert.equal(piece.label, control.label, `${visual.id}/${control.key}`);
       assert.ok(Math.abs(piece.min - control.min) < 1e-5 && Math.abs(piece.max - control.max) < 1e-5, `${visual.id}/${control.key} faixa`);

@@ -460,8 +460,8 @@ void testFormatVersions()
     original.name = "Atual";
     original.modules.push_back({"Gain", false, {{"gain", 2.0f}}, {}});
     const std::string text = preset::serialize(original);
-    check(text.find("format 4\n") == text.find('\n') + 1, "format 4 logo depois do nome");
-    check(preset::deserialize(text).sourceFormat == 4, "arquivo atual lido como formato 4");
+    check(text.find("format 5\n") == text.find('\n') + 1, "format 5 logo depois do nome");
+    check(preset::deserialize(text).sourceFormat == 5, "arquivo atual lido como formato 5");
     check(preset::deserialize("preset Antigo\nmodule Gain 0\nparam gain 2\n").sourceFormat == 1,
           "sem a linha, formato 1");
 
@@ -471,13 +471,13 @@ void testFormatVersions()
     check(preset::deserialize("preset A\n" + boost).modules[0].type == "CleanBoost", "formato 1 migra o boost antigo");
     check(preset::deserialize("preset A\nformat 2\n" + boost).modules[0].type == "Gain", "formato 2 nao migra");
 
-    for (const std::string bad : {"format 5\n", "format 0\n", "format x\n", "format 2\nformat 2\n", "format 2 extra\n"})
+    for (const std::string bad : {"format 6\n", "format 0\n", "format x\n", "format 2\nformat 2\n", "format 2 extra\n"})
     {
         std::string message;
         try { preset::deserialize("preset A\n" + bad); }
         catch (const std::runtime_error& error) { message = error.what(); }
         check(!message.empty(), "recusa '" + bad.substr(0, bad.size() - 1) + "'");
-        if (bad == "format 5\n") check(message.find("atualize o IbiFX") != std::string::npos, "formato futuro pede atualizacao");
+        if (bad == "format 6\n") check(message.find("atualize o IbiFX") != std::string::npos, "formato futuro pede atualizacao");
     }
 }
 
@@ -486,7 +486,7 @@ void testLoopItemsRoundTrip()
 {
     std::cout << "loop de efeitos no arquivo\n";
 
-    const std::string text = "preset Loop\nformat 4\nitem amp.brit-800 7 loop 2\nitem rack.digital-delay 1\n"
+    const std::string text = "preset Loop\nformat 5\nitem amp.brit-800 7 loop 2\nitem rack.digital-delay 1\n"
                              "item stomp.clean-boost 1\nitem cab.factory.brit-4x12 1\n";
     const Preset loaded = preset::deserialize(text);
     check(loaded.chainItems.size() == 4 && loaded.chainItems[0].loopItems == 2

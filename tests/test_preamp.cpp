@@ -356,6 +356,33 @@ void testIndependentStageDrive()
     checkClose(normal.findParameter("stage3")->value(), 1.0f, "estagio 3 preserva ganho legado por padrao");
 }
 
+// O potenciômetro: aberto não muda nada, fechado cala, e as duas funções da
+// curva são inversas uma da outra.
+void testGainPotentiometer()
+{
+    std::cout << "potenciometro de Gain\n";
+    const auto level = [](float gain) {
+        Preamp preamp;
+        preamp.findParameter("stage2")->setValue(10.0f);
+        if (gain >= 0.0f) preamp.findParameter("gain")->setValue(gain);
+        preamp.prepare(48000.0, 128);
+        preamp.reset();
+        std::vector<float> signal(9600);
+        for (std::size_t n = 0; n < signal.size(); ++n)
+            signal[n] = 0.0001f * static_cast<float>(std::sin(6.283185307179586 * 220.0 * n / 48000.0));
+        preamp.process(signal);
+        double sum = 0.0;
+        for (std::size_t n = 4800; n < signal.size(); ++n) sum += static_cast<double>(signal[n]) * signal[n];
+        return std::sqrt(sum / 4800.0);
+    };
+    check(level(1.0f) == level(-1.0f), "aberto, e a cascata de sempre");
+    check(level(0.0f) == 0.0, "fechado, o pre fica mudo");
+    check(std::fabs(20.0 * std::log10(level(1.0f) / level(0.5f)) - 20.0) < 0.1, "a metade de cima vale 20 dB");
+    checkClose(Preamp::gainTaper(0.5f), 0.1f, "10% no meio do curso");
+    for (const float position : {0.0f, 0.2f, 0.5f, 0.9f, 1.0f})
+        check(std::fabs(Preamp::gainPosition(Preamp::gainTaper(position)) - position) < 1e-5f, "ida e volta da curva");
+}
+
 int main()
 {
     std::cout << "\n=== testes do Preamp ===\n\n";
@@ -375,6 +402,8 @@ int main()
     testBiasMakesHalfCyclesAsymmetric();
     testOutputStaysInRangeWithMaxBias();
     testIndependentStageDrive();
+
+    testGainPotentiometer();
 
     return reportResults();
 }

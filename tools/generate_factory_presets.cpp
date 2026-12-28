@@ -182,7 +182,7 @@ int main()
     set(texas, "amp.american-clean", 0, "bass", 0.45f);
     set(texas, "amp.american-clean", 0, "mid", 0.55f);
     set(texas, "amp.american-clean", 0, "treble", 0.62f);
-    set(texas, "amp.american-clean", 2, "sag", 0.25f);
+    set(texas, "amp.american-clean", 2, "sag", 0.36f);
     set(texas, "stomp.spring-room", 0, "decay", 0.40f);
     set(texas, "stomp.spring-room", 0, "mix", 0.16f);
     eq(texas, "lowCut", 75.0f);
@@ -233,7 +233,7 @@ int main()
                                             "Streets Dotted Eighth");
     // O combo de 30 W com Top Boost do original: Treble alto, Bass contido,
     // o Cut deixando passar o brilho e a potência no limite da quebra.
-    set(streets, "amp.chime-30", 2, "drive", 0.9f);
+    set(streets, "amp.chime-30", 2, "gain", 0.44f);
     set(streets, "amp.chime-30", 3, "bass", 0.35f);
     set(streets, "amp.chime-30", 3, "treble", 0.72f);
     set(streets, "amp.chime-30", 6, "frequency", 8500.0f);
@@ -263,13 +263,13 @@ int main()
     set(brown, "stomp.analog-echo", 0, "time", 0.29f);
     set(brown, "stomp.analog-echo", 0, "feedback", 0.22f);
     set(brown, "stomp.analog-echo", 0, "mix", 0.14f);
-    set(brown, "amp.brit-plexi", 1, "gain", 1.6f);
-    set(brown, "amp.brit-plexi", 2, "drive", 2.3f);
+    set(brown, "amp.brit-plexi", 1, "gain", 2.1f);
+    set(brown, "amp.brit-plexi", 2, "gain", 0.87f);
     set(brown, "amp.brit-plexi", 3, "bass", 0.50f);
     set(brown, "amp.brit-plexi", 3, "mid", 0.70f);
     set(brown, "amp.brit-plexi", 3, "treble", 0.60f);
     set(brown, "amp.brit-plexi", 5, "drive", 1.80f);
-    set(brown, "amp.brit-plexi", 5, "sag", 0.65f);
+    set(brown, "amp.brit-plexi", 5, "sag", 0.56f);
     set(brown, "rack.room", 0, "decay", 0.55f);
     set(brown, "rack.room", 0, "mix", 0.15f);
     eq(brown, "lowCut", 85.0f);
@@ -288,7 +288,7 @@ int main()
                                             "Puppets Thrash Rhythm");
     set(puppets, "stomp.gate", 0, "threshold", 0.012f);
     set(puppets, "stomp.gate", 0, "release", 0.08f);
-    set(puppets, "amp.modern-hi-gain", 2, "drive", 2.6f);
+    set(puppets, "amp.modern-hi-gain", 2, "gain", 0.55f);
     set(puppets, "amp.modern-hi-gain", 3, "bass", 0.55f);
     set(puppets, "amp.modern-hi-gain", 3, "mid", 0.42f);
     set(puppets, "amp.modern-hi-gain", 3, "treble", 0.62f);
@@ -343,10 +343,10 @@ int main()
     set(sandman, "route.split", 0, "level", 0.75f);
     set(sandman, "route.branch", 0, "pan", 0.35f);
     set(sandman, "route.branch", 0, "level", 0.75f);
-    set(sandman, "amp.modern-hi-gain", 2, "drive", 2.3f);
+    set(sandman, "amp.modern-hi-gain", 2, "gain", 0.47f);
     set(sandman, "amp.modern-hi-gain", 3, "mid", 0.30f);
     set(sandman, "amp.modern-hi-gain", 3, "bass", 0.60f);
-    set(sandman, "amp.brit-800", 2, "drive", 2.4f);
+    set(sandman, "amp.brit-800", 2, "gain", 0.65f);
     set(sandman, "amp.brit-800", 3, "mid", 0.70f);
     set(sandman, "amp.brit-800", 3, "bass", 0.45f);
     set(sandman, "rack.room", 0, "mix", 0.06f);

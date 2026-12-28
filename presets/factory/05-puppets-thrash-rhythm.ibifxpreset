@@ -1,5 +1,5 @@
 preset Puppets Thrash Rhythm
-format 4
+format 5
 item stomp.gate 1
 item amp.modern-hi-gain 7
 item cab.factory.brit-4x12 1
@@ -15,11 +15,12 @@ param frequency 140
 module Gain 0
 param gain 1.20000005
 module Preamp 0
-param drive 2.5999999
 param interstage 6500
 param bias 0.0500000007
-param stage2 0.949999988
+param drive 2.4000001
+param stage2 9.5
 param stage3 0.899999976
+param gain 0.550000012
 module ToneStack 0
 param bass 0.550000012
 param mid 0.419999987
@@ -29,10 +30,12 @@ module Gain 0
 param gain 1.20000005
 module PowerAmp 0
 param drive 1.20000005
-param sag 0.200000003
+param sag 0.219999999
+param sagLoad 2.20000005
+param sagTime 28
 param coupling 5
 module Gain 0
-param gain 0.240999997
+param gain 0.261999995
 module Cabinet 0
 ir irs/Factory/Brit 4x12.wav
 param mix 1

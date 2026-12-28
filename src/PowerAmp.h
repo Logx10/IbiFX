@@ -24,50 +24,48 @@
 // comprime a MÚSICA, não a amostra.
 //
 // COMO MODELAMOS ISSO
-// Um envelope de nível (mesmo tipo de filtro de um polo do NoiseGate e do
-// Compressor, ver OnePole.h) acompanha o volume RECENTE do sinal — não o
-// instantâneo. Esse envelope age em DUAS frentes, porque a queda de tensão
-// real também age em duas:
+// "supply" é a tensão da fonte, 1 em repouso. A corrente que a potência
+// entrega a puxa para baixo, e ela age em duas frentes:
 //
-// 1. Aumenta o "drive" efetivo da curva: quanto mais alto o volume
-//    sustentado ultimamente, mais fácil a próxima amostra satura.
+//        teto   = supply                  (menos tensão, menos excursão)
+//        ganho  = drive * sqrt(supply)    (a válvula também amplifica menos)
+//        saída  = supply * tanh(drive * entrada / sqrt(supply))
 //
-//        driveEfetivo = drive * (1 + sag * envelope)
+// A raiz vem da lei de 3/2 da válvula: a transcondutância cai mais devagar
+// que a tensão. O resultado é o que se ouve num amp de verdade: a palhetada
+// sai inteira, a sustentação afunda, e uma nota fraca logo depois de um
+// acorde forte sai mais baixa e volta aos poucos. Sag NÃO aumenta volume.
+// (A versão anterior aumentava o drive com o envelope da entrada, o que
+// vencia a queda do teto e deixava o som mais alto.)
 //
-// 2. ABAIXA O TETO da saída: menos tensão na fonte é, literalmente, menos
-//    excursão disponível no estágio de saída. O teto cai até 25%
-//    (kSagDipDepth no .cpp) com sag e envelope no máximo:
+// DOIS CAPACITORES
+// A fonte tem um reservatório que esvazia e enche em algumas dezenas de ms
+// (parâmetro "sagTime": ~25 ms num Plexi, 72 ms medidos num Bassman) e um
+// nó filtrado mais lento (telas e pré, 120 ms). A tensão usada é a média
+// dos dois: o rápido dá o aperto depois da palhetada, o lento dá a
+// respiração entre um acorde e outro.
 //
-//        teto = 1 - kSagDipDepth * sag * min(envelope, 1)
-//        saída = teto * tanh(driveEfetivo * entrada / teto)
+// QUANTO CAI
 //
-//    A divisão por teto DENTRO da tanh mantém o ganho de sinal pequeno
-//    igual a driveEfetivo (a derivada em 0 não muda) — só o teto desce.
-//    É essa queda momentânea de teto, que se recupera quando a demanda
-//    passa, que produz a sensação de "espremer e voltar" ("squish") de um
-//    power amp valvulado de verdade — o drive sozinho comprimia, mas não
-//    afundava.
+//        queda = 75% * sag^1,5 * demanda
 //
-// sag = 0 desliga o efeito inteiramente (driveEfetivo = drive, teto = 1 —
-// vira um único estágio de saturação comum, sem memória nenhuma).
+// Os amps que lembramos cedem de 5% a 20%, o que cabe na metade de baixo do
+// knob; a potência 1,5 dá resolução ali. Cada receita usa a posição que dá a
+// queda do circuito dela. Dali para cima é exagero de propósito, para quem
+// quer ouvir o amp ofegar.
 //
-// TEMPOS BEM MAIS LENTOS QUE OS DE UM NoiseGate OU Compressor
-// O envelope de sag usa ataque de 50 ms e release de 300 ms — de propósito
-// muito mais lentos que os do NoiseGate (2 ms) ou do detector de nível do
-// Compressor (ajustável, mas tipicamente dezenas de ms). Um gate ou um
-// compressor reagem à ENVOLTÓRIA de uma nota individual; o sag reage ao
-// comportamento recente da música — uma aproximação da inércia
-// térmica/elétrica de uma fonte de alimentação de verdade do que da
-// dinâmica de uma única nota. Não são ajustáveis ainda: são constantes
-// estruturais do efeito, não controles que o músico giraria.
+// SAG LOAD (parâmetro "sagLoad", fora do painel)
+// Cada receita trabalha a potência num nível diferente. sagLoad diz quanta
+// corrente aquela saída representa, para um acorde forte exigir a fonte por
+// inteiro em qualquer amp.
+//
+// sag = 0 desliga o efeito inteiramente (supply = 1): vira um único estágio
+// de saturação comum, sem memória nenhuma.
 //
 // LIMITES DA CURVA
-// A saída final é sempre teto * tanh(...), com |tanh| < 1 e teto entre
-// 0,75 e 1 (o envelope entra na conta do teto limitado a 1, então o teto
-// nunca desce além de kSagDipDepth) — o produto fica sempre dentro de
-// [-teto, +teto], que está dentro de [-1, +1]. O FIR de oversampling e o
-// acoplamento opcional depois da curva podem ter overshoot em transientes;
-// o limiter final continua sendo responsável pelo teto da cadeia.
+// A saída da curva é supply * tanh(...), sempre dentro de [-1, +1]. O FIR
+// de oversampling e o acoplamento opcional depois dela podem ter overshoot
+// em transientes; o limiter final continua responsável pelo teto da cadeia.
 //
 // CONTROLES E ACOPLAMENTO FINAL
 // Drive, Sag e Presence caminham em rampas de 20 ms após prepare(), para
@@ -93,9 +91,7 @@ public:
     void setDrive(float newDrive);
     float drive() const;
 
-    // Quanto o volume sustentado recente empurra o drive efetivo pra cima.
-    // 0 = sem efeito de sag. 1 = o volume máximo recente pode dobrar o
-    // drive efetivo.
+    // Quanto a fonte cede sob demanda. 0 = fonte ideal, sem sag.
     void setSag(float amount);
     float sag() const;
 
@@ -113,10 +109,10 @@ public:
 private:
     double m_sampleRate = 44100.0;
 
-    // Nível recente do sinal, em amplitude — não a amostra atual. Escrito e
-    // lido só dentro do process(), caminha suavemente pelo mesmo motivo do
-    // gain do NoiseGate.
-    float m_envelope = 0.0f;
+    // Demanda recente de corrente nos dois capacitores da fonte, de 0
+    // (repouso) a 1 (potência a pleno). Só o process() lê e escreve.
+    float m_reservoirDemand = 0.0f;
+    float m_screenDemand = 0.0f;
 
     // O grave do sinal (passa-baixa de um polo); sinal - isto = o agudo que
     // o presence realça.
