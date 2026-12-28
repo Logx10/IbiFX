@@ -7,15 +7,14 @@
 namespace
 {
 float bounded(float x) { return std::isfinite(x) ? std::clamp(x, 0.0f, 1.0f) : 0.0f; }
-struct Volume { double load, transfer; };
-Volume volume(float position)
+IronheartOutputStage::Volume volume(float position)
 {
     // VR5/VR8 1M log; cursor carrega R52/R84 680k até terra virtual.
-    const double ratio = (std::pow(81.0, bounded(position)) - 1.0) / 80.0;
+    const double ratio = (std::pow(81.0, position) - 1.0) / 80.0;
     const double top = 1e6 * (1.0 - ratio), bottom = 1e6 * ratio;
     const double parallel = bottom * 680e3 / (bottom + 680e3);
     const double total = top + parallel;
-    return {1.0 / total, parallel / total * 330e3 / 680e3};
+    return {position, 1.0 / total, parallel / total * 330e3 / 680e3};
 }
 }
 
@@ -55,7 +54,12 @@ void IronheartOutputStage::reset() noexcept
 
 IronheartOutputStage::Loads IronheartOutputStage::beginSample() noexcept
 {
-    const auto lead = volume(m_lead.nextValue()), rhythm = volume(m_rhythm.nextValue());
+    // A curva do botão só é refeita quando ele anda.
+    const float leadPosition = bounded(m_lead.nextValue()), rhythmPosition = bounded(m_rhythm.nextValue());
+    if (leadPosition != m_leadVolume.position) m_leadVolume = volume(leadPosition);
+    if (rhythmPosition != m_rhythmVolume.position) m_rhythmVolume = volume(rhythmPosition);
+    const Volume& lead = m_leadVolume;
+    const Volume& rhythm = m_rhythmVolume;
     const double clean = bounded(m_clean.nextValue());
     m_leadTransfer = lead.transfer;
     // Em Clean, Q3 abre o cursor de VR8 e Q1 fecha o ramo R5+R22.

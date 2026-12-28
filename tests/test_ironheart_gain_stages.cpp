@@ -173,6 +173,24 @@ void testDynamicKCL()
     }
 }
 
+// Com ganho alto, V2A entra e sai do corte a cada ciclo. Uma amostra sem
+// solução repete a anterior e soa como estalo; o solver antigo deixava
+// passar uma em cada seis neste sinal.
+void testCutoffNeverFreezes()
+{
+    IronheartGainStages stages;
+    stages.prepare(192000, false);
+    int frozen = 0;
+    for (int n = 0; n < 60000; ++n)
+    {
+        const double t = n / 192000.0;
+        stages.processSample(12.0 * (std::sin(2 * kPi * 1000 * t) + 0.5 * std::sin(2 * kPi * 1498 * t)));
+        frozen += !stages.v1b().operatingPoint().converged || !stages.v2a().operatingPoint().converged
+            || !stages.v2b().operatingPoint().converged;
+    }
+    check(frozen == 0, "corte nao congela amostras: " + std::to_string(frozen));
+}
+
 void testLimits()
 {
     IronheartGainStages stages;
@@ -200,6 +218,6 @@ void testLimits()
 
 int main()
 {
-    testBias(); testResponse(); testDynamicKCL(); testLimits();
+    testBias(); testResponse(); testDynamicKCL(); testCutoffNeverFreezes(); testLimits();
     return reportResults();
 }

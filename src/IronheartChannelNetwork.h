@@ -32,10 +32,11 @@ private:
     struct Capacitor
     {
         int from = Ground, to = Ground;
-        double conductance = 0.0, seriesResistance = 0.0;
-        double history = 0.0;
-        double admittance() const noexcept;
-        double source() const noexcept;
+        double conductance = 0.0, seriesResistance = 0.0, history = 0.0;
+        // 1 / (1 + G R), calculado junto com a matriz.
+        double scale = 1.0;
+        double admittance() const noexcept { return conductance * scale; }
+        double source() const noexcept { return history * scale; }
     };
     void updateMatrix(double lead, double rhythm, double clean) noexcept;
     void stamp(int from, int to, double conductance) noexcept;
@@ -44,7 +45,7 @@ private:
     Channel m_channel = Channel::Clean;
     SmoothedValue m_lead, m_rhythm, m_clean;
     std::array<Capacitor, 5> m_caps{};
-    Matrix m_matrix{}, m_factor{};
+    Matrix m_matrix{}, m_factor{};  // a diagonal de m_factor guarda o inverso
     Vector m_plateCoupling{}, m_response{}, m_offset{};
     double m_portConductance = 0.0;
     double m_lastLead = -1.0, m_lastRhythm = -1.0, m_lastClean = -1.0;

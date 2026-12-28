@@ -31,15 +31,17 @@ private:
     {
         int from = Ground, to = Ground;
         double conductance = 0.0, seriesResistance = 0.0, history = 0.0;
-        double admittance() const noexcept;
-        double source() const noexcept;
+        // 1 / (1 + G R), calculado junto com a matriz.
+        double scale = 1.0;
+        double admittance() const noexcept { return conductance * scale; }
+        double source() const noexcept { return history * scale; }
     };
     void updateMatrix(double bass, double mid, double treble) noexcept;
     void stamp(int a, int b, double g) noexcept;
     Vector solve(const Vector& rhs) const noexcept;
     SmoothedValue m_bass, m_mid, m_treble;
     std::array<Capacitor, 7> m_caps{};
-    Matrix m_matrix{}, m_factor{};
+    Matrix m_matrix{}, m_factor{};  // a diagonal de m_factor guarda o inverso
     Vector m_coupling{}, m_response{}, m_offset{};
     double m_portG = 0.0;
     double m_outputLoad = 1.0 / 1e6;

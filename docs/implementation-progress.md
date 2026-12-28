@@ -880,3 +880,11 @@ Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Numb Sky Lead, Streets Dotted Eighth e Teen Spirit Grunge refeitos.
 
 Validação: 77/77 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan no teste do pré e `tsc`. Falta a audição com guitarra.
+
+## 28/12/2026 · Ironheart mais leve e sem estalos em ganho alto
+
+- O Ironheart 120 caiu de 26,9% para 11,3% de um núcleo, e o American Clean de 6,7% para 3,2% (48 kHz, 4×, blocos de 128). O circuito é o mesmo: a curva das válvulas passou para tabela, e divisões e curvas de botão deixaram de ser refeitas a cada amostra.
+- Defeito corrigido: com ganho alto, o solver às vezes não aceitava corrente zero no corte da válvula e repetia a amostra anterior. Num sinal forte de teste, isso atingia 9.443 de 60 mil amostras em V2A. Agora são zero, com teste em `test_ironheart_gain_stages`.
+- Conferência contra bisseção pura com a fórmula exata, em 40 trechos (três canais, ganhos, Boost, botões girando e troca de canal): diferença de até −132 dB do pico. A versão anterior chegava a −13 dB em amostras isoladas.
+
+Validação: 77/77 no CTest, 97/97 testes Node, ASan+UBSan em cinco testes do Ironheart e `tsc`. Falta a audição com guitarra.
