@@ -360,6 +360,10 @@ void LiveEngine::processBlock(float* output,
     // em m_monoBuffer — inclusive para o afinador, o reamp e o medidor.
     m_diLooper.process(m_monoBuffer.data(), frames);
 
+    // A pista da guitarra grava esta mesma entrada ou, com a música tocando, a
+    // troca pela tomada escolhida.
+    m_practiceSession.processInput(m_monoBuffer.data(), frames, chain().latencySamples());
+
     float entrada = 0.0f;
     for (std::size_t frame = 0; frame < frames; ++frame)
     {

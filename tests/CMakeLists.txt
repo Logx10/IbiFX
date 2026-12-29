@@ -231,6 +231,15 @@ add_executable(test_jubilee_preamp
 target_compile_options(test_jubilee_preamp PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_jubilee_preamp PRIVATE ibifx_core)
 
+# O plugin CLAP inteiro, com um host mínimo no lugar do DAW. As fontes entram
+# direto no teste (sem a janela), para os sanitizers verem os dois lados.
+add_executable(test_clap_plugin test_clap_plugin.cpp ../src/clap/IbiFXGuitarClap.cpp ../src/clap/IbiFXPlugin.cpp)
+target_include_directories(test_clap_plugin PRIVATE ../src/clap)
+target_include_directories(test_clap_plugin SYSTEM PRIVATE "${clap_sdk_SOURCE_DIR}/include")
+target_compile_options(test_clap_plugin PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_clap_plugin PRIVATE ibifx_native_host)
+target_compile_definitions(test_clap_plugin PRIVATE IBIFX_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
 add_executable(test_ironheart test_ironheart.cpp)
 target_compile_options(test_ironheart PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_ironheart PRIVATE ibifx_core)
@@ -545,6 +554,13 @@ add_executable(test_practice_session
 target_compile_options(test_practice_session PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_practice_session PRIVATE ibifx_core)
 
+add_executable(test_guitar_lane
+    test_guitar_lane.cpp
+)
+
+target_compile_options(test_guitar_lane PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_guitar_lane PRIVATE ibifx_core Threads::Threads)
+
 add_executable(test_gear_library
     test_gear_library.cpp
 )
@@ -658,5 +674,7 @@ add_test(NAME backing_track_player COMMAND test_backing_track_player)
 add_test(NAME recorder COMMAND test_recorder)
 add_test(NAME reamp_recorder COMMAND test_reamp_recorder)
 add_test(NAME practice_session COMMAND test_practice_session)
+add_test(NAME guitar_lane COMMAND test_guitar_lane)
+add_test(NAME clap_plugin COMMAND test_clap_plugin)
 add_test(NAME gear_library COMMAND test_gear_library)
 add_test(NAME chain_args COMMAND test_chain_args)

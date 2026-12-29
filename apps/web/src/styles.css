@@ -129,6 +129,29 @@ meter::-moz-meter-bar { background: #9dbe73; }
 .practice-timeline { position: relative; height: 84px; overflow: hidden; touch-action: none; border-radius: 4px; background: #101214; border: 1px solid #3c3b39; cursor: pointer; }
 .practice-timeline canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .practice-timeline[data-empty='true'] { cursor: default; opacity: .5; }
+.practice-guitar-lane { height: 46px; margin-top: -6px; }
+.practice-guitar-lane[data-muted='true'] canvas { opacity: .4; }
+.practice-piece { position: absolute; top: 0; bottom: 0; pointer-events: none; border-inline: 1px solid #b9d8cb; background: #8fb3a514; }
+.practice-piece[data-selected='true'] { background: #8fb3a540; box-shadow: inset 0 0 0 1px #d8efe5; }
+.practice-piece i { position: absolute; left: 4px; top: 2px; font: 600 10px/1 system-ui, sans-serif; color: #d8efe5; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.practice-taking { position: absolute; top: 0; bottom: 0; pointer-events: none; background: #8c2f2488; border-right: 2px solid #ef9e8d; }
+.practice-lane-hint { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #aaa495; font-size: 12px; }
+.practice-guitar { order: 3; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: #b5ae9f; }
+.practice-edit { display: flex; gap: 4px; }
+.practice-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 24px; margin-top: 10px; padding: 10px 12px; border: 1px solid #4c4b47; border-radius: 4px; background: #141516; }
+.practice-keys h3 { margin: 0 0 6px; font-size: 13px; color: var(--gold); }
+.practice-keys dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 0; }
+.practice-keys dt { color: #f0eada; font-weight: 600; white-space: nowrap; }
+.practice-keys dd { margin: 0; color: #b5ae9f; }
+.practice-panel header .practice-keys-button { margin-left: auto; font-size: 13px; }
+.practice-takes { display: flex; flex-wrap: wrap; gap: 4px; }
+.practice-takes button { min-width: 32px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.practice-offset { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.practice-offset input { width: 120px; accent-color: var(--gold); }
+.practice-offset output { min-width: 48px; font-variant-numeric: tabular-nums; }
+.practice-export { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.practice-export > span { margin-right: 6px; font-variant-numeric: tabular-nums; }
+.practice-export-error { color: #ef9e8d; }
 .practice-loop { position: absolute; top: 0; bottom: 0; pointer-events: none; background: #c7b08a33; border-inline: 2px solid #c7b08a77; }
 .practice-loop[data-enabled='true'] { background: #c7b08a55; border-color: var(--gold); }
 .practice-mark { position: absolute; top: 2px; margin-left: -6px; font-size: 11px; color: var(--gold); }

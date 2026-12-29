@@ -314,8 +314,13 @@ WavFile read(const std::string& path)
     }
 }
 
-std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither)
+std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither, int bits)
 {
+    if (bits != 16 && bits != 24)
+    {
+        throw std::invalid_argument("so grava wav de 16 ou 24 bits");
+    }
+
     if (file.channels.empty())
     {
         throw std::runtime_error("nao ha canais para gravar");
@@ -337,7 +342,8 @@ std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither)
     }
 
     const std::uint16_t channelCount = static_cast<std::uint16_t>(file.channels.size());
-    const std::uint16_t bitsPerSample = 16;
+    const auto bitsPerSample = static_cast<std::uint16_t>(bits);
+    const float fullScale = bits == 24 ? 8388607.0f : 32767.0f;
     const std::uint16_t blockAlign = static_cast<std::uint16_t>(channelCount * bitsPerSample / 8);
     const std::uint32_t sampleRate = static_cast<std::uint32_t>(std::lround(file.sampleRate));
     const std::uint32_t byteRate = sampleRate * blockAlign;
@@ -378,31 +384,33 @@ std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither)
             if (!std::isfinite(sample)) sample = 0.0f;
             // Dither TPDF: soma de dois ruídos uniformes de ±0,5 LSB. Silêncio
             // digital continua silêncio, como no SoundCraft.
-            if (dither && sample != 0.0f) sample += (uniform() + uniform()) / 32767.0f;
+            if (dither && sample != 0.0f) sample += (uniform() + uniform()) / fullScale;
 
             // O formato inteiro não representa valores fora de [-1, +1].
             // Deixar transbordar daria a volta no complemento de dois e
             // produziria estalo violento, então limitamos na borda.
             const float clamped = std::clamp(sample, -1.0f, 1.0f);
 
-            // 32767 e não 32768: é o maior positivo representável em 16 bits.
-            const std::int16_t value = static_cast<std::int16_t>(std::lround(clamped * 32767.0f));
+            // 32767 e não 32768: é o maior positivo representável em 16 bits
+            // (e 8388607 em 24).
+            const auto value = static_cast<std::uint32_t>(std::lround(clamped * fullScale));
 
-            appendU16(out, static_cast<std::uint16_t>(value));
+            appendU16(out, static_cast<std::uint16_t>(value & 0xFFFF));
+            if (bits == 24) out.push_back(static_cast<unsigned char>((value >> 16) & 0xFF));
         }
     }
 
     return out;
 }
 
-void write(const std::string& path, const WavFile& file, bool dither)
+void write(const std::string& path, const WavFile& file, bool dither, int bits)
 {
     // writeToMemory() pode lançar por causa dos DADOS (canais vazios, de
     // tamanhos diferentes, sample rate inválido) — nada disso tem relação
     // com o caminho, então a mensagem dela já basta sem precisar
     // adicionar contexto aqui, diferente do que read() faz para os erros
     // de formato de readFromMemory().
-    const std::vector<unsigned char> bytes = writeToMemory(file, dither);
+    const std::vector<unsigned char> bytes = writeToMemory(file, dither, bits);
 
     std::ofstream stream(path, std::ios::binary | std::ios::trunc);
 

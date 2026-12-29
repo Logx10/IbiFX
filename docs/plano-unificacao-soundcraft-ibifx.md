@@ -1,5 +1,9 @@
 # SoundCraft + IbiFX: um fluxo de guitarra em um app
 
+> **Situação em 29/12/2026:** o plugin `com.ibifx.studio` cobre o marco 2 e a janela do marco 3 no
+> macOS, além da taxa e do tamanho de bloco livres do marco 5. Ainda não foi aberto no SoundCraft.
+> O texto abaixo é o plano original. Ver [Plugin CLAP](plugin-clap.md).
+
 ## Resultado desejado
 
 O SoundCraft é a aplicação principal. Em uma pista de guitarra, o usuário abre

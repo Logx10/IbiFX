@@ -108,11 +108,14 @@ WavFile read(const std::string& path);
 // (um chiado "granulado" que acompanha o sinal); com ele, vira um chiado
 // constante a −96 dBFS, que o ouvido ignora. Gravações usam; ferramentas
 // e testes que comparam bytes exatos, não.
-std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither = false);
+//
+// bits: 16 ou 24. A guitarra seca que vai passar por muito ganho usa 24: o
+// chiado do arredondamento fica 48 dB mais baixo.
+std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither = false, int bits = 16);
 
-// Escreve um .wav PCM de 16 bits no disco. Atalho para writeToMemory()
+// Escreve um .wav PCM no disco. Atalho para writeToMemory()
 // mais a escrita do arquivo.
-void write(const std::string& path, const WavFile& file, bool dither = false);
+void write(const std::string& path, const WavFile& file, bool dither = false, int bits = 16);
 
 // Média dos canais, para quem trabalha em mono (IRs, faixa de prática).
 std::vector<float> toMono(const WavFile& file);

@@ -29,6 +29,29 @@ export type DspStats = {
 // Recursos do app (IbiFX Studio). No navegador, AudioSession.tools é nulo.
 export type TunerReading = { enabled: boolean; muted: boolean; valid: boolean; note: string; hz: number; cents: number };
 export type DiLoopState = { state: 'empty' | 'recording' | 'ready' | 'playing'; take: number; recorded: number; playhead: number; loop: boolean };
+// Uma tomada da guitarra. Tudo em segundos da música, na velocidade em que foi
+// gravada: start e end são o que entra na pista; from e to, até onde dá para
+// abrir as bordas.
+export type GuitarTake = { id: number; speed: number; from: number; to: number; start: number; end: number };
+// O que toca: pedaços de tomadas, em ordem e sem se sobrepor.
+export type GuitarPiece = { id: number; take: number; start: number; end: number };
+export type GuitarState = {
+  recording: boolean;
+  recorded: number;
+  // Onde a gravação em curso começou.
+  from: number;
+  // Tocar os pedaços no lugar da guitarra ao vivo.
+  listen: boolean;
+  // Positivo adianta a guitarra gravada.
+  offsetMs: number;
+  takes: GuitarTake[];
+  pieces: GuitarPiece[];
+  // Velocidade em que os pedaços foram gravados: só tocam nela.
+  speed: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  export: { running: boolean; progress: number; file: string; error: string } | null;
+};
 export type PracticeState = {
   // tempo: andamento achado na faixa, na velocidade normal; null se não há.
   // id muda a cada faixa aberta.
@@ -50,6 +73,7 @@ export type PracticeState = {
   // Bateria de estudo no mesmo tempo do metrônomo.
   drums?: { enabled: boolean; style: number; volume: number; styles: string[] };
   recording: { take: boolean; session: boolean; seconds: number; folder: string; files: string[] };
+  guitar?: GuitarState;
   diLoop: DiLoopState;
   pickup: number;
   profiling: boolean;
@@ -75,6 +99,19 @@ export type ToolCommand =
   | { action: 'speed'; speed: number }
   | { action: 'drums'; enabled: boolean; style: number; volume: number }
   | { action: 'record'; kind: 'take' | 'session'; on: boolean }
+  | { action: 'guitar'; command: 'record' | 'stop' | 'cancelExport' | 'undo' | 'redo' }
+  | { action: 'guitar'; command: 'wave'; id: number }
+  // Sem piece, a tomada entra no lugar dela; com piece, só troca esse pedaço.
+  | { action: 'guitar'; command: 'place'; take: number; piece?: number }
+  | { action: 'guitar'; command: 'remove'; take: number }
+  // Os dois agem no cursor do motor.
+  | { action: 'guitar'; command: 'split' }
+  | { action: 'guitar'; command: 'trimHere'; edge: 'start' | 'end' }
+  | { action: 'guitar'; command: 'trim'; piece: number; start: number; end: number }
+  | { action: 'guitar'; command: 'erase'; piece: number }
+  | { action: 'guitar'; command: 'listen'; enabled: boolean }
+  | { action: 'guitar'; command: 'offset'; ms: number }
+  | { action: 'guitar'; command: 'export'; kind: 'mix' | 'guitar' }
   | { action: 'diLoop'; command: 'record' | 'stopRecord' | 'play' | 'stop' | 'clear' }
   | { action: 'diLoop'; command: 'loop'; loop: boolean };
 
@@ -83,6 +120,8 @@ export interface StudioTools {
   practice(): Promise<PracticeState>;
   run(command: ToolCommand): Promise<unknown>;
   waveform(): Promise<Wave>;
+  // Picos da tomada, de 0 a 255, a cada 10 ms, de from até to.
+  takeWave(id: number): Promise<number[]>;
   // Faixa de prática (.wav, .mp3 ou .flac) escolhida na tela.
   loadTrack(file: File): Promise<void>;
   // Mostra uma gravação no Finder ou no Explorer.
@@ -97,6 +136,8 @@ export type PresetScene = {
 };
 
 export type SessionOptions = {
+  // Nome do preset; o plugin o guarda no projeto.
+  name?: string;
   controls: Controls;
   items: RigItem[];
   onError: (message: string) => void;
@@ -150,10 +191,17 @@ export interface AudioSession {
   // Troca a cadeia sem fechar a sessão (só no app). Sem isto, a interface
   // para e reinicia o áudio para mudar a estrutura.
   rebuild?(options: Omit<SessionOptions, 'onError'>): Promise<void>;
+  // Só no plugin: o nome do preset vai no projeto do DAW.
+  setName?(name: string): void;
 }
+
+// O rig que já está tocando quando a tela do plugin abre.
+export type AttachedRig = { items: RigItem[]; controls: Controls; outputDb: number; scenes: PresetScene[]; name: string; problem: string };
 
 export interface AudioEngine {
   start(options: SessionOptions): Promise<AudioSession>;
+  // Só no plugin: o som é do DAW e não começa nem para com a tela.
+  attach?(onError: (message: string) => void): Promise<{ session: AudioSession; rig: AttachedRig }>;
 }
 
 // Alterações estruturais e arquivos fazem parte do rig preparado na partida.

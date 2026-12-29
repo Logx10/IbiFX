@@ -20,8 +20,12 @@ public:
     static const Json& buildInfo();
     const Json& layout() const { return m_layout; }
 
-    bool parameter(std::size_t item, std::size_t control, float value);
-    bool bypass(std::size_t item, bool off);
+    // De onde vem o ajuste. Cada fila da cadeia tem um só produtor: a tela usa
+    // a de controle; a automação de um DAW chega na thread de áudio e usa a de
+    // MIDI, que dentro de um plugin ninguém mais usa.
+    enum class From { Control, Audio };
+    bool parameter(std::size_t item, std::size_t control, float value, From from = From::Control);
+    bool bypass(std::size_t item, bool off, From from = From::Control);
     // Solo de um caminho: só vale no Split e no Branch, que abrem as vias.
     bool solo(std::size_t item, bool on);
     bool soloed(std::size_t item) const;
@@ -31,7 +35,7 @@ public:
         return bindings.at(item).ranges;
     }
     bool policy(int mode, int seconds);
-    bool master(std::size_t index, float value);
+    bool master(std::size_t index, float value, From from = From::Control);
     float masterValue(std::size_t index) const;
     float value(std::size_t item, std::size_t control) const;
     bool bypassed(std::size_t item) const;
@@ -55,6 +59,7 @@ public:
 
 private:
     void importScenes(const Json& scenes);
+    bool push(const Command& command, From from);
     struct ParameterBinding
     {
         std::size_t module, parameter;

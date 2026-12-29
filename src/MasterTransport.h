@@ -106,6 +106,11 @@ public:
 
     // --- Domínio de áudio ---
 
+    // Aplica já um seek() pendente. Opcional: advance() faz o mesmo no fim do
+    // bloco. Chamado no começo, o próprio bloco já toca do lugar novo, em vez
+    // de tocar mais um pedaço do antigo.
+    void applySeek();
+
     // Avança a posição em frameCount amostras, se estiver tocando (parado,
     // o tempo congela — não existe "tocar no lugar"). Aplica um seek()
     // pendente antes de somar o bloco, e depois disso aplica o loop: se a

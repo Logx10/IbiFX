@@ -96,6 +96,11 @@ const BackingTrackPlayer::Source& BackingTrackPlayer::source() const
     return m_original;
 }
 
+const BackingTrackPlayer::Rendered& BackingTrackPlayer::rendered() const
+{
+    return m_rendered;
+}
+
 bool BackingTrackPlayer::isLoaded() const
 {
     return !m_rendered.samples.empty();

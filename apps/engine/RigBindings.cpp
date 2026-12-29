@@ -151,7 +151,7 @@ RigBindings::RigBindings(ModuleChain& target, const Json& config) : chain(target
             binding.controls.push_back({slot, at, control.minValue, control.maxValue});
         }
         bindings.push_back(std::move(binding));
-        m_layout.push_back({{"instanceId", entry.item->at("instanceId")}, {"gearId", model.id},
+        m_layout.push_back({{"instanceId", entry.item->at("instanceId")}, {"gearId", model.id}, {"name", model.name},
                             {"bypassed", entry.item->value("bypassed", false)},
                             {"controls", controlsJson(model, chain, entry.slots)}});
     }
@@ -219,13 +219,18 @@ RigBindings::Json RigBindings::scenesJson() const
     return result;
 }
 
-bool RigBindings::parameter(std::size_t item, std::size_t control, float v)
+bool RigBindings::push(const Command& command, From from)
+{
+    return from == From::Audio ? chain.pushMidiCommand(command) : chain.pushCommand(command);
+}
+
+bool RigBindings::parameter(std::size_t item, std::size_t control, float v, From from)
 {
     if (item >= bindings.size() || control >= bindings[item].controls.size() || !std::isfinite(v))
         return false;
     const auto& binding = bindings[item].controls[control];
-    return chain.pushCommand({Command::Type::SetParameter, binding.module, binding.parameter,
-                              std::clamp(v, binding.minimum, binding.maximum)});
+    return push({Command::Type::SetParameter, binding.module, binding.parameter,
+                 std::clamp(v, binding.minimum, binding.maximum)}, from);
 }
 
 float RigBindings::value(std::size_t item, std::size_t control) const
@@ -235,16 +240,18 @@ float RigBindings::value(std::size_t item, std::size_t control) const
     return chain.moduleAt(binding.module).parameterAt(binding.parameter).value();
 }
 
-bool RigBindings::bypass(std::size_t item, bool off)
+bool RigBindings::bypass(std::size_t item, bool off, From from)
 {
     if (item >= bindings.size()) return false;
     const auto& ranges = bindings[item].ranges;
     if (ranges.size() == 1)
-        return chain.pushCommand({Command::Type::SetBypass, ranges[0].first, 0, off ? 1.f : 0.f, ranges[0].second});
+        return push({Command::Type::SetBypass, ranges[0].first, 0, off ? 1.f : 0.f, ranges[0].second}, from);
     // Pré e potência mudam no mesmo bloco; o loop mantém o próprio estado.
     std::array<Command, 2> batch;
     for (std::size_t i = 0; i < batch.size(); ++i)
         batch[i] = {Command::Type::SetBypass, ranges[i].first, 0, off ? 1.f : 0.f, ranges[i].second};
+    // Na thread de áudio os dois já caem no mesmo bloco: ela mesma consome.
+    if (from == From::Audio) return push(batch[0], from) && push(batch[1], from);
     return chain.pushCommandBatch(batch);
 }
 
@@ -273,12 +280,12 @@ bool RigBindings::policy(int mode, int seconds)
     return true;
 }
 
-bool RigBindings::master(std::size_t index, float v)
+bool RigBindings::master(std::size_t index, float v, From from)
 {
     if (index >= m_master.size() || !std::isfinite(v)) return false;
     const float target = index == 1 ? std::clamp(v, 20.f, 250.f)
                                     : std::pow(10.f, std::clamp(v, -24.f, 12.f) / 20.f);
-    return chain.pushCommand({Command::Type::SetParameter, m_master[index], 0, target});
+    return push({Command::Type::SetParameter, m_master[index], 0, target}, from);
 }
 
 float RigBindings::masterValue(std::size_t index) const

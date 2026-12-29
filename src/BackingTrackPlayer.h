@@ -77,6 +77,9 @@ public:
     // A faixa original, na velocidade normal: é nela que se mede o BPM.
     const Source& source() const;
 
+    // A faixa como ela está tocando.
+    const Rendered& rendered() const;
+
     bool isLoaded() const;
     std::uint64_t lengthSamples() const;
     double lengthSeconds() const;

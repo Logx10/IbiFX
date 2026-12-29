@@ -40,6 +40,15 @@ export function columnPeaks(peaks: number[], view: View, length: number, columns
   });
 }
 
+// Uma borda do pedaço puxada até `to`, sem passar da outra borda nem dos
+// limites (o que foi gravado ou o pedaço vizinho).
+export function trimPiece(piece: { from: number; to: number; start: number; end: number }, edge: 'start' | 'end', to: number) {
+  const minimum = 0.02;
+  return edge === 'start'
+    ? { start: Math.min(Math.max(to, piece.from), piece.end - minimum), end: piece.end }
+    : { start: piece.start, end: Math.max(Math.min(to, piece.to), piece.start + minimum) };
+}
+
 export function snapToBeat(seconds: number, grid: BeatGrid | null, length: number): number {
   if (!grid) return Math.min(Math.max(seconds, 0), length);
   const beat = 60 / grid.bpm;

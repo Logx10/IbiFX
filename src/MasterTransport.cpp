@@ -9,7 +9,8 @@ void MasterTransport::prepare(double sampleRate)
 
 void MasterTransport::play()
 {
-    m_playing.store(true, std::memory_order_relaxed);
+    // Quem vê o transporte tocando também vê o seek() feito antes.
+    m_playing.store(true, std::memory_order_release);
 }
 
 void MasterTransport::stop()
@@ -21,7 +22,7 @@ void MasterTransport::stop()
 
 bool MasterTransport::isPlaying() const
 {
-    return m_playing.load(std::memory_order_relaxed);
+    return m_playing.load(std::memory_order_acquire);
 }
 
 void MasterTransport::setRecording(bool recording)
@@ -88,6 +89,9 @@ void MasterTransport::seek(std::uint64_t positionSamples)
 
 std::uint64_t MasterTransport::positionSamples() const
 {
+    // Um seek() ainda não aplicado já é a posição para quem pergunta.
+    if (m_seekPending.load(std::memory_order_acquire))
+        return m_seekTarget.load(std::memory_order_relaxed);
     return m_positionSamples.load(std::memory_order_relaxed);
 }
 
@@ -112,6 +116,12 @@ double MasterTransport::positionBeats() const
     return (positionSeconds() - beatOriginSeconds()) * (static_cast<double>(bpmValue) / 60.0);
 }
 
+void MasterTransport::applySeek()
+{
+    if (m_seekPending.exchange(false, std::memory_order_acq_rel))
+        m_positionSamples.store(m_seekTarget.load(std::memory_order_relaxed), std::memory_order_relaxed);
+}
+
 void MasterTransport::advance(std::size_t frameCount)
 {
     std::uint64_t position;
@@ -129,6 +139,7 @@ void MasterTransport::advance(std::size_t frameCount)
         position = m_positionSamples.load(std::memory_order_relaxed);
     }
 
+    const std::uint64_t before = position;
     if (m_playing.load(std::memory_order_relaxed))
     {
         position += frameCount;
@@ -139,7 +150,9 @@ void MasterTransport::advance(std::size_t frameCount)
         const std::uint64_t loopStart = m_loopStartSamples.load(std::memory_order_relaxed);
         const std::uint64_t loopEnd = m_loopEndSamples.load(std::memory_order_relaxed);
 
-        if (loopEnd > loopStart && position >= loopEnd)
+        // Só volta quem CRUZOU o fim. Quem começou depois dele (a pessoa clicou
+        // adiante na música) segue tocando, como em qualquer DAW.
+        if (loopEnd > loopStart && before < loopEnd && position >= loopEnd)
         {
             // Volta para o início preservando o EXCESSO por módulo, não só
             // "pulando pro início": um bloco quase sempre atravessa a borda

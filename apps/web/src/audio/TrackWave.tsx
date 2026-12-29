@@ -1,27 +1,37 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type PointerEvent, type Ref } from 'react';
 import type { PracticeState, ToolCommand, Wave } from './contract';
+import { GuitarLane } from './GuitarLane';
 import { clock } from './useStudio';
 import { clampView, columnPeaks, dragRange, followView, snapToBeat, visibleBeats, zoomView, type BeatGrid, type View } from './waveView';
 import { useElementSize } from '../useElementSize';
 
 type Drag = { kind: 'select'; from: number; to: number; x: number; moved: boolean } | { kind: 'start' | 'end'; fixed: number; to: number };
 
+// O zoom, para as teclas da Prática.
+export type ZoomControl = { zoom: (factor: number) => void; toggleFit: () => void };
+
 const edgeGrab = 7;
+// Altura da pista da guitarra, a mesma do styles.css.
+const guitarHeight = 46;
 const clickSlack = 4;
 
 // A faixa desenhada: clicar vai até o ponto, arrastar marca o trecho e as
 // bordas do trecho podem ser puxadas. A roda do mouse aproxima.
-export function TrackWave({ practice, wave, snap, markA, run }: {
-  practice: PracticeState; wave: Wave; snap: boolean; markA: number | null; run: (command: ToolCommand) => Promise<unknown>;
+export function TrackWave({ practice, wave, takePeaks, snap, markA, selected, onSelect, zoomRef, run }: {
+  practice: PracticeState; wave: Wave; takePeaks: ReadonlyMap<number, number[]>; snap: boolean; markA: number | null;
+  selected: number | null; onSelect: (piece: number | null) => void; zoomRef: Ref<ZoomControl>; run: (command: ToolCommand) => Promise<unknown>;
 }) {
   const { track, loop, position, playing } = practice;
   const length = track?.seconds ?? 0;
   const [frame, size] = useElementSize<HTMLDivElement>();
+  const whole = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const head = useRef<HTMLSpanElement>(null);
+  const laneHead = useRef<HTMLSpanElement>(null);
   const [view, setView] = useState<View>({ start: 0, end: length });
   const [drag, setDrag] = useState<Drag | null>(null);
   const width = Math.floor(size.width);
+  const recording = practice.guitar?.recording ?? false;
 
   // Outra faixa mostra tudo; outra velocidade mantém o mesmo pedaço da música.
   const shown = useRef({ id: track?.id, length });
@@ -71,10 +81,11 @@ export function TrackWave({ practice, wave, snap, markA, run }: {
       if (playing && !counting) now += Math.min((performance.now() - read) / 1000, 0.5);
       if (loop.enabled && loop.end > loop.start && position < loop.end && now >= loop.end) now = loop.start + (now - loop.end);
       now = Math.min(now, length);
-      if (head.current) {
-        const x = ((now - view.start) / (view.end - view.start)) * width;
-        head.current.style.transform = `translateX(${x}px)`;
-        head.current.hidden = x < 0 || x > width;
+      const x = ((now - view.start) / (view.end - view.start)) * width;
+      for (const element of [head.current, laneHead.current]) {
+        if (!element) continue;
+        element.style.transform = `translateX(${x}px)`;
+        element.hidden = x < 0 || x > width;
       }
       if (playing && !counting) request = requestAnimationFrame(draw);
     };
@@ -90,11 +101,12 @@ export function TrackWave({ practice, wave, snap, markA, run }: {
   // React registra a roda como passiva; para não rolar a página, o ouvinte
   // precisa ser posto à mão.
   useEffect(() => {
-    const element = frame.current;
+    const element = whole.current;
     if (!element || !length) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      const box = element.getBoundingClientRect();
+      const box = frame.current?.getBoundingClientRect();
+      if (!box) return;
       setView((now) => {
         const seconds = now.end - now.start;
         if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey) {
@@ -124,7 +136,7 @@ export function TrackWave({ practice, wave, snap, markA, run }: {
     return toStart < toEnd ? 'start' : 'end';
   }
   function down(event: PointerEvent<HTMLDivElement>) {
-    if (!length || event.button !== 0) return;
+    if (!length || event.button !== 0 || recording) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const at = seconds(event), edge = edgeAt(event);
     setDrag(edge ? { kind: edge, fixed: edge === 'start' ? loop.end : loop.start, to: edge === 'start' ? loop.start : loop.end }
@@ -152,11 +164,6 @@ export function TrackWave({ practice, wave, snap, markA, run }: {
     // Um trecho novo toca do começo; puxar uma borda não tira do lugar.
     if (drag.kind === 'select') void run({ action: 'seek', seconds: range.start });
   }
-  function key(event: KeyboardEvent) {
-    if (!length || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-    event.preventDefault();
-    void run({ action: 'seek', seconds: Math.max(0, Math.min(length, position + (event.key === 'ArrowLeft' ? -5 : 5))) });
-  }
 
   const preview = drag && (drag.kind !== 'select' || drag.moved)
     ? dragRange(drag.kind === 'select' ? drag.from : drag.fixed, drag.to, beats, length) : null;
@@ -165,26 +172,32 @@ export function TrackWave({ practice, wave, snap, markA, run }: {
   const zoom = (factor: number) => setView((now) =>
     zoomView(now, factor, position >= now.start && position <= now.end ? position : (now.start + now.end) / 2, length));
 
-  return <div className="practice-wave">
+  const margin = (loop.end - loop.start) * 0.1;
+  const around = clampView({ start: loop.start - margin, end: loop.end + margin }, length);
+  useImperativeHandle(zoomRef, () => ({
+    zoom,
+    toggleFit: () => setView((now) => hasLoop && (now.start !== around.start || now.end !== around.end) ? around : { start: 0, end: length }),
+  }));
+
+  return <div ref={whole} className="practice-wave">
     <div ref={frame} className="practice-timeline" role="slider" aria-label="Posição na faixa" aria-valuemin={0} aria-valuemax={Math.round(length)}
       aria-valuenow={Math.round(position)} aria-valuetext={clock(position)} tabIndex={track ? 0 : -1} data-empty={!track}
       title={track ? 'Clique para ir até o ponto; arraste para marcar um trecho; use a roda para aproximar' : undefined}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onKeyDown={key}>
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
       <canvas ref={canvas} aria-hidden="true" />
       {range && <span className="practice-loop" data-enabled={preview ? true : loop.enabled}
         style={{ left: toX(range.start), width: Math.max(toX(range.end) - toX(range.start), 2) }} />}
       {markA !== null && !range && <span className="practice-mark" style={{ left: toX(snapToBeat(markA, null, length)) }}>A</span>}
       <span ref={head} className="practice-head" />
     </div>
+    {practice.guitar && length > 0 && <GuitarLane guitar={practice.guitar} peaks={takePeaks} speed={practice.speed} position={position}
+      view={view} width={width} height={guitarHeight} beats={beats} length={length} selected={selected} onSelect={onSelect} headRef={laneHead} run={run} />}
     <div className="practice-zoom" role="group" aria-label="Zoom da faixa">
       <span>Zoom</span>
       <button type="button" aria-label="Afastar a faixa" disabled={!zoomed} onClick={() => zoom(2)}>−</button>
       <button type="button" aria-label="Aproximar a faixa" disabled={!track || span <= Math.min(1, length)} onClick={() => zoom(0.5)}>+</button>
       <button type="button" disabled={!zoomed} onClick={() => setView({ start: 0, end: length })}>Tudo</button>
-      <button type="button" disabled={!hasLoop} onClick={() => {
-        const margin = (loop.end - loop.start) * 0.1;
-        setView(clampView({ start: loop.start - margin, end: loop.end + margin }, length));
-      }}>Trecho</button>
+      <button type="button" disabled={!hasLoop} onClick={() => setView(around)}>Trecho</button>
     </div>
   </div>;
 }

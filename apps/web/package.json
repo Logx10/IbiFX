@@ -12,7 +12,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run prepare:audio",
-    "test": "node --experimental-strip-types --test ../../tests/engine-contract.test.mjs ../../tests/engine-parity.test.mjs ../../tests/web-desktop.test.mjs ../../tests/web-audio.test.mjs ../../tests/web-wasm.test.mjs ../../tests/web-chain.test.mjs ../../tests/web-presets.test.mjs ../../tests/web-library.test.mjs ../../tests/web-models.test.mjs ../../tests/web-wave-view.test.mjs",
+    "test": "node --experimental-strip-types --test ../../tests/engine-contract.test.mjs ../../tests/engine-parity.test.mjs ../../tests/web-desktop.test.mjs ../../tests/web-audio.test.mjs ../../tests/web-wasm.test.mjs ../../tests/web-chain.test.mjs ../../tests/web-presets.test.mjs ../../tests/web-library.test.mjs ../../tests/web-models.test.mjs ../../tests/web-wave-view.test.mjs ../../tests/web-guitar.test.mjs ../../tests/web-plugin.test.mjs",
     "verify:dist": "node scripts/verify-dist.mjs"
   },
   "dependencies": {

@@ -3,7 +3,8 @@
 Instruções para o Claude (ou outro assistente) que for atualizar uma cópia do
 IbiFX que ainda não tem a revisão de 28 e 29/12/2026. A parte dos amps e das distorções
 já está na `main`. Modulação, wah, eco, oitava, Saturator, Bit Crusher e os reverbs Room,
-Hall e Stereo Hall, além dos ecos de rack e das caixas de fábrica novas, estão na branch `feat/pedais-restantes`, que contém tudo.
+Hall e Stereo Hall, além dos ecos de rack, das caixas de fábrica novas, da aba Prática e do plugin
+CLAP, estão na branch `feat/pedais-restantes`, que contém tudo.
 
 **Ordem do trabalho no PC de casa:**
 
@@ -73,6 +74,19 @@ Os conflitos mais prováveis são no `CMakeLists.txt`, em `apps/engine/` (as cai
 agora vêm de uma tabela em `RigAssembly.cpp`) e em `apps/web/src/`. Fique com os dois lados: o
 que faz o Studio rodar no Windows e as caixas novas.
 
+A aba Prática e o plugin mexeram em mais arquivos. Ao juntar:
+
+- **`apps/engine/NativeHost.cpp`:** a sessão recebe o próprio `NativeHost`, e trocar o rig ou a faixa
+  chama `silence()` no lugar de `live.stop()`. Se o código de casa tiver um `live.stop()` seguido de
+  `run()`, troque também; sem isso o plugin pode ler o rig no meio da troca.
+- **`apps/studio/main.cpp`:** não mudou aqui de propósito. Parte dele foi copiada para
+  `apps/studio/PageFiles.h`, usado pela janela do plugin. Depois do merge, faça o `main.cpp` incluir
+  esse arquivo e apague a cópia, levando junto o que o Windows precisou mudar nela.
+- **`apps/web/src/audio/PracticePanel.tsx` e `styles.css`:** a Prática foi refeita. Em conflito,
+  parta da versão desta branch e reaplique só o que for do Windows.
+- **`apps/web/src/audio/desktop.ts`:** `isPluginHost` separa o plugin do Studio. No Studio, a tela
+  continua ligando e parando o áudio.
+
 ## 3. Recompilar tudo
 
 A interface web recusa um motor de outro build. Recompile os dois:
@@ -92,8 +106,9 @@ npm run dev
 ```
 
 No Windows, veja as variações no [README](../README.md). A versão do Emscripten usada no
-CI está em `.github/workflows/build-web.yml`. No Mac de origem deram 80 testes no CTest e
-98 no Node (com `IBIFX_NATIVE_ENGINE` definido; sem ele, alguns são pulados).
+CI está em `.github/workflows/build-web.yml`. No Mac de origem deram 85 testes no CTest e
+108 no Node, com `IBIFX_NATIVE_ENGINE` e `IBIFX_CLAP_HOST` (o caminho do `test_clap_plugin`)
+definidos; sem eles, alguns são pulados.
 
 ## 4. O que pode quebrar em código que conversa com o motor
 
@@ -138,6 +153,25 @@ tire da cadeia e coloque de novo para ouvir a nova.
 9. As seis caixas novas com o Brit 800, e depois cada amp limpo na caixa dele. Conferir se a
    Tweed 4×10 não ficou abafada e se o grave da V30 não embola com ganho alto. Veja
    [Caixas de fábrica](caixas-de-fabrica.md).
+10. Aba Prática: gravar a guitarra por cima de uma música (R), cortar (C), desfazer (Ctrl+Z) e
+    ouvir se ela ficou no tempo. O "Adiantar" acerta o que sobrar, e depende da interface. Os atalhos
+    estão no [Plano da aba Prática](plano-pratica.md#atalhos).
+
+### Plugin CLAP
+
+Nunca foi aberto num DAW de verdade, só num host mínimo de teste. Se o PC de casa tiver um DAW que
+aceite CLAP (REAPER e Bitwig aceitam), confira nesta ordem:
+
+1. Compile `ibifx_guitar_clap` e copie o `ibifx_guitar_clap.clap` para
+   `C:\Program Files\Common Files\CLAP`. No Windows ele procura `irs/Factory` nas pastas acima dele:
+   fora do repositório, defina `IBIFX_RESOURCES` com a raiz do IbiFX.
+2. No Windows ainda não há janela: aparecem os controles genéricos. Veja se há som, se um botão
+   automatizado anda e se o projeto reaberto traz o mesmo timbre.
+3. A janela no Windows é o próximo passo, depois do merge do Studio: `src/clap/PluginWindow.cpp` só
+   tem a versão do macOS. O WebView2 que o Studio usa lá é o mesmo; falta prender a janela com
+   `CLAP_WINDOW_API_WIN32` e ligar `IBIFX_CLAP_WINDOW` no `CMakeLists.txt`.
+
+Detalhes em [Plugin CLAP](plugin-clap.md).
 
 ## 6. IRs do overdriven.fr
 
@@ -172,7 +206,8 @@ A pessoa pretende divulgar o projeto em breve. A ordem combinada como sugestão:
    que o nome do arquivo não mude. Incluir o botão para tocar no navegador.
 7. Textos de divulgação.
 
-Depois da junção, o próximo trabalho sugerido no Studio é o [Plano da aba Prática](plano-pratica.md).
+A [aba Prática](plano-pratica.md) está pronta. O que falta do lado do estúdio é o plugin num DAW de
+verdade e a janela dele no Windows.
 
 Abrir PR, publicar versão e divulgar dependem de um pedido da pessoa.
 

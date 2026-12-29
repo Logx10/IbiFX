@@ -8,6 +8,7 @@
 
 #include "BackingTrackPlayer.h"
 #include "DrumMachine.h"
+#include "GuitarLane.h"
 #include "MasterTransport.h"
 #include "Metronome.h"
 #include "Recorder.h"
@@ -125,10 +126,26 @@ public:
     void setDrumVolume(float volume);
     float drumVolume() const;
 
+    // --- Guitarra gravada ao lado da música (GuitarLane.h) ---
+    GuitarLane& guitar();
+    const GuitarLane& guitar() const;
+
+    // Deixa esta sessão pronta para refazer `other` fora do tempo real: mesma
+    // velocidade, sem clique, sem repetição, do começo. music leva junto a
+    // faixa e a bateria, se ligada. Só com os dois áudios parados ou com este
+    // ainda sem uso: lê a faixa de `other`, que não pode ser trocada durante a
+    // cópia.
+    void copyForExport(const PracticeSession& other, bool music);
+
     // --- Gravação da sessão ---
     void startRecording(const std::string& path);
     void stopRecording();
     bool isRecording() const;
+
+    // Chamada da THREAD DE ÁUDIO, antes da cadeia: `mono` é a guitarra seca,
+    // que a pista grava ou troca pela tomada escolhida. process() vem depois,
+    // no mesmo bloco. Quem não usa a pista pode chamar só process().
+    void processInput(float* mono, std::size_t frames, std::size_t chainLatency);
 
     // Chamada da THREAD DE ÁUDIO, uma vez por bloco processado. `buffer`
     // já contém o sinal da guitarra processado pelo pedalboard — esta
@@ -154,8 +171,19 @@ private:
     std::atomic<std::int64_t> m_countInRequest{kNoRequest};
     std::atomic<std::int64_t> m_countInLeft{0};
 
+    // O bloco atual no relógio, igual para processInput() e process().
+    struct Block
+    {
+        std::int64_t left = 0, entry = 0, start = 0;
+        bool counting = false, startsHere = false, playing = false;
+    };
+    void beginBlock(std::size_t frames);
+    Block m_block;
+    bool m_blockBegun = false;
+
     MasterTransport m_transport;
     BackingTrackPlayer m_backingTrack;
+    GuitarLane m_guitar;
     Metronome m_metronome;
     DrumMachine m_drums;
     Recorder m_recorder;

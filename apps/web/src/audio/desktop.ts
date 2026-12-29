@@ -31,6 +31,10 @@ export async function openDesktopBridge(scope?: unknown): Promise<NativeBridge> 
   };
 }
 
+// Dentro do plugin a mesma página vive na janela do DAW: o som é da pista.
+export const isPluginHost = (scope: unknown = globalThis) =>
+  isDesktopHost(scope) && typeof (scope as { ibifxPlugin?: unknown }).ibifxPlugin === 'function';
+
 // Em blocos: String.fromCharCode com o arquivo inteiro estoura a pilha.
 async function base64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -44,7 +48,22 @@ async function base64(file: Blob): Promise<string> {
 // em partes de 4 MB: uma faixa de prática pode ter centenas de MB.
 export const uploadChunk = 4 * 1024 * 1024;
 
+// Onde cada arquivo já guardado ficou: trocar a cadeia não o envia de novo.
+const storedPaths = new WeakMap<File, string>();
+
+// O NAM ou a IR que o projeto do DAW usa, de volta para a tela. O host só
+// entrega o que está na pasta de arquivos do plugin; fora dela, fica o nome.
+export async function restoreDesktopFile(path: string, load: typeof fetch = fetch): Promise<File> {
+  const base = path.split(/[\\/]/).pop() ?? path;
+  const reply = await load(`./arquivos-do-rig/${encodeURIComponent(base)}`).catch(() => null);
+  const file = new File(reply?.ok ? [await reply.blob()] : [], base.replace(/^[0-9a-f]{16}-/, ''));
+  storedPaths.set(file, path);
+  return file;
+}
+
 export async function storeDesktopFile(file: File, kind: FileKind, scope?: unknown): Promise<string> {
+  const known = storedPaths.get(file);
+  if (known) return known;
   const host = hostFunctions(scope);
   if (!host) throw new Error('Esta página não está no IbiFX Studio.');
   let path: unknown = null;
@@ -54,6 +73,7 @@ export async function storeDesktopFile(file: File, kind: FileKind, scope?: unkno
     path = unwrap(await host.store(meta, await base64(file.slice(at, at + uploadChunk))));
     if (last) break;
   }
+  storedPaths.set(file, path as string);
   return path as string;
 }
 

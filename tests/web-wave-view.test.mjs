@@ -1,8 +1,9 @@
 // Contas do desenho da faixa na aba Prática.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { practiceAction } from '../apps/web/src/audio/practiceKeys.ts';
 
-import { clampView, columnPeaks, dragRange, followView, snapToBeat, visibleBeats, zoomView } from '../apps/web/src/audio/waveView.ts';
+import { clampView, columnPeaks, dragRange, followView, snapToBeat, visibleBeats, zoomView, trimPiece } from '../apps/web/src/audio/waveView.ts';
 
 const grid = { bpm: 120, first: 0.25 };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
@@ -51,4 +52,28 @@ test('as linhas de batida aparecem só quando cabem', () => {
   assert.ok(visibleBeats(grid, { start: 0, end: 100 }, 1000).every((beat) => beat.bar));
   assert.deepEqual(visibleBeats(grid, { start: 0, end: 3600 }, 1000), []);
   assert.deepEqual(visibleBeats(null, { start: 0, end: 5 }, 1000), []);
+});
+
+test('a borda do pedaço não passa da outra nem do que foi gravado', () => {
+  const piece = { from: 9, to: 21, start: 10, end: 20 };
+  assert.deepEqual(trimPiece(piece, 'start', 12), { start: 12, end: 20 });
+  assert.deepEqual(trimPiece(piece, 'start', 2), { start: 9, end: 20 });
+  assert.deepEqual(trimPiece(piece, 'start', 30), { start: 19.98, end: 20 });
+  assert.deepEqual(trimPiece(piece, 'end', 30), { start: 10, end: 21 });
+  assert.deepEqual(trimPiece(piece, 'end', 3), { start: 10, end: 10.02 });
+});
+
+test('as teclas da Prática seguem o costume e não roubam as do sistema', () => {
+  const press = (key, held = {}) => practiceAction({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...held });
+  assert.equal(press('c'), 'split');
+  assert.equal(press('C'), 'split');
+  assert.equal(press(' '), 'play');
+  assert.equal(press('Backspace'), 'erase');
+  assert.equal(press('ArrowRight', { shiftKey: true }), 'barForward');
+  assert.equal(press('z', { metaKey: true }), 'undo');
+  assert.equal(press('Z', { ctrlKey: true, shiftKey: true }), 'redo');
+  assert.equal(press('c', { metaKey: true }), null, 'copiar continua do sistema');
+  assert.equal(press('r', { metaKey: true }), null);
+  assert.equal(press('1'), null, 'os números continuam das cenas');
+  assert.equal(press('constructor'), null);
 });

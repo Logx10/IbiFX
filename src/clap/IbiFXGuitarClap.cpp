@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "AudioSample.h"
+#include "IbiFXPlugin.h"
 #include "ModuleChain.h"
 #include "PresetManager.h"
 
@@ -235,12 +236,15 @@ void pluginOnMainThread(const clap_plugin_t*) {}
 
 uint32_t pluginCount(const clap_plugin_factory_t*)
 {
-    return 3;
+    return 4;
 }
 
 const clap_plugin_descriptor_t* pluginDescriptor(const clap_plugin_factory_t*, uint32_t index)
 {
-    return index < 3 ? &kDescriptors[index] : nullptr;
+    // O IbiFX completo primeiro; depois os três timbres fixos, que projetos
+    // antigos já usam.
+    if (index == 0) return &ibifxplugin::descriptor;
+    return index < 4 ? &kDescriptors[index - 1] : nullptr;
 }
 
 const clap_plugin_t* createPlugin(const clap_plugin_factory_t*, const clap_host_t* host,
@@ -249,6 +253,7 @@ const clap_plugin_t* createPlugin(const clap_plugin_factory_t*, const clap_host_
     if (!host || !pluginId || !clap_version_is_compatible(host->clap_version)) return nullptr;
     try
     {
+        if (std::strcmp(pluginId, ibifxplugin::descriptor.id) == 0) return ibifxplugin::create(host, gPluginPath);
         for (std::size_t i = 0; i < 3; ++i)
         {
             if (std::strcmp(pluginId, kDescriptors[i].id) != 0) continue;

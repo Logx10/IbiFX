@@ -3,8 +3,9 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 export async function openNativeBridge(executable, mode = '--null', cwd) {
-  // --offline só serve a testes: o áudio anda por pedidos "render".
-  if (!['--null', '--duplex', '--offline'].includes(mode)) throw new Error('Modo de áudio inválido.');
+  // Só para testes: em --offline o áudio anda por pedidos "render"; --serve
+  // é o plugin CLAP dentro do host mínimo (test_clap_plugin).
+  if (!['--null', '--duplex', '--offline', '--serve'].includes(mode)) throw new Error('Modo de áudio inválido.');
   const child = spawn(executable, [mode], { cwd, stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = createInterface({ input: child.stdout });
   const pending = [];

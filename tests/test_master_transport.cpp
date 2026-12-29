@@ -114,6 +114,23 @@ void testLoopWrapsPreservingOvershoot()
     check(transport.positionSamples() == 130, "excesso de 30 preservado apos o wrap");
 }
 
+// Clicar adiante do trecho com o loop ligado: toca dali, sem ser puxado de volta.
+void testStartingPastTheLoopKeepsGoing()
+{
+    std::cout << "quem comeca depois do loop segue tocando\n";
+
+    MasterTransport transport;
+    transport.prepare(48000.0);
+    transport.setLoop(100, 200);
+    transport.setLoopEnabled(true);
+    transport.seek(500);
+    transport.advance(0);
+    check(transport.positionSamples() == 500, "parado, o cursor fica onde foi posto");
+    transport.play();
+    transport.advance(50);
+    check(transport.positionSamples() == 550, "tocando, segue adiante");
+}
+
 // Um loop desabilitado não interfere, mesmo com start/end configurados.
 void testDisabledLoopDoesNotWrap()
 {
@@ -176,6 +193,7 @@ int main()
     testSeekMovesPositionEvenWhileStopped();
     testPositionConversions();
     testLoopWrapsPreservingOvershoot();
+    testStartingPastTheLoopKeepsGoing();
     testDisabledLoopDoesNotWrap();
     testInvertedLoopIsIgnored();
     testRecordingIsIndependentOfPlayback();

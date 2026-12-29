@@ -75,6 +75,10 @@ export function moveRigItem(items: RigItem[], instanceId: string, index: number)
   return next;
 }
 
+// O motor guarda float de 32 bits: 0,3 volta 0,30000001. Não é mudança.
+export const differs = (shown: number | undefined, engine: number) =>
+  shown === undefined || Math.abs(shown - engine) > 1e-6 * Math.max(1, Math.abs(engine));
+
 // Depois de uma cena (clique, tecla ou MIDI), a tela copia do motor os
 // valores e o bypass de cada equipamento. A estrutura e os arquivos não mudam.
 export function withEngineState(items: RigItem[], state: readonly Pick<RigItem, 'instanceId' | 'values' | 'bypassed'>[]): RigItem[] {
@@ -84,7 +88,7 @@ export function withEngineState(items: RigItem[], state: readonly Pick<RigItem, 
     const entry = byId.get(item.instanceId);
     const loop = item.loop?.map(sync);
     const loopChanged = loop?.some((next, i) => next !== item.loop![i]) ?? false;
-    const values = entry && Object.entries(entry.values).some(([key, value]) => item.values[key] !== value)
+    const values = entry && Object.entries(entry.values).some(([key, value]) => differs(item.values[key], value))
       ? { ...item.values, ...entry.values } : item.values;
     const bypassed = entry?.bypassed ?? item.bypassed;
     if (values === item.values && bypassed === item.bypassed && !loopChanged) return item;

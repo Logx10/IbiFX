@@ -90,6 +90,9 @@ export function App({ engine }: { engine: AudioEngine }) {
   const practice = studio.practice;
   const tools = studio.tools;
   const desktop = isDesktopHost();
+  // No plugin quem toca e grava é o DAW: a tela só mostra e ajusta o rig.
+  const hosted = !!engine.attach;
+  const lastEdit = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -166,7 +169,69 @@ export function App({ engine }: { engine: AudioEngine }) {
     }
   }
 
+  // Plugin: a tela assume o rig que já está tocando.
+  async function attach() {
+    if (!engine.attach) return;
+    setPhase('starting');
+    try {
+      const { session: current, rig } = await engine.attach((error) => void stop(error));
+      if (!mounted.current) { await current.stop(); return; }
+      session.current = current;
+      const structure = structureKey(rig.items);
+      setItems(rig.items);
+      setControls(rig.controls);
+      setPreset({ name: rig.name, outputDb: rig.outputDb, scenes: rig.scenes, structure });
+      setBaseline(snapshotOf(rig.items));
+      setRigGeneration((value) => value + 1);
+      appliedKey.current = rigKey(rig.items);
+      engineStructure.current = structure;
+      setLive(current);
+      setSceneMask((await current.getState()).sceneMask);
+      setActiveScene(null);
+      setSampleRate(current.sampleRate);
+      setPhase('running');
+      setMessage(rig.problem ? `O rig deste projeto não abriu: ${rig.problem}. Ele continua guardado no projeto até você montar outro.`
+        : 'O som vem da pista do DAW, e o rig é salvo junto com o projeto.');
+    } catch (error) {
+      if (!mounted.current) return;
+      setPhase('error');
+      setMessage(error instanceof Error ? error.message : 'Não foi possível falar com o plugin.');
+    }
+  }
+  const attachRef = useRef(attach);
+  attachRef.current = attach;
+  useEffect(() => {
+    if (!hosted) return;
+    const reopen = () => void attachRef.current();
+    reopen();
+    // O DAW abriu outro projeto ou preset com a tela aberta.
+    window.addEventListener('ibifx-rig', reopen);
+    return () => window.removeEventListener('ibifx-rig', reopen);
+  }, [hosted]);
+
+  // A automação do DAW gira os botões: a tela acompanha, menos o que a pessoa
+  // está mexendo agora.
+  useEffect(() => {
+    if (!hosted || !live) return;
+    let reading = false;
+    const timer = window.setInterval(() => {
+      if (reading || performance.now() - lastEdit.current < 500) return;
+      reading = true;
+      void live.getState().then((state) => {
+        if (state.pending || performance.now() - lastEdit.current < 500) return;
+        setItems((previous) => withEngineState(previous, state.items));
+        const tidy = (value: number) => Math.round(value * 100) / 100;
+        setControls((previous) => (Object.keys(previous) as ControlId[]).some((id) => Math.abs(previous[id] - state.controls[id]) > 0.01)
+          ? { gain: tidy(state.controls.gain), lowCut: tidy(state.controls.lowCut), output: tidy(state.controls.output) } : previous);
+      }, () => {}).finally(() => { reading = false; });
+    }, 150);
+    return () => window.clearInterval(timer);
+  }, [hosted, live]);
+
+  useEffect(() => { if (hosted && live) live.setName?.(preset.name); }, [hosted, live, preset.name]);
+
   async function start(list = items) {
+    if (hosted) return attach();
     setPhase('starting');
     setMessage('Preparando seu rig e solicitando acesso à entrada de áudio…');
     const scenes = preset.structure === structureKey(list) ? preset.scenes : [];
@@ -214,7 +279,7 @@ export function App({ engine }: { engine: AudioEngine }) {
       if (current.rebuild) {
         if (scenes.length && structure === engineStructure.current)
           setPreset((previous) => ({ ...previous, scenes, structure }));
-        await current.rebuild({ controls, items: list, outputDb: preset.outputDb, scenes });
+        await current.rebuild({ controls, items: list, outputDb: preset.outputDb, scenes, name: preset.name });
         appliedKey.current = key;
         if (structure !== engineStructure.current) setActiveScene(null);
         engineStructure.current = structure;
@@ -244,6 +309,7 @@ export function App({ engine }: { engine: AudioEngine }) {
   }, [currentKey, running, applyTick]);
 
   function changeControl(id: ControlId, value: number) {
+    lastEdit.current = performance.now();
     setControls((previous) => ({ ...previous, [id]: value }));
     session.current?.setControl(id, value);
   }
@@ -320,6 +386,7 @@ export function App({ engine }: { engine: AudioEngine }) {
     : Array.from({ length: 4 }, (_, index) => presetScenes.find((scene) => scene.index === index)?.name ?? null);
 
   const updateItem = useCallback((instanceId: string, changes: RigUpdate) => {
+    lastEdit.current = performance.now();
     setItems((previous) => updateDeep(previous, instanceId, (item) =>
       ({ ...item, ...changes, values: { ...item.values, ...changes.values }, bypassed: changes.bypassed ?? item.bypassed })));
     for (const [key, value] of Object.entries(changes.values ?? {})) session.current?.setParameter(instanceId, key, value);
@@ -362,6 +429,7 @@ export function App({ engine }: { engine: AudioEngine }) {
         if (keys.current.armed || (keys.current.sceneMask & (1 << scene))) void keys.current.chooseScene(scene);
       } else if (key === 'l') { setBrowsing(false); setLiveMode((on) => !on); }
       else if (key === 't' && available) setPanel((open) => open === 'tuner' ? null : 'tuner');
+      else if (hosted) return; // o resto do teclado é do DAW
       else if (key === 'p' && available) setPanel((open) => open === 'practice' ? null : 'practice');
       else if (key === 'r' && available) void keys.current.toggleTake();
       else if (event.key === ' ' && available && state && (state.track || state.diLoop.state !== 'empty')) {
@@ -372,7 +440,7 @@ export function App({ engine }: { engine: AudioEngine }) {
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
-  }, []);
+  }, [hosted]);
 
   const missing = flatItems(items).filter(needsFile);
   const dirty = snapshotOf(items) !== baseline;
@@ -396,12 +464,12 @@ export function App({ engine }: { engine: AudioEngine }) {
         title="Modo ao vivo: cenas grandes e pedais, sem editar a cadeia (L)"
         onClick={() => { setBrowsing(false); setLiveMode(!liveMode); }}>Ao vivo</button>
       <div className="header-transport">
-        <span className={`audio-state ${running ? 'is-live' : ''}`}><i />{running ? `${sampleRate ? sampleRate / 1000 : '—'} kHz · ${live?.backend === 'native' ? 'Motor nativo' : 'Navegador'}` : busy ? 'Preparando…' : 'Áudio desligado'}</span>
+        <span className={`audio-state ${running ? 'is-live' : ''}`}><i />{running ? `${sampleRate ? sampleRate / 1000 : '—'} kHz · ${hosted ? 'No DAW' : live?.backend === 'native' ? 'Motor nativo' : 'Navegador'}` : busy ? 'Preparando…' : 'Áudio desligado'}</span>
         <DspPanel session={running ? live : null} items={items} />
-        <button className={`power-button ${running ? 'is-active' : ''}`} disabled={busy} onClick={startStop}
+        {!(hosted && running) && <button className={`power-button ${running ? 'is-active' : ''}`} disabled={busy} onClick={startStop}
           title={missing.length && !running ? `Falta escolher: ${missing.map(itemName).join(', ')}` : undefined}>
-          <span aria-hidden="true">⏻</span>{phase === 'starting' ? 'Iniciando…' : phase === 'stopping' ? 'Parando…' : running ? 'Parar áudio' : 'Iniciar áudio'}
-        </button>
+          <span aria-hidden="true">⏻</span>{hosted ? 'Reconectar' : phase === 'starting' ? 'Iniciando…' : phase === 'stopping' ? 'Parando…' : running ? 'Parar áudio' : 'Iniciar áudio'}
+        </button>}
       </div>
     </header>
 
@@ -424,6 +492,7 @@ export function App({ engine }: { engine: AudioEngine }) {
       <div className="dock-tools" role="group" aria-label="Ferramentas">
         <button type="button" aria-pressed={panel === 'tuner'} disabled={!tools} title={toolTitle('Afinador', 'T')}
           onClick={() => setPanel(panel === 'tuner' ? null : 'tuner')}>Afinador</button>
+        {!hosted && <>
         <button type="button" aria-pressed={!!practice?.metronome} disabled={!practice} title={toolTitle('Metrônomo', 'liga e desliga')}
           onClick={() => void toggleMetronome()}>♩ {Math.round(practice?.bpm ?? 120)}</button>
         <button type="button" aria-pressed={panel === 'practice'} disabled={!practice} title={toolTitle('Prática', 'P')}
@@ -431,6 +500,7 @@ export function App({ engine }: { engine: AudioEngine }) {
         <button type="button" className={practice?.recording.take ? 'dock-record is-recording' : 'dock-record'} disabled={!practice}
           title={toolTitle('Gravar DI e som processado', 'R')} onClick={() => void toggleTake()}>
           ● {practice?.recording.take ? clock(practice.recording.seconds) : 'Gravar'}</button>
+        </>}
         {lastTake && tools && <button type="button" className="dock-link" onClick={() => void tools.reveal(lastTake)}>Mostrar</button>}
       </div>
       <span className={phase === 'error' ? 'transport-message has-error' : 'transport-message'} role="status">{studio.error ?? message}</span>

@@ -281,6 +281,7 @@ add_library(ibifx_core STATIC
     src/Recorder.cpp
     src/ReampRecorder.cpp
     src/PracticeSession.cpp
+    src/GuitarLane.cpp
     src/GearLibrary.cpp
 )
 set_target_properties(ibifx_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -373,22 +374,6 @@ if(EMSCRIPTEN)
     return()
 endif()
 
-# Plugin CLAP com os três rigs NAM + cabinet locais. O SDK é só de headers;
-# os modelos e a IR continuam fora do repositório e são carregados no host.
-FetchContent_Declare(
-    clap_sdk
-    GIT_REPOSITORY https://github.com/free-audio/clap.git
-    GIT_TAG a47f6badb49d948fd009998f28309cdab78979c9
-    SOURCE_SUBDIR __ibifx_external_source_only
-)
-FetchContent_MakeAvailable(clap_sdk)
-
-add_library(ibifx_guitar_clap MODULE src/clap/IbiFXGuitarClap.cpp)
-set_target_properties(ibifx_guitar_clap PROPERTIES PREFIX "" SUFFIX ".clap")
-target_include_directories(ibifx_guitar_clap SYSTEM PRIVATE "${clap_sdk_SOURCE_DIR}/include")
-target_compile_options(ibifx_guitar_clap PRIVATE ${IBIFX_WARNINGS})
-target_link_libraries(ibifx_guitar_clap PRIVATE ibifx_core)
-
 # A camada de plataforma, separada do core.
 #
 # O princípio 1 do ARCHITECTURE pede que o núcleo não conheça sistema
@@ -411,12 +396,14 @@ target_link_libraries(ibifx_platform PUBLIC ibifx_core PRIVATE ibifx_miniaudio)
 # Protocolo do motor nativo para hosts React (NativeHost). O callback
 # continua no LiveEngine. Dois transportes usam a mesma biblioteca:
 # stdin/stdout (ibifx_native_engine) e o WebView do ibifx_studio.
-add_library(ibifx_native_host STATIC apps/engine/NativeHost.cpp apps/engine/RigBindings.cpp
+add_library(ibifx_native_host STATIC apps/engine/NativeHost.cpp apps/engine/GuitarTrack.cpp apps/engine/RigBindings.cpp
     apps/engine/RigAssembly.cpp apps/engine/PresetBridge.cpp)
 target_include_directories(ibifx_native_host PUBLIC apps/engine)
 target_include_directories(ibifx_native_host SYSTEM PUBLIC "${nam_core_SOURCE_DIR}/Dependencies/nlohmann")
 target_compile_options(ibifx_native_host PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(ibifx_native_host PUBLIC ibifx_platform)
+# Também entram no plugin CLAP, que é uma biblioteca dinâmica.
+set_target_properties(ibifx_native_host ibifx_platform ibifx_miniaudio PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_executable(ibifx_native_engine apps/engine/native_main.cpp)
 target_link_libraries(ibifx_native_engine PRIVATE ibifx_native_host)
@@ -475,6 +462,55 @@ if(IBIFX_BUILD_STUDIO)
                 "-DDESTINATION=${IBIFX_STUDIO_RESOURCES}" -P "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio/CopyResources.cmake"
         VERBATIM)
     add_dependencies(ibifx_studio ibifx_studio_resources)
+endif()
+
+# Plugin CLAP: o IbiFX inteiro (com.ibifx.studio) e os três timbres fixos
+# NAM + cabinet que projetos antigos já usam. O SDK é só de headers; modelos e
+# IRs da pessoa continuam fora do repositório. Ver docs/plugin-clap.md.
+FetchContent_Declare(
+    clap_sdk
+    GIT_REPOSITORY https://github.com/free-audio/clap.git
+    GIT_TAG a47f6badb49d948fd009998f28309cdab78979c9
+    SOURCE_SUBDIR __ibifx_external_source_only
+)
+FetchContent_MakeAvailable(clap_sdk)
+
+add_library(ibifx_guitar_clap MODULE src/clap/IbiFXGuitarClap.cpp src/clap/IbiFXPlugin.cpp)
+target_include_directories(ibifx_guitar_clap SYSTEM PRIVATE "${clap_sdk_SOURCE_DIR}/include")
+target_compile_options(ibifx_guitar_clap PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(ibifx_guitar_clap PRIVATE ibifx_native_host)
+if(APPLE)
+    # No macOS um .clap é um pacote: leva a interface e as IRs junto.
+    set_target_properties(ibifx_guitar_clap PROPERTIES
+        BUNDLE ON BUNDLE_EXTENSION clap OUTPUT_NAME "IbiFX"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/src/clap/Info.plist.in"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "org.ibifx.clap"
+        MACOSX_BUNDLE_BUNDLE_NAME "IbiFX"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+    if(IBIFX_BUILD_STUDIO)
+        target_sources(ibifx_guitar_clap PRIVATE src/clap/PluginWindow.cpp)
+        target_include_directories(ibifx_guitar_clap PRIVATE apps/studio)
+        target_include_directories(ibifx_guitar_clap SYSTEM PRIVATE "${choc_SOURCE_DIR}")
+        target_compile_definitions(ibifx_guitar_clap PRIVATE IBIFX_CLAP_WINDOW)
+        target_link_libraries(ibifx_guitar_clap PRIVATE "-framework Cocoa" "-framework WebKit")
+        add_custom_target(ibifx_clap_resources
+            COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+                    "-DDESTINATION=$<TARGET_BUNDLE_CONTENT_DIR:ibifx_guitar_clap>/Resources"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio/CopyResources.cmake"
+            VERBATIM)
+        add_dependencies(ibifx_guitar_clap ibifx_clap_resources)
+
+        # Abre a tela do plugin sem DAW, para desenvolver.
+        add_executable(ibifx_clap_window EXCLUDE_FROM_ALL tools/clap_window.cpp)
+        target_include_directories(ibifx_clap_window PRIVATE src/clap tests)
+        target_include_directories(ibifx_clap_window SYSTEM PRIVATE "${choc_SOURCE_DIR}" "${clap_sdk_SOURCE_DIR}/include"
+            "${nam_core_SOURCE_DIR}/Dependencies/nlohmann")
+        target_link_libraries(ibifx_clap_window PRIVATE ibifx_core "-framework Cocoa" "-framework WebKit")
+        add_dependencies(ibifx_clap_window ibifx_guitar_clap)
+    endif()
+else()
+    set_target_properties(ibifx_guitar_clap PROPERTIES PREFIX "" SUFFIX ".clap")
 endif()
 
 # A ponte de presets fica fora do executável nativo para ser testada sozinha.

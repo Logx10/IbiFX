@@ -2,6 +2,7 @@
 #include "StudioDynamics.h"
 #include "NativeHost.h"
 
+#include "GuitarTrack.h"
 #include "LiveEngine.h"
 #include "RigAssembly.h"
 #include "TempoDetector.h"
@@ -145,12 +146,20 @@ struct NativeHost::Session
     Json lastFiles = Json::array();
     // Configuração do rig atual, para voltar a ela se uma troca falhar.
     Json previous;
+    // Por último: ao fechar, sai antes do motor que ele usa.
+    std::unique_ptr<GuitarTrack> guitar;
 
-    // offline: sem dispositivo; o áudio só anda por "render".
-    Session(const Json& config, AudioDevice::Mode mode, bool offline, fs::path recordings)
-        : rig(std::make_unique<RigBindings>(live.chain(), config)), mode(mode), offline(offline), recordings(std::move(recordings))
+    // host: de quem vêm a taxa, o bloco e a porta quando não há dispositivo.
+    NativeHost& host;
+    std::vector<float> hostedIn, hostedOut;
+
+    // offline: sem dispositivo; o áudio só anda por "render" ou pelo DAW.
+    Session(const Json& config, NativeHost& owner)
+        : rig(std::make_unique<RigBindings>(live.chain(), config)), mode(owner.m_mode), offline(owner.m_offline),
+          recordings(owner.m_recordings), host(owner)
     {
         previous = config;
+        guitar = std::make_unique<GuitarTrack>(live, this->recordings);
         live.practiceSession().setMetronomeEnabled(false);
         live.practiceSession().setBackingTrackVolume(static_cast<float>(trackVolume));
         live.practiceSession().setMetronomeVolume(static_cast<float>(metronomeVolume));
@@ -159,10 +168,31 @@ struct NativeHost::Session
 
     ~Session()
     {
-        stopRecordings();
+        // Uma gravação que não coube no disco não pode derrubar o programa.
+        try { stopRecordings(); }
+        catch (const std::exception&) {}
     }
 
-    bool run() { return offline ? live.prepareOffline(48000, kBlock) : live.start(mode, 48000, kBlock); }
+    bool run()
+    {
+        if (!(offline ? live.prepareOffline(host.m_rate, host.m_block) : live.start(mode, 48000, kBlock))) return false;
+        guitar->refresh();
+        if (host.m_hosted)
+        {
+            hostedIn.assign(2 * static_cast<std::size_t>(host.m_block), 0.0f);
+            hostedOut.assign(hostedIn.size(), 0.0f);
+            if (host.m_rigReady) host.m_rigReady(*rig);
+            host.m_gate.open();
+        }
+        return true;
+    }
+
+    // Antes de mexer na cadeia. run() devolve o som.
+    void silence()
+    {
+        if (host.m_hosted) host.m_gate.close();
+        live.stop();
+    }
 
     // Troca o rig sem fechar a sessão: afinador, faixa, metrônomo e loop de
     // DI continuam. O áudio para só durante a remontagem, como ao abrir uma
@@ -170,7 +200,7 @@ struct NativeHost::Session
     void rebuild(const Json& config)
     {
         stopRecordings();
-        if (!offline) live.stop();
+        silence();
         std::string error;
         try
         {
@@ -196,12 +226,15 @@ struct NativeHost::Session
     {
         if (live.reampRecorder().isRecording()) live.reampRecorder().stop();
         if (live.practiceSession().isRecording()) live.practiceSession().stopRecording();
+        guitar->finish();
     }
 
-    double seconds(std::uint64_t samples) const { return static_cast<double>(samples) / live.sampleRate(); }
+    // Sem dispositivo, vale a taxa pedida.
+    double rate() const { return offline ? host.m_rate : live.sampleRate(); }
+    double seconds(std::uint64_t samples) const { return static_cast<double>(samples) / rate(); }
     std::uint64_t samples(double seconds) const
     {
-        return static_cast<std::uint64_t>(std::llround(seconds * live.sampleRate()));
+        return static_cast<std::uint64_t>(std::llround(seconds * rate()));
     }
 
     Json tuner() const
@@ -219,6 +252,8 @@ struct NativeHost::Session
         auto& looper = live.diLooper();
         const bool recordingTake = live.reampRecorder().isRecording();
         const bool recordingSession = session.isRecording();
+        // Antes do resto: pode fechar uma gravação que encheu.
+        const Json guitarState = guitar->state();
         const double elapsed = recordingTake || recordingSession
             ? std::chrono::duration<double>(std::chrono::steady_clock::now() - recordingSince).count() : 0.0;
         Json track = nullptr;
@@ -239,6 +274,7 @@ struct NativeHost::Session
                            {"volume", session.drumVolume()}, {"styles", drumStyles()}}},
                 {"recording", {{"take", recordingTake}, {"session", recordingSession}, {"seconds", elapsed},
                                {"folder", recordings.string()}, {"files", lastFiles}}},
+                {"guitar", guitarState},
                 {"diLoop", {{"state", diState(looper.state())}, {"take", looper.takeSeconds()},
                             {"recorded", looper.recordedSeconds()}, {"playhead", looper.playheadSeconds()},
                             {"loop", looper.loop()}}},
@@ -275,15 +311,18 @@ struct NativeHost::Session
         }
 
         stopRecordings();
-        if (!offline) live.stop();
+        silence();
         session.adoptTrack(std::move(track), tempo);
         session.stop();
         session.seek(0);
         session.setLoopEnabled(false);
         session.setLoop(0, 0);
+        const auto& source = session.backingTrackSource();
+        const double songSeconds = static_cast<double>(source.samples.size()) / source.sampleRate;
         trackName = request.contains("name") ? request.at("name").get<std::string>() : path.filename().string();
         trackTempo = std::move(tempo);
         ++trackId;
+        guitar->openSong(trackName, songSeconds);
         if (!run()) throw std::runtime_error(live.lastError());
     }
 
@@ -329,7 +368,7 @@ struct NativeHost::Session
         // o dispositivo só para para a troca do vetor.
         auto rendered = session.renderTrackAtSpeed(speed);
         stopRecordings();
-        if (!offline) live.stop();
+        silence();
         std::string error;
         try
         {
@@ -377,6 +416,27 @@ struct NativeHost::Session
         return lastFiles;
     }
 
+    // A guitarra gravada por cima da música (GuitarTrack.h).
+    Json guitarCommand(const Json& request)
+    {
+        const auto command = request.at("command").get<std::string>();
+        if (command == "record")
+        {
+            fs::create_directories(recordings);
+            guitar->record(countIn ? kCountInBeats : 0, recordings / timestamp());
+        }
+        else if (command == "stop") guitar->finish();
+        else if (command == "wave") return guitar->wave(request.at("id").get<int>());
+        else if (command == "export")
+        {
+            const auto kind = request.at("kind").get<std::string>();
+            if (kind != "mix" && kind != "guitar") throw std::invalid_argument("Exportação inválida");
+            guitar->startExport(previous, kind == "mix", recordings / timestamp());
+        }
+        else guitar->command(command, request);
+        return true;
+    }
+
     // Ferramentas do app: afinador, prática, gravação, loop de DI, captador
     // e medição por módulo. Todas rodam aqui, na thread de controle.
     Json tool(const Json& request)
@@ -384,6 +444,14 @@ struct NativeHost::Session
         const auto action = request.at("action").get<std::string>();
         auto& session = live.practiceSession();
         auto& looper = live.diLooper();
+        // Pausar fecha a gravação da guitarra. Mudar o lugar da música no meio
+        // dela deixaria a tomada fora do tempo.
+        if (guitar->isRecording())
+        {
+            if (action == "pause") { guitar->finish(); return true; }
+            if (action == "seek" || action == "loop" || action == "play")
+                throw std::logic_error("Pare a gravação da guitarra antes");
+        }
         if (action == "tuner")
         {
             live.setTunerEnabled(request.at("enabled").get<bool>());
@@ -432,6 +500,7 @@ struct NativeHost::Session
             session.setBackingTrackVolume(static_cast<float>(trackVolume));
         }
         else if (action == "record") return record(request);
+        else if (action == "guitar") return guitarCommand(request);
         else if (action == "diLoop")
         {
             const auto command = request.at("command").get<std::string>();
@@ -491,6 +560,44 @@ struct NativeHost::Session
         return {{"pending", pending}, {"sceneMask", rig->sceneMask()}, {"items", items},
                 {"controls", {{"gain", rig->masterValue(0)}, {"lowCut", rig->masterValue(1)},
                               {"output", rig->masterValue(2)}}}};
+    }
+
+    // O rig que está tocando: os itens de `previous` com os valores de agora.
+    Json snapshot() const
+    {
+        Json config = {{"items", previous.at("items")}, {"scenes", rig->scenesJson()}, {"outputDb", live.chain().outputDb()}};
+        // O ganho vai e volta de dB para linear; arredondar evita sair da faixa.
+        const auto master = [&](std::size_t index, double low, double high) {
+            return std::clamp(std::round(static_cast<double>(rig->masterValue(index)) * 1e4) / 1e4, low, high);
+        };
+        config["controls"] = {{"gain", master(0, -24, 12)}, {"lowCut", master(1, 20, 250)}, {"output", master(2, -24, 12)}};
+        const auto update = [&](Json& item) {
+            const auto index = findIndex(rig->layout(), "instanceId", item.at("instanceId").get<std::string>());
+            const auto& controls = rig->layout()[index].at("controls");
+            for (std::size_t p = 0; p < controls.size(); ++p)
+                item["values"][controls[p].at("key").get<std::string>()] =
+                    std::clamp(rig->value(index, p), controls[p].at("min").get<float>(), controls[p].at("max").get<float>());
+            item["bypassed"] = rig->bypassed(index);
+        };
+        for (auto& item : config["items"])
+        {
+            update(item);
+            if (item.contains("loop")) for (auto& entry : item["loop"]) update(entry);
+        }
+        return config;
+    }
+
+    // Um pedaço de áudio do DAW, até o tamanho preparado.
+    void renderHosted(const float* input, float* left, float* right, std::size_t frames)
+    {
+        for (std::size_t i = 0; i < frames; ++i) hostedIn[2 * i] = hostedIn[2 * i + 1] = input ? input[i] : 0.0f;
+        const bool ok = live.renderOffline(hostedIn.data(), hostedOut.data(), frames, 2);
+        for (std::size_t i = 0; i < frames; ++i)
+        {
+            left[i] = ok ? hostedOut[2 * i] : 0.0f;
+            right[i] = ok ? hostedOut[2 * i + 1] : 0.0f;
+        }
+        host.m_gate.fade(left, right, frames, host.m_rate);
     }
 
     Json handle(const std::string& type, const Json& request)
@@ -609,15 +716,15 @@ NativeHost::Json NativeHost::handle(Json& request)
     {
         if (m_session) throw std::logic_error("Sessão já iniciada");
         resolveFiles(request);
-        m_session = std::make_unique<Session>(request, m_mode, m_offline, m_recordings);
-        return {{"sampleRate", m_session->live.sampleRate()}};
+        m_session = std::make_unique<Session>(request, *this);
+        return {{"sampleRate", m_session->rate()}};
     }
     if (type == "rebuild")
     {
         if (!m_session) throw std::logic_error("Sessão parada");
         resolveFiles(request);
         m_session->rebuild(request);
-        return {{"sampleRate", m_session->live.sampleRate()}};
+        return {{"sampleRate", m_session->rate()}};
     }
     if (type == "stop")
     {
@@ -641,4 +748,62 @@ std::string NativeHost::handleLine(const std::string& line)
         reply = {{"error", error.what()}};
     }
     return reply.dump(-1, ' ', false, Json::error_handler_t::replace);
+}
+
+void NativeHost::setHosted(double sampleRate, int blockSize, std::function<void(RigBindings&)> rigReady)
+{
+    if (!m_offline) throw std::logic_error("O host de plugin não usa dispositivo");
+    const bool same = m_hosted && sampleRate == m_rate && blockSize == m_block;
+    m_rigReady = std::move(rigReady);
+    if (same) return;
+    if (m_session) m_session->silence();
+    m_hosted = true;
+    m_rate = sampleRate;
+    m_block = blockSize;
+    if (m_session && !m_session->run()) throw std::runtime_error(m_session->live.lastError());
+}
+
+NativeHost::Json NativeHost::snapshot() const
+{
+    if (!m_session) throw std::logic_error("Sessão parada");
+    auto config = m_session->snapshot();
+    // A IR de fábrica viaja com o programa: o caminho dela muda de máquina
+    // para máquina e é refeito ao abrir.
+    for (auto& item : config["items"])
+        if (const auto* cabinet = rigassembly::findFactoryCabinet(item.at("gearId").get<std::string>());
+            cabinet && item.value("filePath", std::string{}) == (m_resources / cabinet->file).string())
+            item.erase("filePath");
+    return config;
+}
+
+std::size_t NativeHost::latencySamples() const { return m_session ? m_session->live.chain().latencySamples() : 0; }
+
+RigBindings& NativeHost::rig() { return *m_session->rig; }
+
+bool NativeHost::settled() const
+{
+    const auto& chain = m_session->live.chain();
+    return chain.pendingCommandCount() == 0 && chain.pendingMidiCommandCount() == 0;
+}
+
+void NativeHost::render(const float* input, float* left, float* right, std::size_t frames)
+{
+    m_session->renderHosted(input, left, right, frames);
+}
+
+void NativeHost::applyWhileIdle()
+{
+    if (!m_session || !m_gate.idle() || settled() || !m_gate.enter()) return;
+    std::array<float, 32> left{}, right{};
+    render(nullptr, left.data(), right.data(), std::min<std::size_t>(left.size(), static_cast<std::size_t>(m_block)));
+    m_gate.leave();
+}
+
+void NativeHost::resetSound()
+{
+    // Dentro do bloco: ninguém mais mexe na cadeia.
+    auto& chain = m_session->live.chain();
+    chain.setRealtimeActive(false);
+    chain.reset();
+    chain.setRealtimeActive(true);
 }

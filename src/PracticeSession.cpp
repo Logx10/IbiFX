@@ -14,6 +14,7 @@ void PracticeSession::prepare(double sampleRate)
     m_sampleRate = sampleRate;
     m_transport.prepare(sampleRate);
     m_backingTrack.prepare(sampleRate);
+    m_guitar.prepare(sampleRate);
     m_metronome.prepare(sampleRate);
     m_drums.prepare(sampleRate);
     m_recorder.prepare(sampleRate);
@@ -262,9 +263,32 @@ bool PracticeSession::isRecording() const
     return m_recorder.isRecording();
 }
 
-void PracticeSession::process(std::vector<float>& buffer, std::vector<float>* difference)
+GuitarLane& PracticeSession::guitar()
 {
-    const auto frames = static_cast<std::int64_t>(buffer.size());
+    return m_guitar;
+}
+
+const GuitarLane& PracticeSession::guitar() const
+{
+    return m_guitar;
+}
+
+void PracticeSession::copyForExport(const PracticeSession& other, bool music)
+{
+    m_backingTrack.adoptSpeed(other.trackSpeed(), music ? other.m_backingTrack.rendered() : BackingTrackPlayer::Rendered{});
+    m_backingTrack.setVolume(other.m_backingTrack.volume());
+    m_bpm = other.m_bpm;
+    m_transport.setBpm(static_cast<float>(m_bpm));
+    m_transport.setBeatOriginSeconds(other.firstBeatSeconds());
+    setMetronomeEnabled(false);
+    setDrumsEnabled(music && other.isDrumsEnabled());
+    setDrumStyle(other.drumStyle());
+    setDrumVolume(other.drumVolume());
+}
+
+void PracticeSession::beginBlock(std::size_t frameCount)
+{
+    const auto frames = static_cast<std::int64_t>(frameCount);
 
     std::int64_t left = m_countInLeft.load(std::memory_order_relaxed);
     if (const std::int64_t request = m_countInRequest.exchange(kNoRequest, std::memory_order_acq_rel); request != kNoRequest)
@@ -275,21 +299,55 @@ void PracticeSession::process(std::vector<float>& buffer, std::vector<float>* di
             m_metronome.reset();
     }
 
+    // Nesta ordem: quem vê o play() também vê o seek() feito antes dele, e o
+    // primeiro bloco já sai do lugar certo.
+    const bool running = m_transport.isPlaying();
+    m_transport.applySeek();
+
     // Lida ANTES de advance(): é a posição do PRIMEIRO frame deste bloco,
     // o mesmo contrato que BackingTrackPlayer::process() e
     // Metronome::process() já esperam. Na contagem, o bloco começa `left`
     // amostras antes do ponto em que a música vai entrar, e pode ser negativo.
-    const auto entry = static_cast<std::int64_t>(m_transport.positionSamples());
-    const std::int64_t startPosition = entry - left;
-    const bool counting = left > 0;
-    const bool startsHere = counting && left <= frames;
-    if (startsHere)
+    m_block.left = left;
+    m_block.entry = static_cast<std::int64_t>(m_transport.positionSamples());
+    m_block.start = m_block.entry - left;
+    m_block.counting = left > 0;
+    m_block.startsHere = m_block.counting && left <= frames;
+    m_block.playing = running && !m_block.counting;
+    if (m_block.startsHere)
     {
         m_transport.play();
         if (m_countInRequest.load() == kCancel)
             m_transport.stop();
+        m_block.playing = m_transport.isPlaying();
     }
-    const bool playing = m_transport.isPlaying() && (!counting || startsHere);
+    m_blockBegun = true;
+}
+
+void PracticeSession::processInput(float* mono, std::size_t frames, std::size_t chainLatency)
+{
+    beginBlock(frames);
+    GuitarLane::Block block;
+    block.position = m_block.start;
+    block.entry = m_block.entry;
+    block.rolling = m_block.playing || m_block.counting;
+    if (m_transport.isLoopEnabled())
+    {
+        block.loopStart = static_cast<std::int64_t>(m_transport.loopStartSamples());
+        block.loopEnd = static_cast<std::int64_t>(m_transport.loopEndSamples());
+    }
+    block.chainLatency = chainLatency;
+    m_guitar.process(mono, frames, block);
+}
+
+void PracticeSession::process(std::vector<float>& buffer, std::vector<float>* difference)
+{
+    if (!m_blockBegun)
+        beginBlock(buffer.size());
+    m_blockBegun = false;
+    const auto frames = static_cast<std::int64_t>(buffer.size());
+    const std::int64_t left = m_block.left, entry = m_block.entry, startPosition = m_block.start;
+    const bool counting = m_block.counting, startsHere = m_block.startsHere, playing = m_block.playing;
 
     // O fim da contagem quase nunca coincide com o fim do bloco: a faixa
     // entra no meio dele, na amostra certa.

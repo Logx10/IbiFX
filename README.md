@@ -231,33 +231,27 @@ do CMake baixa o core e o Eigen; o código do core usa a licença MIT
 ([texto incluído](third_party/NEURAL_AMP_MODELER_CORE_LICENSE)). Os avisos de
 licença do Eigen e do JSON também estão em `third_party/`.
 
-### Plugin CLAP para gravação no SoundCraft
+### Plugin CLAP
 
-O alvo `ibifx_guitar_clap` compila o núcleo acima como plugin CLAP. Ele expõe
-três rigs locais: **Major + 421**, **Jubilee + 421** e **Dual L/R + 421**.
-Cada opção lê o preset correspondente em `presets/` ou a receita versionada em
-`examples/guitar/`, carrega o NAM e a IR fora da thread de áudio e recebe uma
-DI mono para produzir saída estéreo. A sessão
-do host precisa estar em 48 kHz.
+O IbiFX completo também é um plugin CLAP, para usar dentro de um DAW: a mesma tela, automação de
+todos os botões e o rig salvo no projeto. A janela existe no macOS; nos outros sistemas o plugin
+usa os controles genéricos do DAW. Ainda não foi testado num DAW de verdade.
 
 ```sh
-cmake -S . -B build-nam -DIBIFX_BUILD_DESKTOP=OFF
-cmake --build build-nam --target ibifx_guitar_clap
+npm --prefix apps/web run build
+cmake --build build --target ibifx_guitar_clap
+cp -R build/IbiFX.clap ~/Library/Audio/Plug-Ins/CLAP/
 ```
 
-O arquivo `build-nam/ibifx_guitar_clap.clap` pode ser descoberto pelo
-SoundCraft com `CLAP_PATH=/caminho/para/IbiFX/build-nam`. O plugin procura os
-presets na pasta `presets/` acima do build e depois em `examples/guitar/`;
-`IBIFX_PRESET_DIR` permite apontar para outra pasta. Os modelos e a IR são
-arquivos locais e não entram no binário. Baixe os dois NAMs no
-[TONE3000](https://www.tone3000.com/tones/john-frusciante-amps-38981) e a IR no
+Detalhes, limites e o que falta: [Plugin CLAP](docs/plugin-clap.md).
+
+O pacote mantém os três timbres fixos de antes: **Major + 421**, **Jubilee + 421** e
+**Dual L/R + 421**. Cada um lê o preset em `presets/` ou em `examples/guitar/` (ou na pasta de
+`IBIFX_PRESET_DIR`) e só funciona a 48 kHz. Os modelos e a IR deles são arquivos locais: baixe os dois
+NAMs no [TONE3000](https://www.tone3000.com/tones/john-frusciante-amps-38981) e a IR no
 [pacote JCM800 da Tone Factor](https://www.tonefactor.co/product-page/83-marsh-800-g12-65-4x12a-xr-ir-pack).
 O SDK [CLAP](https://github.com/free-audio/clap) é usado na revisão
 `a47f6bad` sob licença MIT ([texto incluído](third_party/CLAP_SDK_LICENSE)).
-Para controlar o nível e a polaridade de cada amp separadamente no SoundCraft,
-use Major e Jubilee em duas pistas mono que recebem a mesma DI. O preset Dual
-entrega os dois caminhos em L/R na mesma pista estéreo; o controle Ø dessa
-pista inverte os dois lados juntos.
 
 ### Cenas no desktop
 
@@ -867,7 +861,8 @@ operacional: ele contém caminhos absolutos daquela máquina.
   [gabinete com dois microfones](docs/dual-mic-cabinet.md), [modelos NAM](docs/nam.md) e
   [distribuição web](docs/web-distribution.md).
 - [IbiFX Studio](docs/studio.md) — a interface React numa janela nativa, com o áudio em C++.
-- [Plano da aba Prática](docs/plano-pratica.md) — o que falta para tocar junto, cortar e gravar por cima.
+- [Aba Prática](docs/plano-pratica.md) — tocar junto, gravar por cima, cortar, e os atalhos do teclado.
+- [Plugin CLAP](docs/plugin-clap.md) — o IbiFX dentro de um DAW.
 - [Transposição](docs/transposicao.md) — afinar meio tom abaixo ou somar uma oitava, com medições.
 - [Caixas de fábrica](docs/caixas-de-fabrica.md) — as seis caixas próprias e como são feitas.
 - [Efeitos estéreo](docs/efeitos-estereo.md) — chorus, ping-pong e hall que não cancelam em mono.
