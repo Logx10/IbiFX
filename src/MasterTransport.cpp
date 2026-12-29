@@ -1,5 +1,7 @@
 #include "MasterTransport.h"
 
+#include <cmath>
+
 void MasterTransport::prepare(double sampleRate)
 {
     m_sampleRate.store(sampleRate, std::memory_order_relaxed);
@@ -40,6 +42,16 @@ void MasterTransport::setBpm(float bpm)
 float MasterTransport::bpm() const
 {
     return m_bpm.load(std::memory_order_relaxed);
+}
+
+void MasterTransport::setBeatOriginSeconds(double seconds)
+{
+    m_beatOriginSeconds.store(std::isfinite(seconds) ? seconds : 0.0, std::memory_order_relaxed);
+}
+
+double MasterTransport::beatOriginSeconds() const
+{
+    return m_beatOriginSeconds.load(std::memory_order_relaxed);
 }
 
 void MasterTransport::setLoop(std::uint64_t startSamples, std::uint64_t endSamples)
@@ -97,7 +109,7 @@ double MasterTransport::positionBeats() const
         return 0.0;
 
     // segundos por batida = 60 / bpm; batidas = segundos / segundos-por-batida.
-    return positionSeconds() * (static_cast<double>(bpmValue) / 60.0);
+    return (positionSeconds() - beatOriginSeconds()) * (static_cast<double>(bpmValue) / 60.0);
 }
 
 void MasterTransport::advance(std::size_t frameCount)

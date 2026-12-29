@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "MasterTransport.h"
@@ -34,11 +35,12 @@
 // São 24 vozes; sem voz livre, a mais antiga é roubada.
 //
 // COMO O SEQUENCIADOR LÊ O TRANSPORT
-// Igual ao Metronome: a posição 0 é o início de um compasso 4/4, e o BPM
+// Igual ao Metronome: a origem da grade do transport (posição 0, se ninguém
+// a mudar) é o início de um compasso 4/4, e o BPM
 // vem do transport. Cada estilo tem uma grade (4 passos por tempo =
 // semicolcheias; 3 por tempo = tercinas no shuffle) e um padrão de um ou
 // dois compassos. O passo absoluto k começa na amostra
-// llround(k * amostrasPorPasso), sempre derivado da posição absoluta,
+// llround(origem + k * amostrasPorPasso), sempre derivado da posição absoluta,
 // nunca acumulado, para não derivar quando a conta não é inteira. Em cada
 // bloco, os passos que caem dentro de [início, início + tamanho) disparam
 // exatamente na amostra certa: o bloco é renderizado até ali, as vozes
@@ -91,6 +93,10 @@ public:
     // antes de advance(), como no Metronome).
     void process(std::vector<float>& buffer, std::uint64_t startPositionSamples);
 
+    // O mesmo com a posição (que pode ser negativa) e o "tocando" ditos por
+    // quem chama. Com running falso, só as vozes que já soavam continuam.
+    void processAt(std::vector<float>& buffer, std::int64_t startPositionSamples, bool running);
+
 private:
     struct Voice;
 
@@ -111,6 +117,8 @@ private:
     std::uint64_t m_voiceCounter = 0;
     std::size_t m_clapGap = 528;
 
-    // Último passo absoluto disparado; -1 = nenhum.
-    std::int64_t m_lastTriggeredStep = -1;
+    // Último passo absoluto disparado. Pode ser negativo: antes da origem da
+    // grade os passos são contados para trás.
+    static constexpr std::int64_t kNoStep = std::numeric_limits<std::int64_t>::min();
+    std::int64_t m_lastTriggeredStep = kNoStep;
 };

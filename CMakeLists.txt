@@ -401,6 +401,7 @@ add_library(ibifx_platform STATIC
     src/platform/LiveEngine.cpp
     src/platform/RigTransition.cpp
     src/platform/Terminal.cpp
+    src/platform/TrackReader.cpp
 )
 
 target_include_directories(ibifx_platform PUBLIC src/platform)

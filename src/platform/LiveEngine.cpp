@@ -401,8 +401,9 @@ void LiveEngine::processBlock(float* output,
     {
         m_stereoBuffer.resize(frames);
         m_rigs.process(m_monoBuffer, &m_stereoBuffer);
-        // Prática e reamp continuam mono. Guardamos a diferença estéreo
-        // para somá-la de volta depois da backing track e do clique.
+        // O reamp continua mono. Daqui em diante o estéreo é centro
+        // (m_monoBuffer) e diferença (m_stereoBuffer): a prática soma a faixa
+        // nos dois, e o clique só no centro.
         for (std::size_t frame = 0; frame < frames; ++frame)
         {
             const float left = cleanAudioSample(m_monoBuffer[frame]);
@@ -430,7 +431,7 @@ void LiveEngine::processBlock(float* output,
     // sinal já processado, e grava a sessão se isRecording(). Roda DEPOIS
     // do ReampRecorder de propósito — ver o comentário em
     // LiveEngine::practiceSession().
-    m_practiceSession.process(m_monoBuffer);
+    m_practiceSession.process(m_monoBuffer, stereoOutput ? &m_stereoBuffer : nullptr);
 
     // Afinando em mudo: silencia a saída, mas só DEPOIS de tudo acima —
     // uma gravação em andamento continua recebendo o sinal normalmente.
@@ -460,7 +461,7 @@ void LiveEngine::processBlock(float* output,
     m_inputPeak.store(picoEntrada, std::memory_order_relaxed);
     m_outputPeak.store(picoSaida, std::memory_order_relaxed);
 
-    // Reintercala: pares L/R. A prática foi somada igualmente aos dois.
+    // Reintercala: pares L/R.
     for (std::size_t frame = 0; frame < frames; ++frame)
     {
         const float mid = m_monoBuffer[frame];

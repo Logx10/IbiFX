@@ -26,10 +26,12 @@
 // chamar process() de novo com essa posição — é o "loop A/B" do título da
 // fase, resolvido por composição, não por código novo aqui.
 //
-// MONO, PELO MESMO MOTIVO DO LiveEngine
-// A cadeia inteira do IbiFX é mono (ver o comentário em LiveEngine.h);
-// uma backing track estéreo é reduzida à média dos canais no load(), para
-// poder ser somada ao mesmo buffer mono de todo o resto.
+// ESTÉREO COMO CENTRO E DIFERENÇA
+// A cadeia do IbiFX entrega um buffer mono; o LiveEngine guarda o estéreo à
+// parte, como a diferença entre os lados (direita - esquerda). A faixa usa a
+// mesma forma: o centro (média dos canais) é somado ao buffer mono, e a
+// diferença, ao outro. Numa saída mono basta ignorar a diferença, e o
+// resultado é a média de sempre.
 //
 // A conversão de sample rate acontece ao carregar a faixa ou mudar a taxa
 // do motor, fora da thread de áudio. A cópia original fica guardada para
@@ -37,6 +39,13 @@
 class BackingTrackPlayer
 {
 public:
+    // A faixa pronta para tocar, na taxa do motor e na velocidade escolhida.
+    struct Rendered
+    {
+        std::vector<float> samples;     // centro
+        std::vector<float> difference;  // direita - esquerda; vazio = mono
+    };
+
     BackingTrackPlayer() = default;
 
     // Define o sample rate do motor e reconverte uma faixa já carregada
@@ -46,6 +55,27 @@ public:
     // Lê um .wav, reduz a mono e converte à taxa do motor. Lança se o arquivo
     // não puder ser lido. Chamar apenas com o áudio parado.
     void load(const std::string& path);
+
+    // O mesmo em dois passos, para o som não parar durante o cálculo:
+    // prepareTrack() converte e estica fora da thread de áudio e pode rodar
+    // com outra faixa tocando; adopt() só troca os vetores e exige o áudio
+    // parado. Quem lê o arquivo é quem chama (ver TrackReader.h).
+    struct Source
+    {
+        std::vector<float> samples;     // centro, na taxa do arquivo
+        std::vector<float> difference;  // direita - esquerda; vazio = mono
+        double sampleRate = 0.0;
+    };
+    struct Prepared
+    {
+        Source source;
+        Rendered rendered;
+    };
+    Prepared prepareTrack(Source source) const;
+    void adopt(Prepared track);
+
+    // A faixa original, na velocidade normal: é nela que se mede o BPM.
+    const Source& source() const;
 
     bool isLoaded() const;
     std::uint64_t lengthSamples() const;
@@ -64,8 +94,8 @@ public:
     // setSpeed() em dois passos, para o som não parar durante o cálculo:
     // renderAtSpeed() só lê a cópia original e pode rodar com o áudio
     // tocando; adoptSpeed() troca o vetor e exige o áudio parado.
-    std::vector<float> renderAtSpeed(double speed) const;
-    void adoptSpeed(double speed, std::vector<float> samples);
+    Rendered renderAtSpeed(double speed) const;
+    void adoptSpeed(double speed, Rendered rendered);
     static double clampSpeed(double speed);
 
     // Soma o trecho do arquivo correspondente à posição informada ao
@@ -74,15 +104,20 @@ public:
     // buffer — mesmo contrato do Metronome::process(). Depois do fim do
     // arquivo, sem loop que traga de volta, fica em silêncio — não trava,
     // não repete a última amostra, não lança.
-    void process(std::vector<float>& buffer, std::uint64_t startPositionSamples);
+    //
+    // difference, se houver, tem o tamanho do buffer e recebe a diferença
+    // entre os lados. silentFrames deixa o começo do buffer intocado, sem
+    // mudar a conta da posição: é como a contagem termina no meio de um bloco.
+    void process(std::vector<float>& buffer, std::uint64_t startPositionSamples, std::vector<float>* difference = nullptr,
+                 std::size_t silentFrames = 0);
 
 private:
+    Rendered render(const Source& source, double speed) const;
 
     double m_sampleRate = 48000.0;
     double m_speed = 1.0;
-    double m_fileSampleRate = 0.0;
-    std::vector<float> m_originalSamples;
-    std::vector<float> m_samples;
+    Source m_original;
+    Rendered m_rendered;
     // Atômico: a interface muda o volume com o áudio rodando.
     std::atomic<float> m_volume{1.0f};
 };

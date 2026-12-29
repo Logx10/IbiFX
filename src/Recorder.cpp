@@ -25,14 +25,20 @@ void Recorder::prepare(double sampleRate)
     m_sampleRate = sampleRate;
 }
 
-void Recorder::start(const std::string& path)
+void Recorder::start(const std::string& path, std::size_t channelCount)
 {
+    if (channelCount != 1 && channelCount != 2)
+    {
+        throw std::invalid_argument("a gravacao tem 1 ou 2 canais");
+    }
+
     if (m_recording.load(std::memory_order_relaxed))
     {
         throw std::runtime_error("Recorder::start chamado enquanto ja estava gravando");
     }
 
     m_path = path;
+    m_channelCount = channelCount;
     m_recorded.clear();
     m_recordedCount.store(0, std::memory_order_relaxed);
     m_writeIndex.store(0, std::memory_order_relaxed);
@@ -67,6 +73,34 @@ void Recorder::pushSamples(const float* samples, std::size_t count)
 
         m_ring[writeIndex] = samples[i];
         writeIndex = nextWrite;
+    }
+
+    m_writeIndex.store(writeIndex, std::memory_order_release);
+}
+
+void Recorder::pushStereo(const float* centre, const float* difference, std::size_t frames)
+{
+    if (!m_recording.load(std::memory_order_relaxed))
+    {
+        return;
+    }
+
+    const std::size_t capacity = m_ring.size();
+    std::size_t writeIndex = m_writeIndex.load(std::memory_order_relaxed);
+    const std::size_t readIndex = m_readIndex.load(std::memory_order_acquire);
+
+    for (std::size_t i = 0; i < frames; ++i)
+    {
+        const std::size_t second = (writeIndex + 1) % capacity, after = (writeIndex + 2) % capacity;
+        if (second == readIndex || after == readIndex)
+        {
+            break;
+        }
+
+        const float side = difference != nullptr ? 0.5f * difference[i] : 0.0f;
+        m_ring[writeIndex] = centre[i] - side;
+        m_ring[second] = centre[i] + side;
+        writeIndex = after;
     }
 
     m_writeIndex.store(writeIndex, std::memory_order_release);
@@ -156,7 +190,19 @@ void Recorder::diskThreadLoop()
 
     WavFile file;
     file.sampleRate = m_sampleRate;
-    file.channels = {m_recorded};
+    if (m_channelCount == 1)
+    {
+        file.channels = {m_recorded};
+    }
+    else
+    {
+        file.channels.assign(2, std::vector<float>(m_recorded.size() / 2));
+        for (std::size_t i = 0; i < m_recorded.size() / 2; ++i)
+        {
+            file.channels[0][i] = m_recorded[2 * i];
+            file.channels[1][i] = m_recorded[2 * i + 1];
+        }
+    }
 
     // Gravação de verdade: com dither (ver WavFile.h).
     wav::write(m_path, file, true);

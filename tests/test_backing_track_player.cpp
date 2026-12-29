@@ -6,6 +6,8 @@
 //
 // A infra de verificação vive em test_helpers.h.
 
+#include <cstdint>
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -301,6 +303,29 @@ void testSpeedKeepsPitch()
     removeIfExists(path);
 }
 
+// Mais devagar, os dois lados usam os mesmos recortes: um lado que é metade do
+// outro continua sendo metade, amostra por amostra.
+void testSpeedKeepsTheStereoImage()
+{
+    std::cout << "velocidade preserva o estereo\n";
+    BackingTrackPlayer::Source source{std::vector<float>(48000), std::vector<float>(48000), 44100.0};
+    std::uint32_t noise = 1;
+    for (std::size_t i = 0; i < source.samples.size(); ++i)
+    {
+        noise = noise * 1664525u + 1013904223u;
+        source.samples[i] = 0.3f * (static_cast<float>(noise >> 8) / 8388608.0f - 1.0f);
+        source.difference[i] = -0.5f * source.samples[i];
+    }
+    BackingTrackPlayer player;
+    player.prepare(48000.0);
+    player.adopt(player.prepareTrack(std::move(source)));
+    const auto slow = player.renderAtSpeed(0.7);
+    float worst = slow.difference.size() == slow.samples.size() ? 0.0f : 1.0f;
+    for (std::size_t i = 0; i < std::min(slow.samples.size(), slow.difference.size()); ++i)
+        worst = std::max(worst, std::abs(slow.difference[i] + 0.5f * slow.samples[i]));
+    check(slow.samples.size() > 70000 && worst < 1e-5f, "a 70 %, a relacao entre os lados nao muda");
+}
+
 int main()
 {
     std::cout << "\n=== testes do BackingTrackPlayer ===\n\n";
@@ -315,6 +340,7 @@ int main()
     testMismatchedSampleRateResamples();
     testMissingFileThrows();
     testSpeedKeepsPitch();
+    testSpeedKeepsTheStereoImage();
 
     return reportResults();
 }

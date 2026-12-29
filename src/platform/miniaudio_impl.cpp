@@ -20,8 +20,8 @@
 #define MINIAUDIO_IMPLEMENTATION
 
 // Desliga o que o IbiFX não usa. Cada bloco removido é código que não é
-// compilado, não entra no binário e não pode falhar.
-#define MA_NO_DECODING
+// compilado, não entra no binário e não pode falhar. A decodificação fica
+// ligada: o TrackReader abre MP3 e FLAC com ela.
 #define MA_NO_ENCODING
 #define MA_NO_GENERATION
 #define MA_NO_RESOURCE_MANAGER

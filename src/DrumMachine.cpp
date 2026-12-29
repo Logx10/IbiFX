@@ -449,7 +449,7 @@ void DrumMachine::reset()
         m_voices[i] = Voice(0xBEEFu + static_cast<std::uint32_t>(i) * 977u);
 
     m_voiceCounter = 0;
-    m_lastTriggeredStep = -1;
+    m_lastTriggeredStep = kNoStep;
     m_currentVolume = m_volume.load(std::memory_order_relaxed);
 }
 
@@ -620,7 +620,8 @@ void DrumMachine::trigger(int instrument, float velocity)
 void DrumMachine::triggerStep(int style, std::int64_t absoluteStep)
 {
     const Pattern& p = kPatterns[static_cast<std::size_t>(style)];
-    const int step = static_cast<int>(absoluteStep % patternLength(p));
+    const int length = patternLength(p);
+    const int step = static_cast<int>((absoluteStep % length + length) % length);
 
     // Na ordem das linhas: o chimbal fechado vem antes do aberto, então um
     // aberto no mesmo passo não é abafado por ele.
@@ -660,6 +661,11 @@ float DrumMachine::renderSample()
 
 void DrumMachine::process(std::vector<float>& buffer, std::uint64_t startPositionSamples)
 {
+    processAt(buffer, static_cast<std::int64_t>(startPositionSamples), m_transport.isPlaying());
+}
+
+void DrumMachine::processAt(std::vector<float>& buffer, std::int64_t start, bool running)
+{
     const std::size_t frames = buffer.size();
     if (frames == 0)
         return;
@@ -675,24 +681,25 @@ void DrumMachine::process(std::vector<float>& buffer, std::uint64_t startPositio
     // Duração de um passo em amostras; 0 = nada a disparar neste bloco.
     const float bpm = m_transport.bpm();
     double stepLength = 0.0;
-    if (m_transport.isPlaying() && std::isfinite(bpm) && bpm > 0.0f)
+    if (running && std::isfinite(bpm) && bpm > 0.0f)
         stepLength = static_cast<double>(m_sampleRate) * 60.0 / static_cast<double>(bpm)
                    / static_cast<double>(pattern.stepsPerBeat);
     if (stepLength < 1.0)
         stepLength = 0.0;
 
-    const auto stepStart = [stepLength](std::int64_t k) {
-        return static_cast<std::uint64_t>(std::llround(static_cast<double>(k) * stepLength));
+    const double origin = m_transport.beatOriginSeconds() * static_cast<double>(m_sampleRate);
+    const auto stepStart = [stepLength, origin](std::int64_t k) {
+        return static_cast<std::int64_t>(std::llround(origin + static_cast<double>(k) * stepLength));
     };
 
     // Primeiro passo cujo início cai em startPositionSamples ou depois.
     std::int64_t nextStep = 0;
     if (stepLength > 0.0)
     {
-        nextStep = static_cast<std::int64_t>(std::ceil(static_cast<double>(startPositionSamples) / stepLength));
-        while (nextStep > 0 && stepStart(nextStep - 1) >= startPositionSamples)
+        nextStep = static_cast<std::int64_t>(std::ceil((static_cast<double>(start) - origin) / stepLength));
+        while (stepStart(nextStep - 1) >= start)
             --nextStep;
-        while (stepStart(nextStep) < startPositionSamples)
+        while (stepStart(nextStep) < start)
             ++nextStep;
     }
 
@@ -704,7 +711,7 @@ void DrumMachine::process(std::vector<float>& buffer, std::uint64_t startPositio
 
         if (stepLength > 0.0)
         {
-            const std::uint64_t offset = stepStart(nextStep) - startPositionSamples;
+            const auto offset = static_cast<std::uint64_t>(stepStart(nextStep) - start);
             if (offset < frames)
             {
                 segmentEnd = static_cast<std::size_t>(offset);

@@ -134,6 +134,13 @@ add_executable(test_live_engine
 target_compile_options(test_live_engine PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_live_engine PRIVATE ibifx_platform Threads::Threads)
 
+add_executable(test_track_reader
+    test_track_reader.cpp
+)
+target_compile_options(test_track_reader PRIVATE ${IBIFX_WARNINGS})
+target_compile_definitions(test_track_reader PRIVATE IBIFX_TEST_DATA="${CMAKE_SOURCE_DIR}/tests/data")
+target_link_libraries(test_track_reader PRIVATE ibifx_platform Threads::Threads)
+
 add_executable(test_high_pass_filter
     test_high_pass_filter.cpp
 )
@@ -596,6 +603,7 @@ add_test(NAME scenes COMMAND test_scenes)
 add_test(NAME bypass COMMAND test_bypass)
 add_test(NAME rig_transition COMMAND test_rig_transition)
 add_test(NAME live_engine COMMAND test_live_engine)
+add_test(NAME track_reader COMMAND test_track_reader)
 add_test(NAME high_pass_filter COMMAND test_high_pass_filter)
 add_test(NAME pickup_simulator COMMAND test_pickup_simulator)
 add_test(NAME low_pass_filter COMMAND test_low_pass_filter)

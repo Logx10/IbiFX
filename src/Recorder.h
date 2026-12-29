@@ -70,13 +70,20 @@ public:
 
     // Começa a gravar: zera o buffer, sobe a thread de disco. Lança se já
     // estiver gravando. Chamada do domínio de controle.
-    void start(const std::string& path);
+    // channelCount: 1 ou 2.
+    void start(const std::string& path, std::size_t channelCount = 1);
 
     // Deposita amostras no buffer circular. Chamada da THREAD DE ÁUDIO, a
     // cada bloco processado — não bloqueia, não aloca. Sem efeito se não
     // estiver gravando (chamar sempre é seguro; quem usa não precisa
     // checar isRecording() antes).
     void pushSamples(const float* samples, std::size_t count);
+
+    // Para uma gravação de dois canais: centro e diferença (direita -
+    // esquerda), como o LiveEngine guarda o estéreo. difference nulo grava os
+    // dois lados iguais. Com o buffer cheio, descarta pares inteiros: meio par
+    // trocaria os lados do resto do arquivo.
+    void pushStereo(const float* centre, const float* difference, std::size_t frames);
 
     // Sinaliza a thread de disco para drenar o que resta e escrever o
     // arquivo, e espera (join) ela terminar. BLOQUEIA até o arquivo estar
@@ -116,6 +123,7 @@ private:
 
     double m_sampleRate = 48000.0;
     std::string m_path;
+    std::size_t m_channelCount = 1;
 
     std::thread m_diskThread;
     std::atomic<bool> m_recording{false};

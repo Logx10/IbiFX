@@ -30,14 +30,21 @@ export type DspStats = {
 export type TunerReading = { enabled: boolean; muted: boolean; valid: boolean; note: string; hz: number; cents: number };
 export type DiLoopState = { state: 'empty' | 'recording' | 'ready' | 'playing'; take: number; recorded: number; playhead: number; loop: boolean };
 export type PracticeState = {
-  track: { name: string; seconds: number } | null;
+  // tempo: andamento achado na faixa, na velocidade normal; null se não há.
+  // id muda a cada faixa aberta.
+  track: { id?: number; name: string; seconds: number; tempo?: { bpm: number; steady: boolean; confidence: number } | null } | null;
+  // Verdadeiro também durante a contagem.
   playing: boolean;
+  // Um compasso de cliques antes de a música entrar; left: batidas que faltam.
+  countIn?: { enabled: boolean; left: number };
   position: number;
   volume: number;
   // Velocidade de estudo da faixa, sem mudar o tom (0,5 a 1,25).
   speed: number;
   loop: { start: number; end: number; enabled: boolean };
   bpm: number;
+  // Onde cai a batida 1, em segundos da faixa como ela está tocando.
+  firstBeat?: number;
   metronome: boolean;
   metronomeVolume: number;
   // Bateria de estudo no mesmo tempo do metrônomo.
@@ -47,15 +54,22 @@ export type PracticeState = {
   pickup: number;
   profiling: boolean;
 };
+// Desenho da faixa aberta: pico e nível médio, de 0 a 255, a cada 10 ms da
+// música original.
+export type Wave = { peaks: number[]; levels: number[] };
 export type ToolCommand =
   | { action: 'tuner'; enabled: boolean; muted: boolean }
   | { action: 'pickup'; mode: number }
   | { action: 'profile'; enabled: boolean }
   | { action: 'load'; path: string; name: string }
   | { action: 'play' } | { action: 'pause' }
+  | { action: 'countIn'; enabled: boolean }
+  | { action: 'waveform' }
   | { action: 'seek'; seconds: number }
   | { action: 'loop'; start: number; end: number; enabled: boolean }
   | { action: 'bpm'; bpm: number }
+  // O tempo 1 do compasso é agora.
+  | { action: 'downbeat' }
   | { action: 'metronome'; enabled: boolean; volume: number }
   | { action: 'volume'; volume: number }
   | { action: 'speed'; speed: number }
@@ -68,7 +82,8 @@ export interface StudioTools {
   tuner(): Promise<TunerReading>;
   practice(): Promise<PracticeState>;
   run(command: ToolCommand): Promise<unknown>;
-  // Faixa de prática .wav escolhida na tela.
+  waveform(): Promise<Wave>;
+  // Faixa de prática (.wav, .mp3 ou .flac) escolhida na tela.
   loadTrack(file: File): Promise<void>;
   // Mostra uma gravação no Finder ou no Explorer.
   reveal(path: string): Promise<boolean>;

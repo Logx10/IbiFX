@@ -478,6 +478,20 @@ void testStoppedTransportAndAdd()
     check(added, "sem prepare(): toca a 48 kHz e SOMA ao que havia no buffer");
 }
 
+// Com a origem da grade fora do zero, a bateria é a mesma, só deslocada; e
+// antes da origem o padrão corre para trás sem sair da conta.
+void testBeatOriginShiftsThePattern()
+{
+    std::cout << "origem da grade desloca o padrao\n";
+    constexpr double kRate = 48000.0;
+    Rig plain(kRate, 120.0f, kBlues), shifted(kRate, 120.0f, kBlues);
+    const double bar = 2.0;
+    shifted.transport.setBeatOriginSeconds(4.0 * bar + 0.25);
+    const auto offset = static_cast<std::uint64_t>(0.25 * kRate);
+    const std::vector<float> a = render(plain.drums, 0, 96000, 128), b = render(shifted.drums, offset, 96000, 128);
+    check(peakAbs(a) > 0.1f && a == b, "quatro compassos antes da origem, amostra por amostra");
+}
+
 int main()
 {
     std::cout << "\n=== testes do DrumMachine ===\n\n";
@@ -495,5 +509,6 @@ int main()
     testResetSilences();
     testStoppedTransportAndAdd();
 
+    testBeatOriginShiftsThePattern();
     return reportResults();
 }

@@ -418,4 +418,23 @@ void write(const std::string& path, const WavFile& file, bool dither)
         throw std::runtime_error("falha ao gravar '" + path + "'");
     }
 }
+
+std::vector<float> toMono(const WavFile& file)
+{
+    std::vector<float> mono(file.frameCount(), 0.0f);
+    for (const std::vector<float>& channel : file.channels)
+        for (std::size_t i = 0; i < mono.size(); ++i) mono[i] += channel[i];
+
+    const float scale = 1.0f / static_cast<float>(file.channelCount());
+    for (float& sample : mono) sample *= scale;
+    return mono;
+}
+
+std::vector<float> stereoDifference(const WavFile& file)
+{
+    if (file.channelCount() != 2 || file.channels[0] == file.channels[1]) return {};
+    std::vector<float> difference(file.channels[1]);
+    for (std::size_t i = 0; i < difference.size(); ++i) difference[i] -= file.channels[0][i];
+    return difference;
+}
 }

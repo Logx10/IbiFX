@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "MasterTransport.h"
@@ -52,8 +53,8 @@ public:
     float volume() const;
 
     // Quantos tempos por compasso — o primeiro tempo de cada compasso soa
-    // num tom mais agudo (acentuado). Assume que a posição 0 do transport
-    // é o início de um compasso; não lida com anacruse.
+    // num tom mais agudo (acentuado). O compasso começa na
+    // origem da grade do transport (posição 0, se ninguém a mudar).
     void setBeatsPerBar(int beatsPerBar);
     int beatsPerBar() const;
 
@@ -62,6 +63,13 @@ public:
     // chama precisa saber essa posição de antemão (lida do transport antes
     // de avançá-lo, nunca depois).
     void process(std::vector<float>& buffer, std::uint64_t startPositionSamples);
+
+    // O mesmo com a posição e o "tocando" ditos por quem chama. A posição pode
+    // ser negativa: é a contagem antes do início da música. Com running falso,
+    // só termina o clique que já estava soando. Nenhum clique novo começa em
+    // untilPosition ou depois.
+    void processAt(std::vector<float>& buffer, std::int64_t startPositionSamples, bool running,
+                   std::int64_t untilPosition = std::numeric_limits<std::int64_t>::max());
 
 private:
     void triggerClick(bool accented);
@@ -82,6 +90,9 @@ private:
 
     // Índice do último tempo já disparado, para não redisparar o mesmo
     // tempo duas vezes se process() for chamado de um jeito incomum (ex.:
-    // testes que repetem a mesma posição). -1 = nenhum ainda.
-    std::int64_t m_lastTriggeredBeat = -1;
+    // testes que repetem a mesma posição). Pode ser negativo: antes da
+    // origem da grade (MasterTransport::setBeatOriginSeconds) as batidas são
+    // contadas para trás.
+    static constexpr std::int64_t kNoBeat = std::numeric_limits<std::int64_t>::min();
+    std::int64_t m_lastTriggeredBeat = kNoBeat;
 };

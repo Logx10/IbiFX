@@ -1,6 +1,6 @@
 import { sessionCommands, validateRig, type AudioEngine, type AudioSession, type DspStats,
   type Edit, type Levels, type PracticeState, type PresetScene, type Query, type SessionOptions,
-  type StudioTools, type ToolCommand, type TunerReading } from './contract.ts';
+  type StudioTools, type ToolCommand, type TunerReading, type Wave } from './contract.ts';
 import type { RigItem } from './rig';
 import { buildMismatch, type BuildInfo } from './build.ts';
 
@@ -90,6 +90,7 @@ export class NativeAudioEngine implements AudioEngine {
       tuner: () => ask<TunerReading>({ type: 'tuner' }),
       practice: () => ask<PracticeState>({ type: 'practice' }),
       run: (command) => ask({ type: 'tool', ...command }),
+      waveform: () => ask<Wave>({ type: 'tool', action: 'waveform' }),
       async loadTrack(file) {
         if (!resolveFile) throw new Error('O host não oferece seleção de arquivos locais.');
         await ask({ type: 'tool', action: 'load', path: await resolveFile(file, 'track'), name: file.name });

@@ -8,6 +8,9 @@
 //
 // A infra de verificação vive em test_helpers.h.
 
+#include <algorithm>
+#include <cstdint>
+#include <utility>
 #include <cmath>
 #include <cstddef>
 #include <iostream>
@@ -95,6 +98,32 @@ void testDownsamplingFiltersWhatNoLongerFits()
     check(peak < 0.01f, "sobra menos de 2% da amplitude original (0.5)");
 }
 
+// A versão rápida, das faixas de prática, é a mesma conta com os pesos
+// guardados: mesmo tamanho e mesmo resultado, inclusive nas pontas.
+void testLongMatchesTheReference()
+{
+    std::cout << "resampleLong igual a resample\n";
+    std::vector<float> input(9001);
+    std::uint32_t noise = 1;
+    for (float& sample : input)
+    {
+        noise = noise * 1664525u + 1013904223u;
+        sample = static_cast<float>(noise >> 8) / 8388608.0f - 1.0f;
+    }
+    const std::vector<std::pair<double, double>> rates{
+        {44100.0, 48000.0}, {48000.0, 44100.0}, {22050.0, 48000.0}, {96000.0, 48000.0}, {44100.5, 48000.0}, {48000.0, 48000.0}};
+    for (const auto& [from, to] : rates)
+    {
+        const std::vector<float> reference = resample(input, from, to), fast = resampleLong(input, from, to);
+        float worst = reference.size() == fast.size() ? 0.0f : 1.0f;
+        for (std::size_t i = 0; i < std::min(reference.size(), fast.size()); ++i)
+            worst = std::max(worst, std::fabs(reference[i] - fast[i]));
+        check(worst < 3e-6f, std::to_string(static_cast<int>(from)) + " -> " + std::to_string(static_cast<int>(to)));
+    }
+    check(resampleLong({}, 44100.0, 48000.0).empty() && resampleLong({0.5f}, 44100.0, 48000.0).size() == resample({0.5f}, 44100.0, 48000.0).size(),
+          "vazio e uma amostra so");
+}
+
 int main()
 {
     std::cout << "\n=== testes do resample ===\n\n";
@@ -105,5 +134,6 @@ int main()
     testDownsampledSineMatchesTheSineAtTheNewRate();
     testDownsamplingFiltersWhatNoLongerFits();
 
+    testLongMatchesTheReference();
     return reportResults();
 }

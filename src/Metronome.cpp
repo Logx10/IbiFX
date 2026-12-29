@@ -31,7 +31,7 @@ void Metronome::reset()
 {
     m_clickSampleIndex = 0;
     m_clickLengthSamples = 0;
-    m_lastTriggeredBeat = -1;
+    m_lastTriggeredBeat = kNoBeat;
 }
 
 void Metronome::setVolume(float volume)
@@ -79,26 +79,35 @@ float Metronome::renderClickSample()
 
 void Metronome::process(std::vector<float>& buffer, std::uint64_t startPositionSamples)
 {
+    processAt(buffer, static_cast<std::int64_t>(startPositionSamples), m_transport.isPlaying());
+}
+
+void Metronome::processAt(std::vector<float>& buffer, std::int64_t startPositionSamples, bool running,
+                          std::int64_t untilPosition)
+{
     const float bpm = m_transport.bpm();
-    const bool playing = m_transport.isPlaying();
+    const double origin = m_transport.beatOriginSeconds() * m_sampleRate;
     const double samplesPerBeat = (bpm > 0.0f) ? (m_sampleRate * 60.0 / static_cast<double>(bpm)) : 0.0;
 
     for (std::size_t i = 0; i < buffer.size(); ++i)
     {
-        if (playing && samplesPerBeat > 0.0)
+        if (running && samplesPerBeat > 0.0)
         {
-            const std::uint64_t position = startPositionSamples + i;
+            const std::int64_t position = startPositionSamples + static_cast<std::int64_t>(i);
 
-            // A batida mais próxima (pra trás) desta amostra. Derivado
+            // A batida mais próxima desta amostra. Derivado
             // sempre da posição absoluta, nunca acumulado bloco a bloco —
             // isso é o que evita o relógio do metrônomo derivar quando
             // samplesPerBeat não é um número inteiro de amostras.
+            // É a mais próxima, e não a anterior, porque a amostra
+            // arredondada pode vir um pouco antes do instante exato: com a
+            // anterior, essas batidas nunca soavam.
             const std::int64_t beatIndex =
-                static_cast<std::int64_t>(std::floor(static_cast<double>(position) / samplesPerBeat));
-            const std::uint64_t beatSample =
-                static_cast<std::uint64_t>(std::llround(static_cast<double>(beatIndex) * samplesPerBeat));
+                std::llround((static_cast<double>(position) - origin) / samplesPerBeat);
+            const std::int64_t beatSample =
+                std::llround(origin + static_cast<double>(beatIndex) * samplesPerBeat);
 
-            if (beatSample == position && beatIndex != m_lastTriggeredBeat)
+            if (beatSample == position && position < untilPosition && beatIndex != m_lastTriggeredBeat)
             {
                 triggerClick(m_beatsPerBar > 0 && (beatIndex % m_beatsPerBar) == 0);
                 m_lastTriggeredBeat = beatIndex;

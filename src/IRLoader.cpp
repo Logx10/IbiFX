@@ -19,24 +19,7 @@ ImpulseResponse readImpulseResponse(const std::string& path)
         throw std::runtime_error("IR '" + path + "' esta vazia");
     }
 
-    std::vector<float> mono(file.frameCount(), 0.0f);
-
-    for (const auto& channel : file.channels)
-    {
-        for (std::size_t i = 0; i < mono.size(); ++i)
-        {
-            mono[i] += channel[i];
-        }
-    }
-
-    const float channelCountInverse = 1.0f / static_cast<float>(file.channelCount());
-
-    for (float& sample : mono)
-    {
-        sample *= channelCountInverse;
-    }
-
-    return {std::move(mono), file.sampleRate};
+    return {wav::toMono(file), file.sampleRate};
 }
 
 std::vector<float> loadImpulseResponse(const std::string& path)

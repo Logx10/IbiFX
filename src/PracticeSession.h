@@ -11,6 +11,7 @@
 #include "MasterTransport.h"
 #include "Metronome.h"
 #include "Recorder.h"
+#include "TempoDetector.h"
 
 // PracticeSession — Fase 19: "backing track + metrônomo + loop + gravação
 // integrados".
@@ -64,15 +65,43 @@ public:
     double trackSpeed() const;
     // Os dois passos de setTrackSpeed() (ver BackingTrackPlayer): o cálculo
     // pode rodar com o áudio tocando; só a troca exige o áudio parado.
-    std::vector<float> renderTrackAtSpeed(double speed) const;
-    void adoptTrackSpeed(double speed, std::vector<float> samples);
+    BackingTrackPlayer::Rendered renderTrackAtSpeed(double speed) const;
+    void adoptTrackSpeed(double speed, BackingTrackPlayer::Rendered rendered);
     bool hasBackingTrack() const;
+
+    // Troca de faixa em dois passos, para o som não parar durante o cálculo
+    // (ver BackingTrackPlayer.h): prepareTrack() pode rodar com o
+    // áudio tocando; adoptTrack() exige o áudio parado.
+    BackingTrackPlayer::Prepared prepareTrack(BackingTrackPlayer::Source source) const;
+
+    // Troca a faixa e, se o andamento foi achado, põe o BPM e a grade de
+    // batidas no tempo dela. Sem andamento, o BPM fica como estava.
+    void adoptTrack(BackingTrackPlayer::Prepared track, const TempoEstimate& tempo);
+
+    // Onde cai a batida 1, em segundos da faixa como ela está tocando (já na
+    // velocidade escolhida).
+    double firstBeatSeconds() const;
+
+    // Diz que o tempo 1 do compasso é agora. Com keepBeats, só escolhe qual
+    // das batidas da grade é o 1 (a mais próxima): o clique da pessoa atrasa
+    // dezenas de milissegundos, a grade achada na música, não. Sem ele, a
+    // grade passa a começar exatamente na posição atual.
+    void markDownbeat(bool keepBeats);
     std::uint64_t backingTrackLengthSamples() const;
 
+    // A faixa original (ver BackingTrackPlayer::source()).
+    const BackingTrackPlayer::Source& backingTrackSource() const;
+
     // --- Transporte (delega ao MasterTransport interno) ---
-    void play();
+    // countInBeats: batidas de contagem antes de o relógio andar. Os cliques
+    // caem na grade da música, como se ela já viesse tocando, e soam mesmo com
+    // o metrônomo desligado. stop() no meio da contagem a cancela.
+    void play(int countInBeats = 0);
     void stop();
+    // Verdadeiro também durante a contagem.
     bool isPlaying() const;
+    // Batidas que faltam para a música entrar; 0 fora da contagem.
+    int countInBeatsLeft() const;
     void seek(std::uint64_t positionSamples);
     void setLoop(std::uint64_t startSamples, std::uint64_t endSamples);
     void setLoopEnabled(bool enabled);
@@ -106,9 +135,25 @@ public:
     // chamada soma a backing track e o clique (se habilitado), grava o
     // resultado (se estiver gravando) e avança o relógio interno em
     // buffer.size() amostras.
-    void process(std::vector<float>& buffer);
+    //
+    // difference, se houver, é a diferença entre os lados (direita -
+    // esquerda) do mesmo bloco, na forma do LiveEngine: a faixa estéreo soma
+    // nela a sua. Metrônomo e bateria ficam no centro.
+    void process(std::vector<float>& buffer, std::vector<float>* difference = nullptr);
 
 private:
+    // Sem o arredondamento do float do transport, para ir e voltar de
+    // velocidade sem o BPM escorregar.
+    double m_bpm = 120.0;
+
+    double m_sampleRate = 48000.0;
+
+    // Contagem: o controle pede uma duração em amostras e o áudio a consome.
+    // Só o áudio escreve em m_countInLeft.
+    static constexpr std::int64_t kNoRequest = -1, kCancel = 0;
+    std::atomic<std::int64_t> m_countInRequest{kNoRequest};
+    std::atomic<std::int64_t> m_countInLeft{0};
+
     MasterTransport m_transport;
     BackingTrackPlayer m_backingTrack;
     Metronome m_metronome;

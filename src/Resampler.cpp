@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <numeric>
 
 namespace
 {
@@ -70,5 +72,66 @@ std::vector<float> resample(const std::vector<float>& input, double fromRate, do
         output[n] = static_cast<float>(sum);
     }
 
+    return output;
+}
+
+std::vector<float> resampleLong(const std::vector<float>& input, double fromRate, double toRate)
+{
+    constexpr std::int64_t kMaxPhases = 1000;
+    const auto isWhole = [](double rate) { return rate >= 1.0 && rate <= 1e6 && rate == std::floor(rate); };
+    if (input.empty() || fromRate == toRate || !isWhole(fromRate) || !isWhole(toRate))
+        return resample(input, fromRate, toRate);
+
+    const std::int64_t divisor = std::gcd(static_cast<std::int64_t>(fromRate), static_cast<std::int64_t>(toRate));
+    const std::int64_t step = static_cast<std::int64_t>(fromRate) / divisor, phases = static_cast<std::int64_t>(toRate) / divisor;
+    if (phases > kMaxPhases)
+        return resample(input, fromRate, toRate);
+
+    const double cutoff = std::min(1.0, toRate / fromRate);
+    const double halfWidth = static_cast<double>(kZeroCrossings) / cutoff;
+    const auto reach = static_cast<std::int64_t>(std::ceil(halfWidth));
+    // Múltiplo de 4, para o laço de baixo; os pesos que sobram são zero.
+    const std::int64_t taps = (2 * reach + 1 + 3) / 4 * 4;
+
+    std::vector<float> weights(static_cast<std::size_t>(phases * taps));
+    for (std::int64_t phase = 0; phase < phases; ++phase)
+        for (std::int64_t tap = 0; tap < taps; ++tap)
+        {
+            const double distance = static_cast<double>(phase) / static_cast<double>(phases) - static_cast<double>(tap - reach);
+            weights[static_cast<std::size_t>(phase * taps + tap)] =
+                static_cast<float>(cutoff * sinc(cutoff * distance) * blackman(distance / halfWidth));
+        }
+
+    const auto length = static_cast<std::int64_t>(input.size());
+    std::vector<float> output(static_cast<std::size_t>((length * phases + step - 1) / step));
+    for (std::size_t n = 0; n < output.size(); ++n)
+    {
+        const std::int64_t position = static_cast<std::int64_t>(n) * step;
+        const std::int64_t first = position / phases - reach;
+        const float* weight = weights.data() + position % phases * taps;
+        if (first >= 0 && first + taps <= length)
+        {
+            // Quatro somas em paralelo: o compilador não pode reordenar a
+            // soma de floats sozinho.
+            const float* in = input.data() + first;
+            float a = 0.0f, b = 0.0f, c = 0.0f, d = 0.0f;
+            for (std::int64_t tap = 0; tap < taps; tap += 4)
+            {
+                a += in[tap] * weight[tap];
+                b += in[tap + 1] * weight[tap + 1];
+                c += in[tap + 2] * weight[tap + 2];
+                d += in[tap + 3] * weight[tap + 3];
+            }
+            output[n] = (a + b) + (c + d);
+        }
+        else
+        {
+            float sum = 0.0f;
+            for (std::int64_t tap = 0; tap < taps; ++tap)
+                if (first + tap >= 0 && first + tap < length)
+                    sum += input[static_cast<std::size_t>(first + tap)] * weight[tap];
+            output[n] = sum;
+        }
+    }
     return output;
 }

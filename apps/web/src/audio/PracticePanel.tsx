@@ -1,5 +1,6 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState } from 'react';
 import { clock, type Studio } from './useStudio';
+import { TrackWave } from './TrackWave';
 
 const pickups = ['Original', 'Single → humbucker', 'Humbucker → single'];
 const speeds = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
@@ -8,23 +9,19 @@ const speeds = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 // sessão e simulação de captador. Tudo roda no motor nativo; a tela só manda
 // comandos e lê o estado.
 export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: () => void }) {
-  const { practice, run, loadTrack, error } = studio;
+  const { practice, wave, run, loadTrack, error } = studio;
   const fileInput = useRef<HTMLInputElement>(null);
   const [markA, setMarkA] = useState<number | null>(null);
+  const [snap, setSnap] = useState(true);
   const [loading, setLoading] = useState(false);
   const [stretching, setStretching] = useState<number | null>(null);
   const taps = useRef<number[]>([]);
   if (!practice) return null;
   const { track, loop, diLoop, drums } = practice;
   const length = track?.seconds ?? 0;
-  const percent = (seconds: number) => `${length ? Math.min(100, (seconds / length) * 100) : 0}%`;
+  const counting = practice.countIn?.left ?? 0;
   const hasLoop = loop.end > loop.start && length > 0;
 
-  function seek(event: PointerEvent<HTMLDivElement>) {
-    if (!length) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    void run({ action: 'seek', seconds: Math.max(0, Math.min(length, ((event.clientX - box.left) / box.width) * length)) });
-  }
   function markB() {
     if (markA === null || practice!.position <= markA) return;
     void run({ action: 'loop', start: markA, end: practice!.position, enabled: true });
@@ -61,29 +58,19 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
 
     <div className="practice-track">
       <div className="practice-title">
-        <button type="button" disabled={loading} onClick={() => fileInput.current?.click()}>{loading ? 'Abrindo…' : track ? 'Trocar faixa' : 'Escolher faixa .wav'}</button>
-        <input ref={fileInput} type="file" accept=".wav,audio/wav" hidden aria-label="Faixa de prática"
+        <button type="button" disabled={loading} onClick={() => fileInput.current?.click()}>{loading ? 'Abrindo…' : track ? 'Trocar faixa' : 'Escolher música'}</button>
+        <input ref={fileInput} type="file" accept=".wav,.mp3,.flac,audio/wav,audio/mpeg,audio/flac" hidden aria-label="Faixa de prática"
           onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
-        <span title={track?.name}>{track ? track.name : 'Toque junto com uma música: escolha um .wav.'}</span>
+        <span title={track?.name}>{track ? track.name : 'Toque junto com uma música: escolha um .mp3, .flac ou .wav.'}</span>
       </div>
       <div className="practice-transport">
         <button type="button" className="practice-play" disabled={!track && !practice.metronome && !practice.drums?.enabled} aria-label={practice.playing ? 'Pausar' : 'Tocar'}
           onClick={() => void run({ action: practice.playing ? 'pause' : 'play' })}>{practice.playing ? '❚❚' : '▶'}</button>
         <button type="button" disabled={!track} aria-label="Voltar ao início do trecho"
           onClick={() => void run({ action: 'seek', seconds: loop.enabled && hasLoop ? loop.start : 0 })}>⏮</button>
-        <span className="practice-clock">{clock(practice.position)} / {clock(length)}</span>
-        <div className="practice-timeline" role="slider" aria-label="Posição na faixa" aria-valuemin={0} aria-valuemax={Math.round(length)}
-          aria-valuenow={Math.round(practice.position)} aria-valuetext={clock(practice.position)} tabIndex={track ? 0 : -1}
-          data-empty={!track} onPointerDown={seek}
-          onKeyDown={(event) => {
-            if (!track || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-            void run({ action: 'seek', seconds: Math.max(0, Math.min(length, practice.position + (event.key === 'ArrowLeft' ? -5 : 5))) });
-          }}>
-          {hasLoop && <span className="practice-loop" data-enabled={loop.enabled}
-            style={{ left: percent(loop.start), width: `calc(${percent(loop.end)} - ${percent(loop.start)})` }} />}
-          {markA !== null && !hasLoop && <span className="practice-mark" style={{ left: percent(markA) }}>A</span>}
-          <span className="practice-head" style={{ left: percent(practice.position) }} />
-        </div>
+        <span className="practice-clock" aria-live="off">{counting ? `Entra em ${counting}…` : `${clock(practice.position)} / ${clock(length)}`}</span>
+        {practice.countIn && <button type="button" aria-pressed={practice.countIn.enabled} title="Quatro cliques antes de a música entrar"
+          onClick={() => void run({ action: 'countIn', enabled: !practice.countIn!.enabled })}>Contagem</button>}
         <div className="practice-ab" role="group" aria-label="Trecho A–B">
           <button type="button" disabled={!track} onClick={() => { setMarkA(practice.position); }}>Marcar A</button>
           <button type="button" disabled={markA === null || practice.position <= markA} onClick={markB}>Marcar B</button>
@@ -91,11 +78,14 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
             onClick={() => void run({ action: 'loop', start: loop.start, end: loop.end, enabled: !loop.enabled })}>Repetir</button>
           <button type="button" disabled={!hasLoop && markA === null}
             onClick={() => { setMarkA(null); if (hasLoop) void run({ action: 'loop', start: 0, end: 0, enabled: false }); }}>Limpar</button>
+          {track?.tempo?.steady && <button type="button" aria-pressed={snap} title="O trecho arrastado começa e termina em cima de uma batida"
+            onClick={() => setSnap(!snap)}>Prender nas batidas</button>}
         </div>
         <label className="practice-volume">Faixa
           <input type="range" min={0} max={1} step={0.01} value={practice.volume} disabled={!track}
             onChange={(event) => void run({ action: 'volume', volume: Number(event.target.value) })} />
         </label>
+        <TrackWave practice={practice} wave={wave} snap={snap} markA={markA} run={run} />
         <div className="practice-speed" role="group" aria-label="Velocidade da faixa" title="Mais devagar, sem mudar o tom">
           <span>Velocidade</span>
           {speeds.map((speed) => {
@@ -118,7 +108,14 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
           <output className="practice-bpm">{Math.round(practice.bpm)}<small>BPM</small></output>
           <button type="button" aria-label="Mais 1 BPM" onClick={() => void run({ action: 'bpm', bpm: Math.min(300, Math.round(practice.bpm) + 1) })}>+</button>
           <button type="button" title="Toque no ritmo da música" onClick={tap}>Tap</button>
+          <button type="button" aria-label="Metade do BPM" disabled={practice.bpm / 2 < 30} onClick={() => void run({ action: 'bpm', bpm: practice.bpm / 2 })}>÷2</button>
+          <button type="button" aria-label="Dobro do BPM" disabled={practice.bpm * 2 > 300} onClick={() => void run({ action: 'bpm', bpm: practice.bpm * 2 })}>×2</button>
+          <button type="button" disabled={!track} title="Clique quando ouvir o tempo 1 do compasso"
+            onClick={() => void run({ action: 'downbeat' })}>Tempo 1 aqui</button>
         </div>
+        {track?.tempo && <p className="practice-note">{track.tempo.steady
+          ? `Música em ${Math.round(track.tempo.bpm)} BPM. Se o clique ficar no dobro ou na metade, use ÷2 ou ×2.`
+          : `Cerca de ${Math.round(track.tempo.bpm)} BPM, mas o andamento varia: o clique pode sair do lugar.`}</p>}
         <label className="practice-volume">Clique
           <input type="range" min={0} max={1} step={0.01} value={practice.metronomeVolume}
             onChange={(event) => void run({ action: 'metronome', enabled: practice.metronome, volume: Number(event.target.value) })} />

@@ -25,3 +25,9 @@
 // ratio = duração nova / duração original, limitado a 0,1..10. ratio 2 toca
 // na metade da velocidade.
 std::vector<float> timeStretch(const std::vector<float>& input, double ratio, double sampleRate);
+
+// O mesmo para dois sinais que andam juntos, como o centro e a diferença de
+// uma faixa estéreo. O primeiro escolhe os recortes e o segundo usa os mesmos:
+// esticar cada um por conta própria deixaria os lados fora de fase. Os dois
+// precisam ter o mesmo tamanho; são trocados pelo resultado.
+void timeStretchPair(std::vector<float>& guide, std::vector<float>& follower, double ratio, double sampleRate);

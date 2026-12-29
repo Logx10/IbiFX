@@ -113,4 +113,12 @@ std::vector<unsigned char> writeToMemory(const WavFile& file, bool dither = fals
 // Escreve um .wav PCM de 16 bits no disco. Atalho para writeToMemory()
 // mais a escrita do arquivo.
 void write(const std::string& path, const WavFile& file, bool dither = false);
+
+// Média dos canais, para quem trabalha em mono (IRs, faixa de prática).
+std::vector<float> toMono(const WavFile& file);
+
+// Direita menos esquerda de um arquivo estéreo: com toMono() (o centro),
+// refaz os dois lados (centro ∓ metade da diferença). Vazio se o arquivo não
+// for estéreo ou se os dois lados forem iguais.
+std::vector<float> stereoDifference(const WavFile& file);
 }

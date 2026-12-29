@@ -251,6 +251,205 @@ void testSpeedRescalesPositions()
     removeIfExists(path);
 }
 
+// A música começa em 0,4 s, a 96 BPM. Abrir a faixa põe o metrônomo nela, e
+// ele continua nela a 75 % da velocidade.
+void testTrackTempoDrivesTheGrid()
+{
+    std::cout << "metronomo segue a musica\n";
+
+    constexpr double kRate = 44100.0;
+    BackingTrackPlayer::Source source;
+    source.sampleRate = kRate;
+    source.samples.assign(static_cast<std::size_t>(20.0 * kRate), 0.0f);
+    for (double at = 0.4; at < 19.9; at += 60.0 / 96.0)
+        for (std::size_t i = 0; i < 1500; ++i)
+            source.samples[static_cast<std::size_t>(at * kRate) + i] +=
+                0.7f * static_cast<float>(std::exp(-static_cast<double>(i) / 250.0) * std::sin(static_cast<double>(i) * 0.2));
+
+    const TempoEstimate tempo = detectTempo(source.samples, source.sampleRate);
+    PracticeSession session;
+    session.prepare(48000.0);
+    session.setBpm(150.0f);
+    session.adoptTrack(session.prepareTrack(std::move(source)), tempo);
+    check(session.hasBackingTrack() && std::fabs(session.bpm() - 96.0f) < 0.02f, "BPM da faixa");
+    check(std::fabs(session.firstBeatSeconds() - 0.4) < 0.002, "batida 1 no primeiro som");
+
+    session.setTrackSpeed(0.75);
+    check(std::fabs(session.bpm() - 72.0f) < 0.02f, "a 75 %, 72 BPM");
+    check(std::fabs(session.firstBeatSeconds() - 0.4 / 0.75) < 0.003, "a batida 1 acompanha");
+    session.setTrackSpeed(0.6);
+    session.setTrackSpeed(1.0);
+    check(std::fabs(session.bpm() - static_cast<float>(tempo.bpm)) < 1e-4f, "de volta a 100 %, o mesmo BPM");
+
+    // Clique 60 ms atrasado na terceira batida: vira o tempo 1, sem sair da grade.
+    const double beat = 60.0 / tempo.bpm, first = session.firstBeatSeconds();
+    session.seek(static_cast<std::uint64_t>(std::llround((first + 2.0 * beat + 0.06) * 48000.0)));
+    std::vector<float> buffer(1, 0.0f);
+    session.process(buffer);
+    session.markDownbeat(true);
+    check(std::fabs(session.firstBeatSeconds() - (first + 2.0 * beat)) < 1e-6, "tempo 1 cai na batida, nao no clique atrasado");
+    session.markDownbeat(false);
+    check(std::fabs(session.firstBeatSeconds() - (first + 2.0 * beat + 0.06)) < 1e-4, "sem andamento achado, vale a posicao");
+
+    // Faixa sem ritmo: o BPM fica, a grade volta ao inicio.
+    session.setBpm(88.0f);
+    session.adoptTrack(session.prepareTrack({std::vector<float>(1000, 0.1f), {}, kRate}), TempoEstimate{});
+    check(session.bpm() == 88.0f && session.firstBeatSeconds() == 0.0, "sem andamento: BPM mantido");
+
+    PracticeSession empty;
+    empty.prepare(48000.0);
+    empty.setBpm(100.0f);
+    empty.setTrackSpeed(0.5);
+    check(empty.bpm() == 100.0f, "sem faixa, a velocidade nao mexe no BPM");
+}
+
+// Onde a faixa (toda em 0,25) aparece no que saiu, e onde começa cada clique.
+struct Heard
+{
+    std::size_t trackStart = SIZE_MAX;
+    std::vector<std::size_t> clicks;
+};
+
+// Toca com contagem em blocos de tamanhos diferentes, como alguns drivers
+// fazem, e com a faixa só na diferença entre os lados, para separá-la dos
+// cliques, que ficam no centro.
+Heard playWithCountIn(PracticeSession& session, int beats, std::size_t total)
+{
+    session.play(beats);
+    Heard heard;
+    std::size_t done = 0, quiet = 1000;
+    for (std::size_t block = 0; done < total; ++block)
+    {
+        const std::size_t size = 97 + 31 * (block % 5);
+        std::vector<float> centre(size, 0.0f), difference(size, 0.0f);
+        session.process(centre, &difference);
+        for (std::size_t i = 0; i < size; ++i)
+        {
+            if (difference[i] != 0.0f && heard.trackStart == SIZE_MAX) heard.trackStart = done + i;
+            if (centre[i] != 0.0f && quiet >= 400) heard.clicks.push_back(done + i - 1);  // sin(0) = 0 na primeira
+            quiet = centre[i] != 0.0f ? 0 : quiet + 1;
+        }
+        done += size;
+    }
+    return heard;
+}
+
+BackingTrackPlayer::Source sideOnlyTrack(double rate, double seconds)
+{
+    const auto frames = static_cast<std::size_t>(rate * seconds);
+    return {std::vector<float>(frames, 0.0f), std::vector<float>(frames, 0.25f), rate};
+}
+
+void testCountIn()
+{
+    std::cout << "contagem antes de comecar\n";
+    PracticeSession session;
+    session.prepare(48000.0);
+    session.adoptTrack(session.prepareTrack(sideOnlyTrack(48000.0, 10.0)), TempoEstimate{});
+    session.setBpm(120.0f);
+    session.setMetronomeEnabled(false);
+
+    const Heard start = playWithCountIn(session, 4, 120000);
+    check(start.trackStart == 96000, "a musica entra na amostra exata, depois de 4 batidas");
+    check(start.clicks == std::vector<std::size_t>({0, 24000, 48000, 72000}), "quatro cliques, mesmo com o metronomo desligado");
+    check(session.isPlaying() && session.countInBeatsLeft() == 0, "tocando, sem contagem pendente");
+    session.stop();
+
+    // No meio da musica, a contagem continua a grade: a batida cai em
+    // multiplos de 24000, e a entrada em 60000 fica entre duas.
+    session.seek(60000);
+    std::vector<float> block(64, 0.0f);
+    session.process(block);
+    const Heard middle = playWithCountIn(session, 4, 120000);
+    check(middle.trackStart == 96000 && middle.clicks == std::vector<std::size_t>({12000, 36000, 60000, 84000}),
+          "do meio da musica, os cliques caem na grade dela");
+    session.stop();
+
+    // Com o metronomo ligado, ele emenda na contagem sem clique dobrado.
+    session.setMetronomeEnabled(true);
+    session.seek(0);
+    session.process(block);
+    const Heard metronome = playWithCountIn(session, 4, 150000);
+    check(metronome.clicks == std::vector<std::size_t>({0, 24000, 48000, 72000, 96000, 120000, 144000}), "metronomo emenda na contagem");
+    session.stop();
+}
+
+void testCountInCanBeCancelled()
+{
+    std::cout << "cancelar a contagem\n";
+    PracticeSession session;
+    session.prepare(48000.0);
+    session.setBpm(120.0f);
+    session.play(4);
+    check(session.isPlaying() && session.countInBeatsLeft() == 4, "contando antes do primeiro bloco");
+    std::vector<float> block(24000, 0.0f);
+    session.process(block);
+    session.process(block);
+    check(session.countInBeatsLeft() == 2 && session.positionSamples() == 0, "faltam 2, e a posicao nao andou");
+    session.stop();
+    check(!session.isPlaying(), "parou");
+    for (int i = 0; i < 4; ++i) session.process(block);
+    check(!session.isPlaying() && session.positionSamples() == 0, "a musica nao entra sozinha depois");
+    session.play();
+    session.process(block);
+    check(session.positionSamples() == 24000, "play sem contagem comeca na hora");
+}
+
+// Parada, a faixa repetia o mesmo bloco sem fim.
+void testPausedTrackIsSilent()
+{
+    std::cout << "faixa pausada nao soa\n";
+    PracticeSession session;
+    session.prepare(48000.0);
+    session.setMetronomeEnabled(false);
+    session.adoptTrack(session.prepareTrack({std::vector<float>(48000, 0.5f), {}, 48000.0}), TempoEstimate{});
+    std::vector<float> block(128, 0.0f);
+    session.process(block);
+    check(peakAbs(block) == 0.0f, "antes do play");
+    session.play();
+    session.process(block);
+    check(peakAbs(block) == 0.5f, "tocando");
+    session.stop();
+    block.assign(128, 0.0f);
+    session.process(block);
+    check(peakAbs(block) == 0.0f, "pausada");
+}
+
+// Lado esquerdo e direito chegam separados na saida e na gravacao.
+void testStereoTrack()
+{
+    std::cout << "faixa estereo\n";
+    const auto trackPath = tempPath("estereo.wav"), outputPath = tempPath("estereo_saida.wav");
+    WavFile file;
+    file.sampleRate = 48000.0;
+    file.channels = {std::vector<float>(4800, 0.4f), std::vector<float>(4800, 0.1f)};
+    wav::write(trackPath.string(), file);
+
+    PracticeSession session;
+    session.prepare(48000.0);
+    session.setMetronomeEnabled(false);
+    session.loadBackingTrack(trackPath.string());
+    session.startRecording(outputPath.string());
+    session.play();
+    std::vector<float> centre(128, 0.0f), difference(128, 0.2f);  // a guitarra ja abria 0,2
+    session.process(centre, &difference);
+    session.stopRecording();
+    const float left = centre[50] - 0.5f * difference[50], right = centre[50] + 0.5f * difference[50];
+    checkCloseWav(left, 0.4f - 0.1f, "esquerda: faixa e guitarra");
+    checkCloseWav(right, 0.1f + 0.1f, "direita: faixa e guitarra");
+
+    const WavFile recorded = wav::read(outputPath.string());
+    check(recorded.channelCount() == 2 && recorded.frameCount() == 128, "a sessao grava dois canais");
+    checkCloseWav(recorded.channels[0][50], left, "esquerda gravada");
+    checkCloseWav(recorded.channels[1][50], right, "direita gravada");
+
+    std::vector<float> mono(128, 0.0f);
+    session.process(mono);
+    checkCloseWav(mono[50], 0.25f, "saida mono: a media dos lados");
+    removeIfExists(trackPath);
+    removeIfExists(outputPath);
+}
+
 int main()
 {
     std::cout << "\n=== testes do PracticeSession ===\n\n";
@@ -263,6 +462,11 @@ int main()
     testRecordingCapturesTheMixedSignal();
     testBpmRoundTrips();
     testSpeedRescalesPositions();
+    testTrackTempoDrivesTheGrid();
+    testCountIn();
+    testCountInCanBeCancelled();
+    testPausedTrackIsSilent();
+    testStereoTrack();
 
     return reportResults();
 }

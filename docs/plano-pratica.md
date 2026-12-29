@@ -1,7 +1,7 @@
 # Plano da aba Prática
 
-Comparação feita em 29/12/2026 lendo o código do IbiFX e do SoundCraft (MIT ou Apache-2.0). Nada
-deste plano foi implementado. O SoundCraft não foi aberto nem testado.
+Comparação feita em 29/12/2026 lendo o código do IbiFX e do SoundCraft (MIT ou Apache-2.0). O
+SoundCraft não foi aberto nem testado. A Etapa 1 está pronta; falta ouvir com a guitarra.
 
 ## Decisão sugerida
 
@@ -14,37 +14,33 @@ portados. `TimeStretch` e `DrumMachine` já vieram de lá, com a licença em
 
 | | IbiFX hoje | SoundCraft |
 |---|---|---|
-| Abrir áudio | Só `.wav`, somado em mono | WAV, AIFF, FLAC, MP3, OGG, AAC, em estéreo |
-| Ver a música | Barra de posição | Forma de onda com zoom |
-| Tocar junto | Trecho A–B, 50 a 100% da velocidade | Seleção, repetição e mapa de tempo |
+| Abrir áudio | WAV, MP3 e FLAC, em estéreo | WAV, AIFF, FLAC, MP3, OGG, AAC, em estéreo |
+| Ver a música | Forma de onda com zoom e linhas de batida | Forma de onda com zoom |
+| Tocar junto | Trecho arrastado e preso às batidas, contagem, 50 a 100% da velocidade | Seleção, repetição e mapa de tempo |
 | Cortar | Não | Cortar, separar, emendar e fades |
 | Gravar | DI e processado, ou a sessão misturada num arquivo | Tomadas, regravação de um trecho |
-| BPM | Digitar ou Tap | Detecta e estica o áudio |
+| BPM | Detecta ao abrir a música; ou digitar e Tap | Detecta e estica o áudio |
 
 A Prática só existe no motor nativo. No navegador, `AudioSession.tools` é nulo.
 
-Problemas do que já existe:
-
-- `PracticeSession::adoptTrackSpeed` reajusta a posição e o trecho, mas não o BPM. Com a faixa mais
-  lenta, metrônomo e bateria ficam no andamento antigo.
-- Não há como dizer onde cai a primeira batida da música.
-- Trocar de faixa ou de velocidade para o áudio por um instante.
+Trocar de faixa ou de velocidade ainda para o áudio por um instante, só na troca: ler o arquivo,
+achar o BPM e recalcular rodam com o som ligado.
 
 ## Etapa 1: tocar junto
 
-1. MP3 e FLAC. O miniaudio já traz os decodificadores; hoje estão desligados por
-   `MA_NO_DECODING` em `src/platform/miniaudio_impl.cpp`. Decodificar fora da thread de áudio.
-2. Faixa em estéreo. O `timeStretch` precisa usar os mesmos recortes nos dois canais, como o
-   original, para não estragar a imagem estéreo.
-3. Forma de onda na tela, com zoom, e arrastar para marcar o trecho.
-4. Detecção de BPM e ajuste da primeira batida, com correção manual, dobro e metade.
-5. Metrônomo e bateria seguindo a velocidade da faixa.
-6. Contagem antes de começar.
+1. **Feito.** MP3 e FLAC, com os decodificadores do miniaudio (`src/platform/TrackReader.h`).
+2. **Feito.** Faixa em estéreo, guardada como centro e diferença entre os lados. Mais devagar, os
+   dois usam os mesmos recortes. "Gravar tudo" também passou a gravar em estéreo.
+3. **Feito.** Forma de onda (`TrackWave.tsx`): clicar vai até o ponto, arrastar marca o trecho, as
+   bordas podem ser puxadas e a roda do mouse aproxima.
+4. **Feito.** Detecção de BPM ao abrir a música, com ÷2, ×2 e “Tempo 1 aqui”.
+5. **Feito.** Metrônomo e bateria na grade da música, seguindo a velocidade.
+6. **Feito.** Contagem de quatro batidas antes de a música entrar, na grade dela.
 
-Sobre o BPM: o detector está pronto em `src/TempoDetector.h`, ainda sem tela. Do SoundCraft veio só
+Sobre o BPM: o detector está em `src/TempoDetector.h`. Do SoundCraft veio só
 a detecção de ataques; o andamento sai da repetição deles ao longo da música. Nas levadas da bateria
 do IbiFX, de 84 a 133 BPM, o erro ficou abaixo de 0,02 BPM. Fora dessa faixa ele pode responder a
-metade ou o dobro, por isso a tela precisa dos botões ÷2 e ×2. Ele não sabe qual batida é o "1" do
+metade ou o dobro, por isso a tela tem os botões ÷2 e ×2. Ele não sabe qual batida é o "1" do
 compasso, e em gravação ao vivo devolve a média (`steady = false`) e a lista de batidas.
 
 A duração das notas, para sincronizar ecos e modulações, está em `src/NoteValue.h`. Falta a

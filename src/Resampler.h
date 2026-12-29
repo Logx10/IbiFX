@@ -38,3 +38,11 @@
 // SINAL. Quem converte uma impulse response precisa ainda compensar o
 // número de amostras (ver Cabinet::prepare()).
 std::vector<float> resample(const std::vector<float>& input, double fromRate, double toRate);
+
+// A mesma conversão para áudio longo (uma música inteira), dezenas de vezes
+// mais rápida. Entre duas taxas inteiras as frações de posição se repetem: de
+// 44,1 para 48 kHz são só 160, e os pesos da sinc de cada uma são calculados
+// uma vez. Difere de resample() por arredondamento (abaixo de -110 dB); por
+// isso as IRs continuam na outra, amostra por amostra como sempre foram. Com
+// taxas sem fração curta, usa resample().
+std::vector<float> resampleLong(const std::vector<float>& input, double fromRate, double toRate);

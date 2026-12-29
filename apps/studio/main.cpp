@@ -181,8 +181,10 @@ private:
         if (m_file.is_open()) fail("");
         const auto extension = lower(fs::path(name).extension().string());
         const bool nam = kind == "nam", track = kind == "track";
-        if (!(nam ? extension == ".nam" : extension == ".wav") || (!nam && !track && kind != "ir"))
-            throw std::invalid_argument(nam ? "Escolha um arquivo .nam" : "Escolha um arquivo .wav");
+        const bool music = track && (extension == ".mp3" || extension == ".flac");
+        if (!(nam ? extension == ".nam" : extension == ".wav" || music) || (!nam && !track && kind != "ir"))
+            throw std::invalid_argument(nam ? "Escolha um arquivo .nam"
+                                        : track ? "Escolha uma faixa .wav, .mp3 ou .flac" : "Escolha um arquivo .wav");
         m_limit = (nam ? 32ull : track ? 1024ull : 4ull) * 1024 * 1024;
         // Só letras, números e pontuação simples no nome; o resto vira "_".
         m_name.clear();

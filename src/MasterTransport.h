@@ -76,6 +76,13 @@ public:
     void setBpm(float bpm);
     float bpm() const;
 
+    // Onde cai a batida 1 do primeiro compasso, em segundos (0 = no início).
+    // Uma música raramente começa exatamente na batida; com a origem certa,
+    // metrônomo e bateria tocam junto com ela. A grade vale para os dois
+    // lados: antes da origem as batidas são contadas para trás.
+    void setBeatOriginSeconds(double seconds);
+    double beatOriginSeconds() const;
+
     // Região de loop, em amostras. endSamples deve ser maior que
     // startSamples para o loop ter efeito; um loop "zerado" ou invertido é
     // tratado como ausente por advance(), em vez de travar ou inverter o
@@ -113,6 +120,7 @@ public:
 private:
     std::atomic<double> m_sampleRate{48000.0};
     std::atomic<float> m_bpm{120.0f};
+    std::atomic<double> m_beatOriginSeconds{0.0};
 
     std::atomic<bool> m_playing{false};
     std::atomic<bool> m_recording{false};

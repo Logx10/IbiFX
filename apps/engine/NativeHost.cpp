@@ -4,6 +4,8 @@
 
 #include "LiveEngine.h"
 #include "RigAssembly.h"
+#include "TempoDetector.h"
+#include "TrackReader.h"
 
 #include <algorithm>
 #include <cctype>
@@ -20,6 +22,9 @@ namespace
 namespace fs = std::filesystem;
 
 using Json = NativeHost::Json;
+
+// Um compasso de contagem antes de a música entrar.
+constexpr int kCountInBeats = 4;
 
 int integer(const Json& value, int maximum)
 {
@@ -132,6 +137,9 @@ struct NativeHost::Session
     fs::path recordings;
     // Estado que o motor não devolve: nome da faixa e volumes escolhidos.
     std::string trackName;
+    TempoEstimate trackTempo;  // na velocidade normal da faixa
+    int trackId = 0;           // muda a cada faixa aberta: a tela sabe quando pedir a onda
+    bool countIn = false;
     double trackVolume = 0.8, metronomeVolume = 0.5;
     std::chrono::steady_clock::time_point recordingSince{};
     Json lastFiles = Json::array();
@@ -215,12 +223,17 @@ struct NativeHost::Session
             ? std::chrono::duration<double>(std::chrono::steady_clock::now() - recordingSince).count() : 0.0;
         Json track = nullptr;
         if (session.hasBackingTrack())
-            track = {{"name", trackName}, {"seconds", seconds(session.backingTrackLengthSamples())}};
-        return {{"track", track}, {"playing", session.isPlaying()}, {"position", seconds(session.positionSamples())},
+        {
+            Json tempo = nullptr;
+            if (trackTempo.found()) tempo = {{"bpm", trackTempo.bpm}, {"steady", trackTempo.steady}, {"confidence", trackTempo.confidence}};
+            track = {{"id", trackId}, {"name", trackName}, {"seconds", seconds(session.backingTrackLengthSamples())}, {"tempo", tempo}};
+        }
+        return {{"track", track}, {"playing", session.isPlaying()},
+                {"countIn", {{"enabled", countIn}, {"left", session.countInBeatsLeft()}}}, {"position", seconds(session.positionSamples())},
                 {"volume", trackVolume}, {"speed", session.trackSpeed()},
                 {"loop", {{"start", seconds(session.loopStartSamples())}, {"end", seconds(session.loopEndSamples())},
                           {"enabled", session.isLoopEnabled()}}},
-                {"bpm", session.bpm()}, {"metronome", session.isMetronomeEnabled()},
+                {"bpm", session.bpm()}, {"firstBeat", session.firstBeatSeconds()}, {"metronome", session.isMetronomeEnabled()},
                 {"metronomeVolume", metronomeVolume},
                 {"drums", {{"enabled", session.isDrumsEnabled()}, {"style", session.drumStyle()},
                            {"volume", session.drumVolume()}, {"styles", drumStyles()}}},
@@ -239,36 +252,68 @@ struct NativeHost::Session
         return names;
     }
 
-    // Faixa de prática: trocar o vetor de amostras exige o áudio parado,
-    // como no desktop. O rig continua o mesmo; só o dispositivo reinicia.
+    // Faixa de prática. Ler o arquivo, achar o BPM e converter a taxa rodam
+    // com o som ligado; o dispositivo só para para a troca do vetor. O rig
+    // continua o mesmo.
     void loadTrack(const Json& request)
     {
         const fs::path path(request.at("path").get<std::string>());
-        auto extension = path.extension().string();
-        std::transform(extension.begin(), extension.end(), extension.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (extension != ".wav" || !fs::is_regular_file(path) || fs::file_size(path) > 1024ull * 1024u * 1024u)
-            throw std::invalid_argument("Escolha uma faixa .wav de até 1 GB");
+        if (!trackreader::isSupported(path) || !fs::is_regular_file(path) || fs::file_size(path) > 1024ull * 1024u * 1024u)
+            throw std::invalid_argument("Escolha uma faixa .wav, .mp3 ou .flac de até 1 GB");
         auto& session = live.practiceSession();
-        stopRecordings();
-        if (!offline) live.stop();
-        std::string error;
+        BackingTrackPlayer::Prepared track;
+        TempoEstimate tempo;
         try
         {
-            session.loadBackingTrack(path.string());
-            session.stop();
-            session.seek(0);
-            session.setLoopEnabled(false);
-            session.setLoop(0, 0);
-            trackName = request.contains("name") ? request.at("name").get<std::string>() : path.filename().string();
+            auto source = trackreader::read(path);
+            tempo = detectTempo(source.samples, source.sampleRate);
+            track = session.prepareTrack(std::move(source));
         }
         catch (const std::exception& cause)
         {
-            error = cause.what();
+            throw std::runtime_error(std::string("Não foi possível abrir a faixa: ") + cause.what());
         }
-        // Religa mesmo se a faixa falhou: o rig não pode ficar mudo por isso.
+
+        stopRecordings();
+        if (!offline) live.stop();
+        session.adoptTrack(std::move(track), tempo);
+        session.stop();
+        session.seek(0);
+        session.setLoopEnabled(false);
+        session.setLoop(0, 0);
+        trackName = request.contains("name") ? request.at("name").get<std::string>() : path.filename().string();
+        trackTempo = std::move(tempo);
+        ++trackId;
         if (!run()) throw std::runtime_error(live.lastError());
-        if (!error.empty()) throw std::runtime_error("Não foi possível abrir a faixa: " + error);
+    }
+
+    // Desenho da faixa: de cada 10 ms, o pico (o maior dos dois lados) e o
+    // nível médio (RMS), de 0 a 255. Numa música muito comprimida o pico é
+    // quase uma linha reta; é o nível que mostra as partes. É da faixa original; na tela, vale a fração do comprimento, que
+    // não muda com a velocidade.
+    Json waveform()
+    {
+        const auto& source = live.practiceSession().backingTrackSource();
+        if (source.samples.empty()) return {{"peaks", Json::array()}, {"levels", Json::array()}};
+        const auto count = static_cast<std::size_t>(std::ceil(static_cast<double>(source.samples.size()) / source.sampleRate * 100.0));
+        std::vector<int> peaks(std::max<std::size_t>(count, 1), 0), levels(peaks.size(), 0);
+        const auto byte = [](double level) { return static_cast<int>(std::lround(std::min(level, 1.0) * 255.0)); };
+        for (std::size_t bin = 0; bin < peaks.size(); ++bin)
+        {
+            const std::size_t from = source.samples.size() * bin / peaks.size(), to = source.samples.size() * (bin + 1) / peaks.size();
+            float peak = 0.0f;
+            double energy = 0.0;
+            for (std::size_t i = from; i < to; ++i)
+            {
+                const float side = source.difference.empty() ? 0.0f : 0.5f * std::abs(source.difference[i]);
+                peak = std::max(peak, std::abs(source.samples[i]) + side);
+                // Média das potências dos dois lados: centro² + (diferença/2)².
+                energy += static_cast<double>(source.samples[i] * source.samples[i] + side * side);
+            }
+            peaks[bin] = byte(static_cast<double>(peak));
+            levels[bin] = byte(std::sqrt(energy / static_cast<double>(std::max<std::size_t>(to - from, 1))));
+        }
+        return {{"peaks", peaks}, {"levels", levels}};
     }
 
     // Velocidade de estudo: a faixa inteira é recalculada (TimeStretch.h),
@@ -282,13 +327,13 @@ struct NativeHost::Session
         if (!session.hasBackingTrack()) { session.setTrackSpeed(speed); return; }
         // O cálculo (cerca de 1,5 s para 4 minutos) roda com o som ligado;
         // o dispositivo só para para a troca do vetor.
-        auto samples = session.renderTrackAtSpeed(speed);
+        auto rendered = session.renderTrackAtSpeed(speed);
         stopRecordings();
         if (!offline) live.stop();
         std::string error;
         try
         {
-            session.adoptTrackSpeed(speed, std::move(samples));
+            session.adoptTrackSpeed(speed, std::move(rendered));
         }
         catch (const std::exception& cause)
         {
@@ -349,7 +394,9 @@ struct NativeHost::Session
         else if (action == "profile") live.setModuleProfiling(request.at("enabled").get<bool>());
         else if (action == "load") loadTrack(request);
         else if (action == "speed") changeSpeed(number(request, "speed", 0.5, 1.25));
-        else if (action == "play") session.play();
+        else if (action == "play") session.play(countIn ? kCountInBeats : 0);
+        else if (action == "countIn") countIn = request.at("enabled").get<bool>();
+        else if (action == "waveform") return waveform();
         else if (action == "pause") session.stop();
         else if (action == "seek")
         {
@@ -365,6 +412,8 @@ struct NativeHost::Session
             session.setLoop(end > start ? samples(start) : 0, end > start ? samples(end) : 0);
         }
         else if (action == "bpm") session.setBpm(static_cast<float>(number(request, "bpm", 30, 300)));
+        // Com andamento achado, a grade já está no lugar: só muda qual batida é o 1.
+        else if (action == "downbeat") session.markDownbeat(session.hasBackingTrack() && trackTempo.found());
         else if (action == "metronome")
         {
             metronomeVolume = number(request, "volume", 0, 1);

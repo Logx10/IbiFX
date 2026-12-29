@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #include "MasterTransport.h"
@@ -182,6 +183,71 @@ void testClickIsAddedNotReplaced()
         checkClose(sample, 0.5f, "amostra longe de uma batida continua 0.5");
 }
 
+// Conta os cliques em um minuto. O clique dura 30 ms; 400 amostras em zero
+// separam um do outro.
+int clicksInOneMinute(float bpm, double originSeconds)
+{
+    MasterTransport transport;
+    transport.prepare(48000.0);
+    transport.setBpm(bpm);
+    transport.setBeatOriginSeconds(originSeconds);
+    transport.play();
+    Metronome metronome(transport);
+    metronome.prepare(48000.0);
+
+    int clicks = 0, quiet = 400;
+    std::vector<float> block;
+    for (std::uint64_t position = 0; position < 48000 * 60; position += 128)
+    {
+        block.assign(128, 0.0f);
+        metronome.process(block, position);
+        for (const float sample : block)
+        {
+            if (sample != 0.0f && quiet >= 400) ++clicks;
+            quiet = sample != 0.0f ? 0 : quiet + 1;
+        }
+    }
+    return clicks;
+}
+
+// A 110 BPM a batida dura 26181,8 amostras. Antes, as batidas arredondadas
+// para baixo nunca soavam: 60 cliques em vez de 110.
+void testEveryBeatClicksAtAnyTempo()
+{
+    std::cout << "toda batida soa, mesmo sem cair em amostra inteira\n";
+    for (const float bpm : {61.0f, 90.0f, 97.3f, 110.0f, 140.0f, 145.0f, 173.0f})
+    {
+        const int expected = static_cast<int>(std::ceil(bpm));
+        check(clicksInOneMinute(bpm, 0.0) == expected, std::to_string(bpm) + " BPM");
+    }
+}
+
+// A grade pode começar no meio da música, e vale para trás.
+void testBeatOrigin()
+{
+    std::cout << "origem da grade\n";
+    MasterTransport transport;
+    transport.prepare(1000.0);
+    transport.setBpm(60.0f);  // 1000 amostras por batida
+    transport.setBeatOriginSeconds(2.25);
+    transport.play();
+    Metronome metronome(transport);
+    metronome.prepare(1000.0);
+
+    std::vector<std::size_t> starts;
+    std::vector<float> buffer(4000, 0.0f);
+    metronome.process(buffer, 0);
+    for (std::size_t i = 1; i < buffer.size(); ++i)
+        if (buffer[i] != 0.0f && std::all_of(buffer.begin() + static_cast<std::ptrdiff_t>(i - std::min<std::size_t>(i, 50)),
+                                            buffer.begin() + static_cast<std::ptrdiff_t>(i), [](float x) { return x == 0.0f; }))
+            starts.push_back(i);
+    // A primeira amostra do clique é sin(0) = 0: o som aparece até 2 depois.
+    bool placed = starts.size() == 4;
+    for (std::size_t beat = 0; placed && beat < 4; ++beat) placed = starts[beat] - (250 + 1000 * beat) <= 2;
+    check(placed, "cliques em 0,25 / 1,25 / 2,25 / 3,25 s");
+    check(clicksInOneMinute(110.0f, 0.123) == 110, "110 BPM com origem quebrada: nenhum clique perdido");
+}
+
 int main()
 {
     std::cout << "\n=== testes do Metronome ===\n\n";
@@ -192,6 +258,9 @@ int main()
     testResetDiscardsOngoingClick();
     testVolumeScalesAmplitude();
     testClickIsAddedNotReplaced();
+
+    testEveryBeatClicksAtAnyTempo();
+    testBeatOrigin();
 
     return reportResults();
 }

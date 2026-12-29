@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
+#include <utility>
 
 namespace
 {
@@ -49,15 +51,14 @@ std::int64_t bestStart(const std::vector<float>& signal, std::int64_t nominal, s
     for (std::int64_t candidate = refineLow; candidate <= refineHigh; ++candidate) consider(candidate);
     return best;
 }
-}
 
-std::vector<float> timeStretch(const std::vector<float>& input, double ratio, double sampleRate)
+// Estica `guide` e, se houver, `follower` com os recortes escolhidos nele.
+void stretch(std::vector<float>& guide, std::vector<float>* follower, double ratio, double sampleRate)
 {
     if (!std::isfinite(ratio)) ratio = 1.0;
     ratio = std::clamp(ratio, 0.1, 10.0);
-    const auto outputLength = static_cast<std::size_t>(std::llround(static_cast<double>(input.size()) * ratio));
-    if (input.empty()) return std::vector<float>(outputLength, 0.0f);
-    if (std::abs(ratio - 1.0) < 1e-9) return input;
+    const auto outputLength = static_cast<std::size_t>(std::llround(static_cast<double>(guide.size()) * ratio));
+    if (guide.empty() || std::abs(ratio - 1.0) < 1e-9) return;
 
     const double rate = std::isfinite(sampleRate) && sampleRate > 0.0 ? sampleRate : 48000.0;
     const auto frame = std::clamp<std::size_t>(static_cast<std::size_t>(rate * 0.04) & ~std::size_t{1}, 64, 8192);
@@ -69,6 +70,11 @@ std::vector<float> timeStretch(const std::vector<float>& input, double ratio, do
         window[i] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(frame)));
 
     std::vector<float> output(outputLength + frame, 0.0f), weight(outputLength + frame, 0.0f);
+    std::vector<float> followerOutput(follower ? outputLength + frame : 0, 0.0f);
+    const auto overlapAdd = [&](const std::vector<float>& from, std::vector<float>& to, std::int64_t inPosition, std::size_t outPosition) {
+        for (std::size_t i = 0; i < frame; ++i)
+            to[outPosition + i] += at(from, inPosition + static_cast<std::int64_t>(i)) * window[i];
+    };
     std::int64_t previous = 0;
     for (std::size_t k = 0;; ++k)
     {
@@ -76,16 +82,32 @@ std::vector<float> timeStretch(const std::vector<float>& input, double ratio, do
         if (outPosition >= outputLength) break;
         const std::int64_t inPosition = k == 0
             ? 0
-            : bestStart(input, std::llround(static_cast<double>(outPosition) / ratio), previous + hop, tolerance, hop);
-        for (std::size_t i = 0; i < frame; ++i)
-        {
-            output[outPosition + i] += at(input, inPosition + static_cast<std::int64_t>(i)) * window[i];
-            weight[outPosition + i] += window[i];
-        }
+            : bestStart(guide, std::llround(static_cast<double>(outPosition) / ratio), previous + hop, tolerance, hop);
+        overlapAdd(guide, output, inPosition, outPosition);
+        if (follower) overlapAdd(*follower, followerOutput, inPosition, outPosition);
+        for (std::size_t i = 0; i < frame; ++i) weight[outPosition + i] += window[i];
         previous = inPosition;
     }
-    for (std::size_t i = 0; i < outputLength; ++i)
-        if (weight[i] > 1e-3f) output[i] /= weight[i];
-    output.resize(outputLength);
+    const auto finish = [&](std::vector<float>& result, std::vector<float>& destination) {
+        for (std::size_t i = 0; i < outputLength; ++i)
+            if (weight[i] > 1e-3f) result[i] /= weight[i];
+        result.resize(outputLength);
+        destination = std::move(result);
+    };
+    finish(output, guide);
+    if (follower) finish(followerOutput, *follower);
+}
+}
+
+std::vector<float> timeStretch(const std::vector<float>& input, double ratio, double sampleRate)
+{
+    std::vector<float> output(input);
+    stretch(output, nullptr, ratio, sampleRate);
     return output;
+}
+
+void timeStretchPair(std::vector<float>& guide, std::vector<float>& follower, double ratio, double sampleRate)
+{
+    if (guide.size() != follower.size()) throw std::invalid_argument("os dois sinais precisam ter o mesmo tamanho");
+    stretch(guide, &follower, ratio, sampleRate);
 }

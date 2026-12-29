@@ -3,7 +3,7 @@
 // as funções falam com o motor nativo de verdade.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,20 @@ function fakeHost(handle) {
     ibifxReveal: async (path) => path.startsWith('/música/'),
     ibifxSavePreset: (name, text) => reply(() => { stored.push({ name, text }); return `/música/Presets/${name}`; }),
   };
+}
+
+// Um .wav mono de 16 bits com um clique por batida.
+function clickTrack(bpm, first, seconds, rate = 44100) {
+  const frames = seconds * rate;
+  const bytes = Buffer.alloc(44 + frames * 2);
+  bytes.write('RIFF', 0); bytes.writeUInt32LE(36 + frames * 2, 4); bytes.write('WAVEfmt ', 8);
+  bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(rate, 24); bytes.writeUInt32LE(rate * 2, 28); bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34);
+  bytes.write('data', 36); bytes.writeUInt32LE(frames * 2, 40);
+  for (let at = first; at < seconds; at += 60 / bpm)
+    for (let i = 0, start = Math.round(at * rate); i < 1500 && start + i < frames; i++)
+      bytes.writeInt16LE(Math.round(20000 * Math.exp(-i / 250) * Math.sin(i * 0.2)), 44 + 2 * (start + i));
+  return bytes;
 }
 
 test('a página só se vê no Studio com as funções do host', () => {
@@ -152,6 +166,41 @@ test('o motor nativo toca pela ponte do Studio, com afinador, prática, gravaç�
       await tools.run({ action: 'speed', speed: 0.75 });
       assert.equal((await tools.practice()).speed, 0.75);
       await tools.run({ action: 'speed', speed: 1 });
+      // Abrir uma música: o motor lê MP3 e, se houver ritmo, acha o BPM.
+      const load = (path, name) => tools.run({ action: 'load', path, name });
+      await load(join(root, 'tests/data/tom.mp3'), 'tom.mp3');
+      const tone = await tools.practice();
+      assert.equal(tone.track.name, 'tom.mp3');
+      assert.ok(Math.abs(tone.track.seconds - 1) < 0.1);
+      assert.equal(tone.track.tempo, null);
+      assert.equal(tone.bpm, 92);
+      const song = join(recordings, 'musica.wav');
+      await writeFile(song, clickTrack(100, 0.5, 12));
+      await load(song, 'musica.wav');
+      const found = await tools.practice();
+      assert.ok(Math.abs(found.bpm - 100) < 0.05 && found.track.tempo.steady);
+      assert.ok(Math.abs(found.firstBeat - 0.5) < 0.005);
+      // O desenho: um valor a cada 10 ms, alto nos cliques e zero entre eles.
+      const { peaks, levels } = await tools.waveform();
+      assert.equal(peaks.length, 1200);
+      assert.ok(levels.length === 1200 && levels.every((level, i) => level <= peaks[i]));
+      assert.ok(peaks[50] > 100 && peaks[45] === 0 && peaks[105] === 0 && peaks[110] > 100);
+      assert.notEqual(found.track.id, tone.track.id);
+      // Com a contagem ligada, a posição espera quatro batidas.
+      await tools.run({ action: 'countIn', enabled: true });
+      await tools.run({ action: 'play' });
+      const counting = await tools.practice();
+      assert.ok(counting.playing && counting.countIn.enabled && counting.countIn.left >= 3 && counting.position === 0);
+      await tools.run({ action: 'pause' });
+      assert.equal((await tools.practice()).playing, false);
+      await tools.run({ action: 'countIn', enabled: false });
+      await tools.run({ action: 'speed', speed: 0.5 });
+      const slow = await tools.practice();
+      assert.ok(Math.abs(slow.bpm - 50) < 0.05 && Math.abs(slow.firstBeat - 1) < 0.01);
+      await tools.run({ action: 'speed', speed: 1 });
+      await tools.run({ action: 'downbeat' });
+      await assert.rejects(load(join(root, 'README.md'), 'README.md'), /mp3/);
+      assert.equal((await tools.practice()).track.name, 'musica.wav');
       // Uma troca inválida devolve o erro e o rig anterior continua tocando.
       await assert.rejects(session.rebuild({ controls: defaultControls, items: [
         { instanceId: 'x', gearId: 'stomp.inexistente', values: {}, bypassed: false }] }));
