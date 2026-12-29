@@ -1002,3 +1002,16 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Números em [Revisão dos pedais](plano-revisao-pedais.md#ensemble-chorus-com-o-atraso-do-ce-1).
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes do chorus, dos efeitos estéreo, do Rotovibe, do phaser, do flanger e do catálogo, e `tsc`. Falta a audição com guitarra.
+
+## 29/12/2026 · Pedais restantes ao lado da referência
+
+- Seven Band EQ: a voz 1 soma os sinos, como na referência. A maior diferença com uma banda no máximo caiu de 4,9 para 0,5 dB. Presets salvos continuam iguais.
+- Orange Squeeze: já acompanhava a referência em compressão, ataque e volta. Ficou como estava.
+- Chrome Wah: a referência tem um pedal do mesmo tipo, fora dos presets de fábrica. A voz 1 segue as curvas dele: corta o que fica longe do pico, com Q de 5,9 no calcanhar a 2 na ponta. A diferença média caiu de 8,6 para 0,13 dB. Presets salvos continuam iguais.
+- Analog Echo: a voz 1 usa os filtros medidos nos dois ecos analógicos da referência. As repetições ficam a até 0,1 dB dela.
+- Oitava Abaixo e Transpositor: a voz 1 emenda os trechos em vez de misturar duas leituras. O tremor em oitavas quase some em notas e power chords. A latência foi de 14 para 19 ms.
+- Chapel Reverb: o hall da referência é um rack mais longo e brilhante, de outro tipo. O pedal ficou como estava.
+- Spring Room: o módulo de mola da referência não carrega na versão de teste. Sem comparação.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#seven-band-pela-referência-medida).
+
+Validação: 79/79 no CTest, 97/97 testes Node, ASan+UBSan nos testes do equalizador, do wah, da afinação e do catálogo, e `tsc`. Os 18 presets do repositório e os de fábrica saem idênticos. Falta a audição com guitarra.

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <utility>
 #include <vector>
 
 #include "Serialization.h"
@@ -20,9 +21,11 @@ namespace
 constexpr double kSampleRate = 48000.0;
 constexpr double kTwoPi = 6.283185307179586;
 
-double gainAtDb(float position, float depth, double frequency, float range = 0.0f, double rate = kSampleRate)
+double gainAtDb(float position, float depth, double frequency, float range = 0.0f, double rate = kSampleRate,
+                int voice = 0)
 {
     Wah wah;
+    wah.findParameter("voice")->setValue(static_cast<float>(voice));
     wah.setPosition(position);
     wah.setDepth(depth);
     wah.setRange(range);
@@ -140,6 +143,94 @@ void testFastSweepStaysStable()
     check(peak < 20.0f, "saida finita e limitada");
 }
 
+// A voz 1 contra a resposta medida da referência, não contra a nossa conta.
+// Os números são dB de ganho lidos nos cliques da medição a 48 kHz.
+void testMeasuredVoiceFollowsTheReference()
+{
+    std::cout << "voz 1 segue a resposta medida da referencia\n";
+
+    struct Curve { float position, depth, range; double gains[8]; };
+    constexpr double hz[8] = {60.0, 100.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 6300.0};
+    const Curve curves[] = {
+        {0.0f, 9.0f, 0.0f, {-8.7, -7.6, 1.6, -3.5, -6.5, -7.2, -8.3, -9.8}},
+        {0.5f, 9.0f, 0.0f, {-8.9, -8.0, -5.9, 0.0, 6.0, -2.3, -5.3, -7.7}},
+        {1.0f, 9.0f, 0.0f, {-9.0, -8.3, -7.7, -6.4, -2.6, 7.6, 3.5, -1.6}},
+        {0.0f, 12.0f, 0.0f, {-14.2, -8.6, 7.7, 0.1, -9.1, -16.0, -23.1, -28.7}},
+        {0.5f, 12.0f, 0.0f, {-16.8, -11.7, -2.8, 6.2, 11.8, -0.1, -8.2, -13.9}},
+        {1.0f, 12.0f, 0.0f, {-22.8, -17.8, -9.4, -3.1, 3.9, 14.2, 7.2, -0.2}},
+        {0.5f, 6.0f, 0.0f, {-4.5, -3.9, -3.4, -1.3, 4.2, -0.9, -2.6, -4.5}},
+        {0.5f, 9.0f, 1.0f, {-8.4, -6.9, 0.2, 5.8, -3.0, -5.4, -7.0, -9.0}},
+        {1.0f, 12.0f, 1.0f, {-16.8, -11.7, -3.2, 4.0, 14.3, 8.2, -1.0, -6.9}},
+    };
+    double worst = 0.0;
+    for (double rate : {44100.0, 48000.0, 96000.0})
+        for (const Curve& curve : curves)
+            for (std::size_t i = 0; i < 8; ++i)
+                worst = std::max(worst, std::fabs(gainAtDb(curve.position, curve.depth, hz[i], curve.range, rate, 1)
+                                                  - curve.gains[i]));
+    std::cout << "  pior diferenca " << worst << " dB\n";
+    check(worst < 0.8, "ate 0,8 dB da referencia em 44,1, 48 e 96 kHz");
+
+    // Pico medido no calcanhar, na metade e na ponta.
+    for (const auto& [position, peak] : {std::pair{0.0f, 305.0f}, {0.25f, 405.0f}, {0.49f, 763.0f}, {0.51f, 813.0f}, {0.75f, 1123.0f}, {1.0f, 2393.0f}})
+        check(std::fabs(Wah::centerFrequency(position, 0.0f, 1) / peak - 1.0f) < 0.015f, "centro a 1,5% do medido");
+    check(std::fabs(Wah::centerFrequency(0.4f, 1.0f, 1) / Wah::centerFrequency(0.4f, 0.0f, 1) - 0.5f) < 1e-4f,
+          "a chave de baixo desce uma oitava");
+}
+
+// O tamanho do bloco não muda o som, nem com o pedal andando; reset() devolve
+// o módulo ao começo.
+void testMeasuredVoiceBlocksAndReset()
+{
+    std::cout << "voz 1: blocos, reset e varredura rapida\n";
+
+    std::vector<float> input(19200);
+    for (std::size_t i = 0; i < input.size(); ++i)
+        input[i] = 0.4f * static_cast<float>(std::sin(0.031 * static_cast<double>(i)) + std::sin(0.23 * static_cast<double>(i)));
+    Wah wah;
+    wah.findParameter("voice")->setValue(1.0f);
+    wah.prepare(kSampleRate, 960);
+    const auto render = [&](std::size_t block) {
+        wah.setPosition(0.0f);
+        wah.setDepth(9.0f);
+        wah.reset();
+        std::vector<float> out;
+        for (std::size_t start = 0; start < input.size(); start += block)
+        {
+            // A posição muda a cada 960 amostras, em qualquer tamanho de bloco.
+            wah.setPosition(static_cast<float>(start / 960) / 20.0f);
+            std::vector<float> part(input.begin() + static_cast<std::ptrdiff_t>(start),
+                                    input.begin() + static_cast<std::ptrdiff_t>(std::min(start + block, input.size())));
+            wah.process(part);
+            out.insert(out.end(), part.begin(), part.end());
+        }
+        return out;
+    };
+    const auto whole = render(960);
+    double difference = 0.0;
+    for (std::size_t block : {1u, 64u, 480u})
+    {
+        const auto other = render(block);
+        for (std::size_t i = 0; i < whole.size(); ++i)
+            difference = std::max(difference, static_cast<double>(std::fabs(whole[i] - other[i])));
+    }
+    check(difference < 1e-5, "mesma saida em blocos de 1, 64, 480 e 960");
+    check(render(960) == whole, "reset devolve a mesma saida");
+
+    float peak = 0.0f;
+    for (int block = 0; block < 400; ++block)
+    {
+        wah.setPosition((block / 10) % 2 == 0 ? 0.0f : 1.0f);
+        wah.setDepth((block / 23) % 2 == 0 ? 6.0f : 12.0f);
+        wah.setRange((block / 37) % 2 == 0 ? 0.0f : 1.0f);
+        std::vector<float> buffer(64);
+        for (std::size_t i = 0; i < buffer.size(); ++i) buffer[i] = i % 2 == 0 ? 1.0f : -1.0f;
+        wah.process(buffer);
+        for (float sample : buffer) peak = std::max(peak, std::isfinite(sample) ? std::fabs(sample) : 1e9f);
+    }
+    check(peak < 20.0f, "varrer rapido nao dispara o filtro");
+}
+
 int main()
 {
     std::cout << "\n=== testes do Wah ===\n\n";
@@ -150,6 +241,8 @@ int main()
     testFarFromThePeakTheSignalPasses();
     testLegacyResonanceMigratesToDepth();
     testFastSweepStaysStable();
+    testMeasuredVoiceFollowsTheReference();
+    testMeasuredVoiceBlocksAndReset();
 
     return reportResults();
 }

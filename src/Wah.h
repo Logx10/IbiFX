@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <vector>
 
 #include "AudioModule.h"
@@ -45,6 +47,21 @@
 //     ic1 = 2·v1 - ic1         ic2 = 2·v2 - ic2
 //
 // Q fica fixo em 3, um pico largo de amplificador operacional.
+//
+// A VOZ 1: A REFERÊNCIA MEDIDA
+// A voz 0 segue o manual; a voz 1 segue a resposta medida de uma simulação de
+// referência do mesmo pedal, com os mesmos três controles. O desenho continua
+// sendo seco mais passa-banda, com quatro diferenças:
+//
+//     saída = PB2(10,8 kHz) · PA(30 Hz) · faixa · (seco·x - bp(x atrasado))
+//
+//   1. Depth é uma mistura: ao subir, a faixa cresce e o seco some. No máximo
+//      só resta o filtro. O pico vai de +7 a +16 dB.
+//   2. O pico é fino no calcanhar (Q 5,9) e largo na ponta (Q 2).
+//   3. O curso não é exponencial. O potenciômetro tem dois trechos lineares em
+//      1/f²: 305 a 805 Hz até a metade, 805 Hz a 2,4 kHz depois dela.
+//   4. A faixa sai invertida e 42 µs depois do seco, o que muda como os dois
+//      se somam acima do pico.
 class Wah : public AudioModule
 {
 public:
@@ -64,7 +81,7 @@ public:
     void setRange(float range);
 
     // Frequência central para uma posição do pedal, em Hz.
-    static float centerFrequency(float position, float range = 0.0f);
+    static float centerFrequency(float position, float range = 0.0f, int voice = 0);
 
     const char* name() const override;
 
@@ -74,6 +91,10 @@ public:
     void process(std::vector<float>& buffer) override;
 
 private:
+    void processMeasured(std::vector<float>& buffer);
+    void updateMeasuredFilters();
+    void updateMeasuredMix(float depthDb);
+
     double m_sampleRate = 44100.0;
 
     // Posição, faixa e Depth são suavizados: um pedal de expressão via MIDI
@@ -84,4 +105,13 @@ private:
     float m_ic1 = 0.0f;
     float m_ic2 = 0.0f;
     float m_boost = 0.0f;
+
+    // Voz 1.
+    int m_voice = 0;
+    float m_dry = 0.0f, m_band = 1.0f;
+    float m_highPassG = 0.0f, m_lowPassG = 0.0f;
+    float m_highPass = 0.0f, m_lowPassA = 0.0f, m_lowPassB = 0.0f;
+    float m_delaySamples = 0.0f;
+    std::array<float, 64> m_delay{};
+    std::size_t m_delayIndex = 0;
 };

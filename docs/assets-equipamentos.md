@@ -29,7 +29,7 @@ sempre o do IbiFX (Green Screamer, Brit 800...).
 | Bakersfield Fuzz | `stomp.bakersfield-fuzz` | Mosrite Fuzz-Rite. Depth mistura as saídas em oposição de fase dos dois estágios de emissor comum | Depth, Volume |
 | Ensemble Chorus | `stomp.ensemble-chorus` | Boss CE-1 Chorus Ensemble (rig do John Frusciante); voz 1 do módulo do Blue Chorus, com o atraso curto do BBD de 512 estágios e LFO triangular | Rate, Depth, Mix |
 | Chapel Reverb | `stomp.chapel-reverb` | Electro-Harmonix Holy Grail, modo hall (By the Way, Stadium Arcadium); FDN de oito linhas com RT60 de 0,4 a 4 s | Decay, Damping, Mix |
-| Chrome Wah | `stomp.chrome-wah` | Ibanez WH-10 (rig do John Frusciante): sinal seco mais passa-banda, Depth de +6 a +12 dB, faixas de guitarra e baixo | Pedal, Depth, Range |
+| Chrome Wah | `stomp.chrome-wah` | Ibanez WH-10 (rig do John Frusciante): seco e passa-banda misturados pelo Depth (+7 a +16 dB no pico), faixas de guitarra e baixo | Pedal, Depth, Range |
 | Orange Swirl | `stomp.orange-swirl` | MXR Phase 90 (rig de Californication): 4 estágios all-pass e LFO de carga RC, pela referência medida; Feedback em 0 é o "script", em 0,37 o block logo | Speed, Feedback |
 | Silver Siren | `stomp.silver-siren` | Electro-Harmonix Electric Mistress (rig de Stadium Arcadium): atraso de 0,55 a 5,7 ms, LFO triangular e saturação da linha, pela referência medida | Rate, Range, Color |
 | Seven Band EQ | `stomp.seven-band` | Boss GE-7 (mesmas 7 bandas, ±15 dB e Level) *(inferido)* | 100, 200, 400, 800, 1.6k, 3.2k, 6.4k, Level |

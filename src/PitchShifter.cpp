@@ -26,6 +26,15 @@ constexpr double kMatchSeconds = 0.004;
 // disso, nem com o maior ajuste para trás.
 constexpr double kInterpolationMargin = 4.0;
 
+// Voz 1.
+constexpr double kSpliceRangeSeconds = 0.030;
+constexpr double kSpliceSearchSeconds = 0.020;
+constexpr double kSpliceMatchSeconds = 0.014;
+constexpr double kSpliceDelaySeconds = 0.008;
+constexpr double kSpliceMaxSeconds = 0.120;
+constexpr double kSpliceLatencySeconds = 0.019;
+constexpr double kSpliceBufferSeconds = 0.080;
+
 int parameterSemitones(float value)
 {
     return static_cast<int>(std::lround(std::clamp(value, -12.0f, 12.0f)));
@@ -36,6 +45,7 @@ PitchShifter::PitchShifter()
 {
     m_parameters.emplace_back("semitones", "Semitons", -12.0f, 12.0f, -1.0f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 1.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o modelo de antes
 }
 
 const char* PitchShifter::name() const
@@ -55,11 +65,14 @@ void PitchShifter::prepare(double sampleRate, int /*blockSize*/)
     m_search = std::round(kSearchSeconds * m_sampleRate);
     m_match = static_cast<std::size_t>(std::round(kMatchSeconds * m_sampleRate));
     m_minDelay = m_search + kInterpolationMargin;
-    m_latency = static_cast<std::size_t>(std::lround(m_minDelay + m_window / 2.0));
+    m_voice = static_cast<int>(std::lround(m_parameters[2].value()));
+    m_latency = static_cast<std::size_t>(std::lround(m_voice == 1 ? kSpliceLatencySeconds * m_sampleRate
+                                                                   : m_minDelay + m_window / 2.0));
 
     // Mais antigo que se lê: o maior atraso, o maior ajuste e o trecho da
     // busca, com folga para a interpolação.
-    const auto needed = static_cast<std::size_t>(m_minDelay + m_window + 2.0 * m_search) + m_match + 8;
+    const auto needed = std::max(static_cast<std::size_t>(m_minDelay + m_window + 2.0 * m_search) + m_match + 8,
+                                 static_cast<std::size_t>(kSpliceBufferSeconds * m_sampleRate));
     std::size_t size = 1;
     while (size < needed)
         size <<= 1;
@@ -80,6 +93,8 @@ void PitchShifter::reset()
     // latência declarada; a 1 está com peso 0, pronta para saltar.
     m_heads[0] = {0.5, 0.0};
     m_heads[1] = {0.0, 0.0};
+    m_delay = m_oldDelay = static_cast<double>(m_latency);
+    m_fade = m_similarity = 1.0;
     m_fixed.snapTo(parameterSemitones(m_parameters[0].value()) == 0 ? 1.0f : 0.0f);
     m_smoothedMix.snapTo(m_parameters[1].value());
 }
@@ -138,6 +153,110 @@ double PitchShifter::alignedOffset(double nominal, double otherDelay) const
     return best;
 }
 
+double PitchShifter::bestSplice(double from, double to, double current, double& similarity) const
+{
+    // Busca grossa a ~12 kHz, que basta para os períodos da guitarra, e ajuste
+    // fino amostra a amostra em volta do melhor ponto.
+    const long coarse = std::max(1L, std::lround(m_sampleRate / 12000.0));
+    const auto length = static_cast<long>(kSpliceMatchSeconds * m_sampleRate);
+    const auto at = [&](long delay) { return m_circular[(m_write - static_cast<std::size_t>(delay)) & m_mask]; };
+    const long reference = std::lround(current);
+
+    const auto score = [&](long candidate, long step) {
+        double dot = 0.0, energy = 0.0, energyReference = 0.0;
+        for (long n = 0; n < length; n += step)
+        {
+            const double x = at(candidate + n), y = at(reference + n);
+            dot += x * y;
+            energy += x * x;
+            energyReference += y * y;
+        }
+        return dot / std::sqrt(energy * energyReference + 1e-18);
+    };
+
+    const long first = std::lround(from), last = std::lround(to);
+    long best = first;
+    double bestScore = -2.0;
+    for (long candidate = first; candidate <= last; candidate += coarse)
+        if (const double value = score(candidate, coarse); value > bestScore)
+        {
+            bestScore = value;
+            best = candidate;
+        }
+    const long center = best;
+    const long fine = std::max(1L, coarse / 2);
+    bestScore = -2.0;
+    for (long candidate = std::max(first, center - coarse + 1); candidate <= std::min(last, center + coarse - 1); ++candidate)
+        if (const double value = score(candidate, fine); value > bestScore)
+        {
+            bestScore = value;
+            best = candidate;
+        }
+    similarity = std::clamp(bestScore, 0.0, 1.0);
+    // O pico real cai entre amostras: a parábola pelos três pontos acha a
+    // fração. Sem ela, o mesmo erro se repetiria em toda emenda e desafinaria.
+    double peak = 0.0;
+    if (best > first && best < last)
+    {
+        const double before = score(best - 1, fine), after = score(best + 1, fine);
+        const double curve = before - 2.0 * bestScore + after;
+        if (curve < -1e-12) peak = std::clamp(0.5 * (before - after) / curve, -0.5, 0.5);
+    }
+    return static_cast<double>(best) + peak + current - static_cast<double>(reference);
+}
+
+void PitchShifter::processSpliced(std::vector<float>& buffer, double slope)
+{
+    const double speed = std::max(std::fabs(slope), 1e-6);
+    const double spend = kSpliceDelaySeconds * m_sampleRate;
+    const double fadeStep = 1.0 / std::min(spend / speed, kSpliceMaxSeconds * m_sampleRate);
+    // Subindo, o atraso ainda diminui durante a emenda: começa antes.
+    const double low = kInterpolationMargin + (slope < 0.0 ? spend : 0.0);
+    const double high = low + kSpliceRangeSeconds * m_sampleRate;
+    const double search = kSpliceSearchSeconds * m_sampleRate;
+    const double furthest = static_cast<double>(m_mask) - 4.0;
+
+    for (float& sample : buffer)
+    {
+        m_circular[m_write & m_mask] = sample;
+        const float fixed = m_fixed.nextValue();
+        const float mixAmount = m_smoothedMix.nextValue();
+
+        double wet = 0.0;
+        if (fixed < 1.0f)
+        {
+            double head = readAt(m_delay);
+            if (m_fade < 1.0)
+            {
+                const double in = 0.5 - 0.5 * std::cos(kPi * m_fade);
+                const double out = 1.0 - in;
+                head = (in * head + out * readAt(m_oldDelay))
+                       / std::sqrt(in * in + out * out + 2.0 * in * out * m_similarity);
+            }
+            wet += (1.0 - fixed) * head;
+        }
+        if (fixed > 0.0f)
+            wet += fixed * m_circular[(m_write - m_latency) & m_mask];
+
+        if (slope != 0.0)
+        {
+            m_fade = std::min(1.0, m_fade + fadeStep);
+            m_delay = std::clamp(m_delay + slope, kInterpolationMargin, furthest);
+            m_oldDelay = std::clamp(m_oldDelay + slope, kInterpolationMargin, furthest);
+            if (m_fade >= 1.0 && (slope > 0.0 ? m_delay >= high : m_delay <= low))
+            {
+                m_oldDelay = m_delay;
+                m_delay = slope > 0.0 ? bestSplice(low, low + search, m_oldDelay, m_similarity)
+                                      : bestSplice(high - search, high, m_oldDelay, m_similarity);
+                m_fade = 0.0;
+            }
+        }
+
+        ++m_write;
+        sample = static_cast<float>(sample * (1.0f - mixAmount) + wet * mixAmount);
+    }
+}
+
 void PitchShifter::process(std::vector<float>& buffer)
 {
     // Sem prepare(), não há buffer: passa o sinal intocado.
@@ -157,6 +276,11 @@ void PitchShifter::process(std::vector<float>& buffer)
     const double step = std::fabs(m_slope) / m_window;
     m_fixed.setTarget(semitones == 0 ? 1.0f : 0.0f);
     m_smoothedMix.setTarget(m_parameters[1].value());
+    if (m_voice == 1)
+    {
+        processSpliced(buffer, slope);
+        return;
+    }
 
     for (float& sample : buffer)
     {

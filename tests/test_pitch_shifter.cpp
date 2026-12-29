@@ -20,9 +20,13 @@ namespace
 constexpr double kSampleRate = 48000.0;
 constexpr double kTwoPi = 6.283185307179586;
 
+// A bateria inteira roda nas duas vozes.
+int g_voice = 0;
+
 PitchShifter prepared(float semitones, float mix)
 {
     PitchShifter shifter;
+    shifter.findParameter("voice")->setValue(static_cast<float>(g_voice));
     shifter.setSemitones(semitones);
     shifter.setMix(mix);
     shifter.prepare(kSampleRate, 128);
@@ -106,12 +110,13 @@ void testZeroMixIsDry()
 
 void testDeclaredLatency()
 {
-    std::cout << "o atraso declarado é ~14 ms e, com 0 semitons, é exato\n";
+    std::cout << "o atraso declarado é curto e, com 0 semitons, é exato\n";
     PitchShifter shifter = prepared(0.0f, 1.0f);
     const std::size_t latency = shifter.latencySamples();
     const double ms = 1000.0 * static_cast<double>(latency) / kSampleRate;
     std::cout << "  latência declarada: " << latency << " amostras (" << ms << " ms)\n";
-    check(ms > 12.0 && ms < 16.0, "entre 12 e 16 ms");
+    if (g_voice == 0) check(ms > 12.0 && ms < 16.0, "entre 12 e 16 ms");
+    else check(ms > 17.0 && ms < 21.0, "voz 1: entre 17 e 21 ms");
 
     std::vector<float> impulse(4096, 0.0f);
     impulse[100] = 1.0f;
@@ -301,10 +306,108 @@ void testResetAndPassthrough()
     checkClose(peak, 0.0f, "depois do reset, silêncio");
 }
 
+// Quanto sobra fora dos harmônicos transpostos, em dB. É o tremor das emendas.
+double residueDb(const std::vector<double>& notes, int semitones)
+{
+    PitchShifter shifter = prepared(static_cast<float>(semitones), 1.0f);
+    std::vector<double> partials;
+    for (double note : notes)
+        for (int h = 1; h <= 4; ++h) partials.push_back(note * h);
+    std::vector<float> signal(static_cast<std::size_t>(1.6 * kSampleRate));
+    for (std::size_t i = 0; i < signal.size(); ++i)
+        for (std::size_t p = 0; p < partials.size(); ++p)
+            signal[i] += static_cast<float>(0.1 / static_cast<double>(p % 4 + 1)
+                                            * std::sin(kTwoPi * partials[p] * static_cast<double>(i) / kSampleRate + 1.7 * static_cast<double>(p)));
+    run(shifter, signal);
+
+    // Tira por mínimos quadrados o seno e o cosseno de cada parcial esperada,
+    // uma de cada vez, repetindo até assentar. O que fica é resíduo.
+    const std::size_t from = signal.size() / 4;
+    std::vector<double> rest(signal.begin() + static_cast<long>(from), signal.end());
+    double total = 0.0;
+    for (double v : rest) total += v * v;
+    for (int pass = 0; pass < 6; ++pass)
+        for (double partial : partials)
+        {
+            const double w = kTwoPi * shifted(partial, semitones) / kSampleRate;
+            double c = 0.0, d = 0.0;
+            for (std::size_t i = 0; i < rest.size(); ++i)
+            {
+                c += rest[i] * std::cos(w * static_cast<double>(i));
+                d += rest[i] * std::sin(w * static_cast<double>(i));
+            }
+            c *= 2.0 / static_cast<double>(rest.size());
+            d *= 2.0 / static_cast<double>(rest.size());
+            for (std::size_t i = 0; i < rest.size(); ++i)
+                rest[i] -= c * std::cos(w * static_cast<double>(i)) + d * std::sin(w * static_cast<double>(i));
+        }
+    double left = 0.0;
+    for (double v : rest) left += v * v;
+    return decibels(left / total);
+}
+
+void testOctavesDoNotWarble()
+{
+    std::cout << "voz 1: notas graves e power chords em oitava saem sem tremor\n";
+    for (int semitones : {-12, 12})
+        for (const auto& notes : {std::vector<double>{82.41}, std::vector<double>{82.41, 123.61, 164.81}, std::vector<double>{110.0, 165.0, 220.0}})
+        {
+            g_voice = 0;
+            const double before = residueDb(notes, semitones);
+            g_voice = 1;
+            const double now = residueDb(notes, semitones);
+            std::cout << "  " << semitones << " st, " << notes.size() << " nota(s): " << before << " -> " << now << " dB\n";
+            check(now < -18.0 && now < before - 10.0, "resíduo abaixo de -18 dB e 10 dB menor que na voz 0");
+        }
+}
+
+void testSplicedBlocksMatch()
+{
+    std::cout << "voz 1: o tamanho do bloco não muda a saída, em 44,1 e 96 kHz\n";
+    for (double rate : {44100.0, 96000.0})
+    {
+        const std::vector<float> input = tones({110.0, 164.8}, 0.6, 0.3f);
+        std::vector<float> reference;
+        for (std::size_t block : {1u, 37u, 512u})
+        {
+            PitchShifter shifter;
+            shifter.findParameter("voice")->setValue(1.0f);
+            shifter.setSemitones(-7.0f);
+            shifter.setMix(1.0f);
+            shifter.prepare(rate, 512);
+            std::vector<float> output;
+            for (std::size_t start = 0; start < input.size(); start += block)
+            {
+                std::vector<float> part(input.begin() + static_cast<long>(start),
+                                        input.begin() + static_cast<long>(std::min(start + block, input.size())));
+                shifter.process(part);
+                output.insert(output.end(), part.begin(), part.end());
+            }
+            if (reference.empty()) reference = output;
+            check(output == reference, "mesma saída");
+        }
+    }
+}
+
+void runAll();
+
 int main()
 {
     std::cout << "\n=== testes do PitchShifter ===\n\n";
 
+    for (g_voice = 0; g_voice <= 1; ++g_voice)
+    {
+        std::cout << "--- voz " << g_voice << " ---\n";
+        runAll();
+    }
+    testOctavesDoNotWarble();
+    testSplicedBlocksMatch();
+
+    return reportResults();
+}
+
+void runAll()
+{
     testZeroMixIsDry();
     testDeclaredLatency();
     testSingleNotes();
@@ -314,6 +417,4 @@ int main()
     testKnobChangeIsSmooth();
     testNoiseStaysBounded();
     testResetAndPassthrough();
-
-    return reportResults();
 }

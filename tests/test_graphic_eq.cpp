@@ -138,6 +138,35 @@ void testNeighbouringBandsFollowTheSliders()
 }
 
 // O Level é um volume em dB, igual para todas as frequências.
+// Voz 1: ganhos medidos na referência, não saídas deste código.
+void testSummingVoiceFollowsTheReference()
+{
+    std::cout << "voz 1: os sinos se somam como na referencia\n";
+    struct Point { double hz, gain; };
+    const auto matches = [](const std::vector<float>& sliders, const std::vector<Point>& points, const char* label) {
+        GraphicEQ eq;
+        eq.findParameter("voice")->setValue(1.0f);
+        for (std::size_t band = 0; band < sliders.size(); ++band) eq.setBandGain(band, sliders[band]);
+        bool right = true;
+        for (const Point& p : points) right &= near(gainAtDb(eq, p.hz), p.gain, 0.25);
+        check(right, label);
+    };
+    matches({0, 0, 0, 15, 0, 0, 0}, {{201, 1.4}, {401, 5.1}, {800, 15.0}, {1597, 5.1}, {3188, 1.4}}, "uma banda no maximo alcanca as vizinhas");
+    matches({15, 15, 15, 15, 15, 15, 15}, {{101, 22.1}, {800, 28.8}, {3188, 27.1}, {8015, 15.9}}, "todas no maximo se somam");
+    matches({12, 6, 0, -6, 0, 6, 12}, {{101, 13.8}, {401, 1.1}, {800, -4.6}, {6365, 13.7}}, "sorriso");
+
+    GraphicEQ eq;
+    eq.prepare(kSampleRate, 128);
+    eq.setBandGain(3, 12.0f);
+    std::vector<float> first(128, 0.0f), second(128, 0.0f);
+    first[0] = second[0] = 1.0f;
+    eq.process(first);
+    eq.reset();
+    eq.findParameter("voice")->setValue(1.0f);
+    eq.process(second);
+    check(first != second, "trocar a voz recalcula os filtros");
+}
+
 void testLevelIsAFlatVolume()
 {
     std::cout << "level sobe o volume por igual\n";
@@ -153,7 +182,7 @@ void testParameterRoundTrip()
     std::cout << "setters, getters e faixas\n";
 
     GraphicEQ eq;
-    check(eq.parameterCount() == 8, "sete bandas mais o Level");
+    check(eq.parameterCount() == 9, "sete bandas, o Level e a voz interna");
     checkClose(eq.bandGain(3), 0.0f, "banda padrao em 0 dB");
 
     eq.setBandGain(3, -7.5f);
@@ -191,6 +220,7 @@ int main()
     testBandGainAtItsCenter();
     testBandsAreIndependent();
     testNeighbouringBandsFollowTheSliders();
+    testSummingVoiceFollowsTheReference();
     testLevelIsAFlatVolume();
     testParameterRoundTrip();
     testCatalogPedalBuildsTheModule();

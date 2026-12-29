@@ -1193,7 +1193,8 @@ void testPedalVoicingIsOptInForSavedPresets()
     for (const Case& item : {Case{"stomp.round-fuzz", 0, "voice", 2.0f, 9.9}, Case{"stomp.green-siberian", 0, "voice", 2.0f, 11.0},
                              Case{"stomp.bakersfield-fuzz", 0, "voice", 2.0f, 15.9}, Case{"stomp.gate", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.orange-turbo", 0, "taper", 1.0f, -100.0}, Case{"stomp.ensemble-chorus", 0, "voice", 1.0f, -100.0}, Case{"stomp.blue-chorus", 0, "voice", 3.0f, -100.0}, Case{"stomp.rotovibe", 0, "voice", 1.0f, -100.0},
-                             Case{"stomp.orange-swirl", 0, "voice", 1.0f, -100.0}, Case{"stomp.silver-siren", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.orange-swirl", 0, "voice", 1.0f, -100.0}, Case{"stomp.silver-siren", 0, "voice", 1.0f, -100.0}, Case{"stomp.seven-band", 0, "voice", 1.0f, -100.0}, Case{"stomp.chrome-wah", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.analog-echo", 0, "voice", 1.0f, -100.0}, Case{"stomp.transpose", 0, "voice", 1.0f, -100.0}, Case{"stomp.octave-down", 0, "voice", 1.0f, -100.0},
                              Case{"rack.stereo-chorus", 0, "voice", 1.0f, -100.0}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.black-rodent", 1, "taper", 1.0f, -100.0}})
     {
@@ -1964,6 +1965,48 @@ void testAnalogEchoDarkensRepeatsAndGlides()
     }
     check(energy[0] > 0.0 && energy[1] < energy[0] && energy[2] < energy[1], "cada repeticao fica mais baixa");
     check(bright[1] < 0.9 * bright[0] && bright[2] < 0.9 * bright[1], "cada repeticao fica mais escura");
+
+    // A voz do catálogo contra a resposta medida da referência: dB a mais que
+    // a entrada na primeira repetição, e a mais que a anterior na segunda, com
+    // Feedback em 0,38.
+    for (const double rate : {44100.0, 48000.0, 96000.0})
+    {
+        chain.moduleAt(0).findParameter("feedback")->setValue(0.38f);
+        WavFile click;
+        click.sampleRate = rate;
+        auto& c = click.channels.emplace_back(static_cast<std::size_t>(rate * 0.29), 0.0f);
+        c[0] = 0.05f;
+        const auto out = offline::processFile(click, chain, 128).channels.front();
+        const auto gain = [&](int repeat, double hz) {
+            const auto start = static_cast<std::size_t>(rate * (0.1 * repeat - 0.02));
+            double re = 0.0, im = 0.0;
+            for (std::size_t i = start; i < start + static_cast<std::size_t>(rate * 0.09); ++i)
+            {
+                const double w = 6.283185307179586 * hz * static_cast<double>(i) / rate;
+                re += out[i] * std::cos(w);
+                im += out[i] * std::sin(w);
+            }
+            return 20.0 * std::log10(std::hypot(re, im) / 0.05);
+        };
+        const double hz[] = {125.0, 500.0, 1000.0, 2500.0, 5000.0};
+        const double first[] = {0.0, -0.3, -1.3, -5.5, -12.6}, loss[] = {-7.0, -7.2, -8.3, -13.6, -23.5};
+        double gap = 0.0;
+        for (int i = 0; i < 5; ++i)
+            gap = std::max({gap, std::fabs(gain(1, hz[i]) - first[i]), std::fabs(gain(2, hz[i]) - gain(1, hz[i]) - loss[i])});
+        std::cout << "  " << rate << " Hz: ate " << gap << " dB da referencia\n";
+        check(gap < 0.5, "as duas primeiras repeticoes seguem a referencia");
+    }
+
+    // Feedback no máximo faz o eco crescer sozinho, mas ele para na saturação.
+    chain.moduleAt(0).findParameter("feedback")->setValue(0.95f);
+    WavFile drone;
+    drone.sampleRate = 48000.0;
+    auto& d = drone.channels.emplace_back(48000 * 12, 0.0f);
+    for (std::size_t i = 0; i < 4800; ++i) d[i] = 0.5f * static_cast<float>(std::sin(0.05 * static_cast<double>(i)));
+    const auto grown = offline::processFile(drone, chain, 128).channels.front();
+    float loudest = 0.0f;
+    for (float v : grown) loudest = std::max(loudest, std::isfinite(v) ? std::fabs(v) : 1e9f);
+    check(loudest < 2.0f, "Feedback no maximo fica limitado");
 
     // Mudar o Time com a cauda soando não cria degrau: a maior diferença
     // entre amostras vizinhas fica perto da que o tom já tem.

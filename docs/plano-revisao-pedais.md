@@ -259,6 +259,18 @@ done
   $D/A2_s2_01.wav $D/A2_s2_soft_01.wav $D/D3_s3_01.wav $D/D3_s3_soft_01.wav
 ```
 
+### Orange Squeeze ao lado da referência
+
+A comparação de 29/12/2026 não pediu mudança. A referência também tem Sensitivity e Output.
+
+| Medida | IbiFX | Referência |
+| --- | ---: | ---: |
+| Patamar com sinal forte (Output em 0,85 e em 0,5) | −13,9 dBFS | −13,2 dBFS |
+| Diferença de nível entre Sensitivity 0 e 10, entrada a −50 dBFS | 25,5 dB | 25,5 dB |
+| Volta 0,7 s depois de um trecho forte, Sensitivity 5 | +7,8 dB | +7,9 dB |
+| Terceiro harmônico a 0 dBFS | −17 dB | −16 dB |
+| Diferença de timbre na DI, em cinco posições | 0,4 a 0,7 dB | — |
+
 ## Rodada 3 — Iron Clamp
 
 O `stomp.iron-clamp` é um pedal do IbiFX, com referência apenas inferida. A revisão partiu da função descrita no catálogo: ataque de 1 ms para pegar a palhetada, release curto para soltar entre os chugs, ratio 12 para aproximar palm mutes e notas abertas, e Blend para devolver a definição da palhetada.
@@ -324,6 +336,19 @@ cmake --build build-release --target ibifx_eq_audit
 ./build-release/ibifx_eq_audit audio/previews/seven-band/medicoes-nova
 ```
 
+### Seven Band pela referência medida
+
+A matriz de interação, descrita acima, faz a curva passar pelos sliders, mas estreita cada banda. Na referência, os sinos se somam: uma banda em +15 dB leva +5 dB às vizinhas, e bandas vizinhas empurram juntas. O pedal novo usa a voz 1, que põe cada slider direto no seu sino, com Q 1 e correção de largura nos agudos. Presets salvos continuam na matriz.
+
+| Sliders | Antes, maior diferença até a referência | Agora |
+| --- | ---: | ---: |
+| Uma banda em +15 dB | 4,7 a 4,9 dB | até 0,5 dB |
+| Sorriso: +12, +6, 0, −6, 0, +6, +12 | 3,5 dB | 0,4 dB |
+| Médios: −4, 0, +6, +8, +6, 0, −4 | 3,6 dB | 0,1 dB |
+| Todas em +15 dB | 13,3 dB | 0,5 dB |
+
+As diferenças são de 60 Hz a 10 kHz. Com todas as bandas em +15 dB, o pico chega a +28,8 dB, como na referência; o Level compensa.
+
 ## Rodada 4 — Chrome Wah
 
 O `stomp.chrome-wah` usa o Ibanez WH-10 como referência. O manual descreve o DEPTH como o ganho do efeito, de +6 a +12 dB, desenha os picos sobre uma linha plana e sugere usar o pedal parado como equalizador de reforço. A chave de faixa leva a varredura de 350 Hz–2,2 kHz para 175 Hz–1,1 kHz. No esquema levantado por Dirk Hendrik, um transistor soma o sinal seco à saída do filtro de dois amplificadores operacionais, com o potenciômetro de Depth no caminho do filtro. [Manual do WH10V2](https://www.hoshinogakki.co.jp/pdf/ibanez/manual/en/electronics/WH10V2.pdf) · [Esquema do WH10](http://www.dirk-hendrik.com/wh10.pdf)
@@ -350,6 +375,24 @@ O ganho no pico ficou entre 5,99 e 12,01 dB nos extremos de Depth, em todo o cur
 cmake --build build-release --target ibifx_wah_audit
 ./build-release/ibifx_wah_audit audio/previews/chrome-wah/medicoes-nova <di-mono.wav>
 ```
+
+### Chrome Wah pela referência medida
+
+A referência tem um pedal do mesmo tipo, com Pedal, Depth e a chave guitarra/baixo. Ele não aparece em nenhum preset de fábrica dela, por isso ficou de fora da primeira busca. A voz 0, descrita acima, segue o manual: deixa o som limpo inteiro e só soma o pico. A referência corta o resto do som. O pedal novo usa a voz 1, ajustada a 49 respostas medidas com cliques, em 28 posições do pedal, 7 Depths e nas duas faixas. Presets salvos continuam na voz 0.
+
+| Medida | Antes | Agora | Referência |
+| --- | ---: | ---: | ---: |
+| Pico no calcanhar / meio / ponta | 350 / 877 / 2.200 Hz | 305 / 804 / 2.390 Hz | 305 / 808 / 2.393 Hz |
+| Q do pico no calcanhar / ponta | 3 / 3 | 5,9 / 2,0 | 5,9 / 2,0 |
+| Ganho no pico, Depth no mínimo / máximo | +6 / +12 dB | +7 / +16 dB | +7 / +16 dB |
+| Ganho a 100 Hz, Depth no máximo, pedal no meio | 0 dB | −11,7 dB | −11,7 dB |
+| Diferença média das curvas até a referência | 8,6 dB | 0,13 dB | |
+| Timbre com DI e o pedal andando, Depth no meio / máximo | 2,9 / 5,8 dB | 0,2 / 0,2 dB | |
+| Volume da DI com o pedal andando, Depth no meio / máximo | +2,7 / +4,5 dB | +1,5 / +7,3 dB | +1,3 / +7,2 dB |
+
+As curvas vão de 50 Hz a 8 kHz; o pior ponto ficou a 0,4 dB. O Depth é uma mistura: ao subir, a faixa cresce e o seco some, até restar só o filtro. O curso tem dois trechos, com uma dobra na metade. A resposta da referência é a mesma com cliques de 0,02 a 0,8, então não há saturação para copiar.
+
+O áudio da referência com o pedal andando foi montado a partir de 20 posições fixas, porque a versão de teste foi renderizada sem automação. Falta a audição com guitarra e pedal de expressão.
 
 ## Rodada 4 — Orange Swirl
 
@@ -589,6 +632,33 @@ Para medir a troca de Time, um tom de 220 Hz soou por 0,5 s e, em 0,8 s, Time pa
 cmake --build build-release --target ibifx_echo_audit
 ./build-release/ibifx_echo_audit audio/previews/analog-echo/medicoes-nova
 ```
+
+### Analog Echo pela referência medida
+
+A referência tem dois ecos analógicos, e os dois usam os mesmos filtros. A voz 0, descrita acima, corta tudo de uma vez em 3 kHz. A referência fecha aos poucos: dois polos no eco (1,84 e 4,83 kHz) e mais um em 4,04 kHz na volta, com um passa-alta de 28 Hz. O pedal novo usa a voz 1, com esses filtros. A mistura já era igual. Presets salvos continuam na voz 0, e o Brown Phase Rock ficou preso a ela no gerador.
+
+| Medida, 320 ms | Antes | Agora | Referência |
+| --- | ---: | ---: | ---: |
+| 1ª repetição em 1 / 2,5 / 5 / 7 kHz | −0,1 / −3,4 / −19,5 / −31,8 dB | −1,3 / −5,5 / −12,6 / −17,6 dB | −1,3 / −5,5 / −12,6 / −17,6 dB |
+| Queda por volta em 500 Hz, Feedback 0,2 / 0,38 / 0,8 | −14,0 / −8,4 / −1,9 dB | −12,8 / −7,2 / −0,7 dB | −12,8 / −7,2 / −0,7 dB |
+
+Com Feedback acima de 0,85 o eco cresce sozinho, como na referência e nos pedais de BBD. A saturação do laço o limita. O Time continua indo a 600 ms; na referência ele para em 500 ms.
+
+### Oitava Abaixo e Transpositor: emenda curta
+
+O `PitchShifter` misturava duas leituras o tempo todo e só alinhava períodos de até 8 ms. Em oitavas o som tremia, mesmo numa corda só. Na voz 1, uma leitura toca sozinha por até 30 ms, o que cobre o ciclo inteiro do power chord mais grave, e a emenda dura de 8 a 120 ms, conforme o intervalo. O ponto da emenda é achado em fração de amostra.
+
+Resíduo fora das notas transpostas, com oito parciais por corda; quanto mais negativo, mais limpo:
+
+| Uma oitava abaixo | Antes | Agora | Referência |
+| --- | ---: | ---: | ---: |
+| Mi grave sozinho | +3 dB | −33 dB | −32 dB |
+| Power chord de Mi | +4 dB | −32 dB | −17 dB |
+| Acorde de Mi menor aberto | +4 dB | −8 dB | −9 dB |
+| Lá com sétima | +4 dB | −7 dB | −6 dB |
+| Acorde agudo de quatro notas | +6 dB | −5 dB | −19 dB |
+
+Na média de oito intervalos e seis acordes, o resíduo caiu de −1,3 para −21,3 dB; a referência fica em −12,8 dB. Acordes cheios ainda tremem em oitavas, e nos agudos a referência é mais limpa. Ela gasta cerca de 50 ms de atraso, contra 19 ms do nosso, que antes declarava 14 ms. O tempo de processamento por bloco não aumentou.
 
 ## Rodada 5 — Chapel Reverb e Spring Room
 

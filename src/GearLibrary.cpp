@@ -259,9 +259,11 @@ void addStomps(std::vector<GearModel>& models)
 
     // Ibanez WH-10: sinal seco mais um passa-banda de amplificador
     // operacional, com Depth de +6 a +12 dB e chave de faixa guitarra/baixo.
+    // A voz 1 segue a referência medida: Depth vai de +7 a +16 dB e, ao subir,
+    // tira o som seco em volta do pico.
     models.push_back(gear("stomp.chrome-wah", "Chrome Wah", GearCategory::Stomp, "Filter",
         "Wah de pico largo e quente, menos espetado que o clássico de indutor.",
-        {module("Wah", {{"position", 0.5f}, {"depth", Wah::kDefaultDepthDb}, {"range", 0.0f}})}));
+        {module("Wah", {{"position", 0.5f}, {"depth", Wah::kDefaultDepthDb}, {"range", 0.0f}, {"voice", 1.0f}})}));
     models.back().controls = {control("Pedal", 0, "position", 0.0f, 1.0f),
                               control("Depth", 0, "depth", 6.0f, 12.0f),
                               control("Range", 0, "range", 0.0f, 1.0f)};
@@ -304,11 +306,15 @@ void addStomps(std::vector<GearModel>& models)
         "Reverb de pedal com cauda longa e escura, no modo hall.",
         {module("HallReverb", {{"decay", 0.8f}, {"damping", 0.45f}, {"mix", 0.3f}})}));
 
-    // Um módulo só: os oito knobs (sete bandas + Level) saem automáticos das
-    // faixas do próprio GraphicEQ. Tudo em 0 dB é o pedal flat.
+    // Sete bandas + Level; tudo em 0 dB é o pedal flat. Na voz 1 os sinos se
+    // somam, como na referência medida.
     models.push_back(gear("stomp.seven-band", "Seven Band EQ", GearCategory::Stomp, "EQ",
         "EQ gráfico de 7 bandas, 100 Hz a 6,4 kHz: esculpe o médio antes ou depois do ampli.",
-        {module("GraphicEQ")}));
+        {module("GraphicEQ", {{"voice", 1.0f}})}));
+    models.back().controls = {control("100", 0, "band100", -15.0f, 15.0f), control("200", 0, "band200", -15.0f, 15.0f),
+                              control("400", 0, "band400", -15.0f, 15.0f), control("800", 0, "band800", -15.0f, 15.0f),
+                              control("1.6k", 0, "band1600", -15.0f, 15.0f), control("3.2k", 0, "band3200", -15.0f, 15.0f),
+                              control("6.4k", 0, "band6400", -15.0f, 15.0f), control("Level", 0, "level", -15.0f, 15.0f)};
 
     // No espírito do CE-2. A voz 3 põe na cópia os filtros do circuito.
     models.push_back(gear("stomp.blue-chorus", "Blue Chorus", GearCategory::Stomp, "Modulation",
@@ -329,16 +335,23 @@ void addStomps(std::vector<GearModel>& models)
     // tarraxas, ou somar uma oitava abaixo por baixo do som original.
     models.push_back(gear("stomp.transpose", "Transpositor", GearCategory::Stomp, "Pitch",
         "Afina a guitarra em semitons, de uma oitava abaixo a uma acima; funciona com acordes.",
-        {module("PitchShifter", {{"semitones", -1.0f}, {"mix", 1.0f}})}));
+        {module("PitchShifter", {{"semitones", -1.0f}, {"mix", 1.0f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Semitons", 0, "semitones", -12.0f, 12.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
     models.push_back(gear("stomp.octave-down", "Oitava Abaixo", GearCategory::Stomp, "Pitch",
         "Soma ao som uma cópia uma oitava abaixo, como um baixo dobrando a guitarra.",
-        {module("PitchShifter", {{"semitones", -12.0f}, {"mix", 0.5f}})}));
+        {module("PitchShifter", {{"semitones", -12.0f}, {"mix", 0.5f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Semitons", 0, "semitones", -12.0f, 12.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     // Eco de BBD no espírito do Boss DM-2: repetições escurecem a cada volta
-    // e o Time desliza em vez de saltar.
+    // e o Time desliza em vez de saltar. A voz 1 segue a referência medida.
     models.push_back(gear("stomp.analog-echo", "Analog Echo", GearCategory::Stomp, "Delay",
         "Delay de pedal escuro e curto para base e solos.",
-        {module("AnalogEcho", {{"time", 0.32f}, {"feedback", 0.38f}, {"mix", 0.28f}})}));
+        {module("AnalogEcho", {{"time", 0.32f}, {"feedback", 0.38f}, {"mix", 0.28f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Time", 0, "time", 0.02f, 0.6f),
+                              control("Feedback", 0, "feedback", 0.0f, 0.95f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     // Tanque de duas molas pelo modelo paramétrico de Välimäki, Parker e
     // Abel: cada passagem chega como um chirp, graves antes dos agudos.

@@ -2178,7 +2178,9 @@ void DesktopUI::drawGearPanel(std::size_t segmentIndex, const GearModel& model)
             // A chave Baixo desce a varredura uma oitava.
             std::size_t rangeParameter = 0, rangeIndex = 0;
             const float range = flatIndexFor(moduleIndex, "range", rangeParameter, rangeIndex) ? m_targets[rangeIndex] : 0.0f;
-            std::snprintf(scale, sizeof(scale), "%.0f Hz", static_cast<double>(Wah::centerFrequency(value, range)));
+            std::size_t voiceParameter = 0, voiceIndex = 0;
+            const bool measured = flatIndexFor(moduleIndex, "voice", voiceParameter, voiceIndex) && m_targets[voiceIndex] >= 0.5f;
+            std::snprintf(scale, sizeof(scale), "%.0f Hz", static_cast<double>(Wah::centerFrequency(value, range, measured ? 1 : 0)));
         }
         else if (model.id == "stomp.gate" && control.parameterId == "release")
             std::snprintf(scale, sizeof(scale), "%.0f ms", static_cast<double>(value) * 1000.0);

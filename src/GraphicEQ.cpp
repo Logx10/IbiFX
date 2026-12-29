@@ -28,6 +28,7 @@ constexpr double kMaxFilterDb = 40.0;
 
 // O Level vem depois das sete bandas na lista de parâmetros.
 constexpr std::size_t kLevelIndex = GraphicEQ::kBandCount;
+constexpr std::size_t kVoiceIndex = kLevelIndex + 1;
 }
 
 GraphicEQ::GraphicEQ()
@@ -36,6 +37,7 @@ GraphicEQ::GraphicEQ()
         m_parameters.emplace_back(kIds[band], kLabels[band], -kMaxGainDb, kMaxGainDb, 0.0f);
 
     m_parameters.emplace_back("level", "Level", -kMaxGainDb, kMaxGainDb, 0.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o modelo de antes
 }
 
 void GraphicEQ::setBandGain(std::size_t band, float gainDb)
@@ -99,11 +101,11 @@ struct Coefficients
     double b0, b1, b2, a1, a2;
 };
 
-Coefficients peaking(double frequency, double gainDb, double sampleRate)
+Coefficients peaking(double frequency, double gainDb, double sampleRate, double q = kQ)
 {
     const double A = std::pow(10.0, gainDb / 40.0);
     const double w0 = 2.0 * kPi * frequency / sampleRate;
-    const double alpha = std::sin(w0) / (2.0 * kQ);
+    const double alpha = std::sin(w0) / (2.0 * q);
     const double cosW0 = std::cos(w0);
     const double a0 = 1.0 + alpha / A;
     return {(1.0 + alpha * A) / a0, (-2.0 * cosW0) / a0, (1.0 - alpha * A) / a0,
@@ -159,9 +161,9 @@ GraphicEQ::Column GraphicEQ::bandResponse(std::size_t band, double gainDb) const
     return response;
 }
 
-void GraphicEQ::setBandFilter(std::size_t band, double gainDb)
+void GraphicEQ::setBandFilter(std::size_t band, double gainDb, double q)
 {
-    const Coefficients c = peaking(kFrequencies[band], gainDb, m_sampleRate);
+    const Coefficients c = peaking(kFrequencies[band], gainDb, m_sampleRate, q);
     Band& b = m_bands[band];
     b.b0 = c.b0;
     b.b1 = c.b1;
@@ -174,9 +176,22 @@ void GraphicEQ::updateCoefficients()
 {
     std::array<float, kBandCount> sliders{};
     for (std::size_t i = 0; i < kBandCount; ++i) sliders[i] = m_parameters[i].value();
-    if (!m_dirty && sliders == m_appliedSliders) return;
+    const bool sum = m_parameters[kVoiceIndex].value() >= 0.5f;
+    if (!m_dirty && sliders == m_appliedSliders && sum == m_appliedSum) return;
     m_dirty = false;
     m_appliedSliders = sliders;
+    m_appliedSum = sum;
+
+    if (sum)
+    {
+        for (std::size_t band = 0; band < kBandCount; ++band)
+        {
+            const double w0 = 2.0 * kPi * kFrequencies[band] / m_sampleRate;
+            m_filterGains[band] = sliders[band];
+            setBandFilter(band, m_filterGains[band], kQ * std::sin(w0) / w0);
+        }
+        return;
+    }
 
     // Alvo: o slider em cada centro e a média dos vizinhos entre eles.
     std::array<double, kPointCount> target{};
@@ -203,7 +218,7 @@ void GraphicEQ::updateCoefficients()
     for (std::size_t band = 0; band < kBandCount; ++band)
     {
         m_filterGains[band] = std::clamp(gains[band], -kMaxFilterDb, kMaxFilterDb);
-        setBandFilter(band, m_filterGains[band]);
+        setBandFilter(band, m_filterGains[band], kQ);
     }
 }
 

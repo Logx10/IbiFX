@@ -12,6 +12,14 @@
 // repetição passa pelos dois: o eco escurece a cada volta. Girar Time muda
 // o clock, então o atraso desliza e a cauda muda de afinação em vez de
 // estalar. O compander e o próprio BBD saturam suavemente a realimentação.
+//
+// A voz 1 segue a resposta medida de dois ecos analógicos de referência, que
+// usam os mesmos filtros. No lugar do corte seco em 3 kHz, dois polos suaves
+// (1,84 e 4,83 kHz) deixam passar um resto de brilho na primeira repetição. A
+// volta tem mais um polo em 4,04 kHz e um passa-alta em 28 Hz, então cada
+// repetição perde agudo e um pouco de grave. O ganho do laço passa de 1 com
+// Feedback acima de 0,85, e o eco cresce sozinho até a saturação, como num
+// pedal de BBD com o Repeat no máximo.
 class AnalogEcho : public AudioModule
 {
 public:
@@ -35,5 +43,14 @@ private:
     double m_delaySamples = 0.0;
     double m_glide = 0.0;
     Biquad m_antiAlias, m_reconstruction;
+
+    struct OnePole
+    {
+        double g = 0.0, state = 0.0;
+        void setFrequency(double hz, double sampleRate);
+        double lowPass(double input);
+    };
+    int m_voice = 0;
+    OnePole m_echoLow, m_echoHigh, m_loopHigh, m_loopHighPass;
     SmoothedValue m_feedback, m_mix;
 };

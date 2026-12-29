@@ -272,6 +272,7 @@ int main()
     set(brown, "stomp.orange-swirl", 0, "rate", 0.35f);
     set(brown, "stomp.orange-swirl", 0, "feedback", 0.0f);  // afinado com a voz de antes
     set(brown, "stomp.orange-swirl", 0, "voice", 0.0f);
+    set(brown, "stomp.analog-echo", 0, "voice", 0.0f);  // afinado com o eco de antes
     set(brown, "stomp.analog-echo", 0, "time", 0.29f);
     set(brown, "stomp.analog-echo", 0, "feedback", 0.22f);
     set(brown, "stomp.analog-echo", 0, "mix", 0.14f);

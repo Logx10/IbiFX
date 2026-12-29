@@ -49,6 +49,13 @@
 // sino em dB muda um pouco com o ganho. O cálculo só roda quando um slider
 // ou a taxa de amostragem muda.
 //
+// A VOZ 1: OS SINOS SE SOMAM
+// O parâmetro interno voice escolhe o modelo. Zero, o padrão, é a matriz
+// acima. Um segue uma referência medida: cada slider vai direto para o seu
+// sino. Uma banda sozinha pega uma região mais larga (+15 dB numa banda dão
+// +5 dB na vizinha), e bandas vizinhas empurram juntas, como nos pedais.
+// O Q é corrigido por sen(w0)/w0, porque a bilinear estreita os sinos agudos.
+//
 // LEVEL
 // O oitavo controle, em dB, é o volume de saída: subir várias bandas aumenta
 // o volume total, e o Level compensa sem precisar de um GainProcessor depois.
@@ -100,7 +107,7 @@ private:
     Column bandResponse(std::size_t band, double gainDb) const;
     // Recalcula os ganhos internos e os coeficientes quando um slider muda.
     void updateCoefficients();
-    void setBandFilter(std::size_t band, double gainDb);
+    void setBandFilter(std::size_t band, double gainDb, double q);
 
     double m_sampleRate = 44100.0;
     std::array<Band, kBandCount> m_bands;
@@ -108,5 +115,6 @@ private:
     std::array<double, kPointCount> m_pointOmega{};
     std::array<float, kBandCount> m_appliedSliders{};
     std::array<double, kBandCount> m_filterGains{};
+    bool m_appliedSum = false;
     bool m_dirty = true;
 };

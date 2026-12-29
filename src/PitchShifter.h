@@ -43,6 +43,16 @@
 // ataque forte pode voltar como um eco fraco ~10 ms depois. Para baixo, um
 // trecho curto é pulado. Em notas graves (abaixo de ~120 Hz, período maior
 // que a busca) o alinhamento é parcial e as trocas ficam mais audíveis.
+//
+// A VOZ 1: EMENDA CURTA
+// Na voz 0 as duas cabeças tocam o tempo todo, e a busca de ±4 ms só alinha
+// notas acima de ~125 Hz: em oitavas o som treme mesmo numa corda só. Na voz 1
+// uma cabeça toca sozinha e só há mistura durante a emenda. A cabeça anda por
+// 30 ms, que é mais que o ciclo inteiro do power chord mais grave (E5, 24 ms),
+// e recomeça no ponto que melhor casa entre 20 ms de candidatos. A emenda gasta
+// 8 ms de atraso, então dura de 8 ms (+12) a 120 ms (±1). O ganho dela segue a
+// semelhança dos dois trechos, para o volume não afundar. A latência declarada
+// sobe de 14 para 19 ms.
 class PitchShifter : public AudioModule
 {
 public:
@@ -78,6 +88,10 @@ private:
     // Escolhe o ajuste da cabeça que recomeça para casar com a outra.
     double alignedOffset(double nominal, double otherDelay) const;
 
+    // Voz 1.
+    void processSpliced(std::vector<float>& buffer, double slope);
+    double bestSplice(double from, double to, double current, double& similarity) const;
+
     double m_sampleRate = 48000.0;
     std::vector<float> m_circular;
     std::size_t m_mask = 0;
@@ -95,4 +109,9 @@ private:
     // Mistura entre as cabeças e o atraso fixo (0 semitons), em rampa.
     SmoothedValue m_fixed;
     SmoothedValue m_smoothedMix;
+
+    int m_voice = 0;
+    double m_delay = 0.0, m_oldDelay = 0.0;
+    double m_fade = 1.0;        // 0 a 1 ao longo da emenda
+    double m_similarity = 1.0;  // correlação dos dois trechos emendados
 };
