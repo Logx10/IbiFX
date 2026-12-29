@@ -73,6 +73,7 @@ ganho real. As duas IRs de fábrica, sintéticas, correlacionam 0,99.
 | IR | Origem | Licença | No repositório |
 | --- | --- | --- | --- |
 | `irs/Factory/Brit 4x12.wav`, `Open 1x12.wav` | Sintéticas, geradas por `tools/generate_factory_irs.py`: passa-alta e dois passa-baixas de 1ª ordem. Não são capturas de gabinete nem de microfone. | Do IbiFX | Sim |
+| As outras seis de `irs/Factory/` | Sintéticas, do mesmo script: simulam a caixa, os falantes e o microfone. Ver [Caixas de fábrica](caixas-de-fabrica.md). | Do IbiFX | Sim |
 | `irs/Marshall JCM800 G12-65 4x12A/*.wav` | [Pacote da Tone Factor](https://www.tonefactor.co/product-page/83-marsh-800-g12-65-4x12a-xr-ir-pack), capturas de um 4×12. A cópia local tem três microfones. | Comercial, sem redistribuição | Não |
 | `irs/Celestion Vintage30 - Cenzo Townshend Mix/*.wav` | [Download da Celestion](https://www.celestionplus.com/free-download/), uma IR já mixada de vários microfones. | Proíbe redistribuir sem autorização | Não |
 

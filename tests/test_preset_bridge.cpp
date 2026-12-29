@@ -7,6 +7,7 @@
 
 #include "ModuleChain.h"
 #include "PresetBridge.h"
+#include "RigAssembly.h"
 #include "RigBindings.h"
 #include "Serialization.h"
 #include "test_helpers.h"
@@ -90,6 +91,22 @@ void testFactoryPresetRoundTrip()
             && again.scenes[i]->slots.size() == original.scenes[i]->slots.size();
     check(scenes, "cenas preservadas");
     check(presetbridge::toPreset(presetbridge::toRig(saved)) == saved, "segunda volta e identica");
+}
+
+void testFactoryCabinetsRoundTrip()
+{
+    std::cout << "cada caixa de fabrica volta como ela mesma\n";
+    for (const auto& cabinet : rigassembly::factoryCabinets())
+    {
+        const std::string name = cabinet.id;
+        check(std::ifstream(std::string(IBIFX_SOURCE_DIR) + "/" + cabinet.file).good(), name + ": o arquivo existe");
+        const Json rig = {{"name", "Caixa"}, {"items", Json::array({
+            {{"instanceId", "c"}, {"gearId", name}, {"values", Json::object()}, {"bypassed", false}}})}};
+        const auto text = presetbridge::toPreset(rig);
+        check(text.find("ir " + std::string(cabinet.file)) != std::string::npos, name + ": aponta para irs/Factory");
+        const auto back = presetbridge::toRig(text);
+        check(back.at("items")[0].at("gearId") == name && back.at("files").empty(), name + ": reabre sem pedir arquivo");
+    }
 }
 
 void testLoopRoundTrip()
@@ -193,6 +210,7 @@ int main()
 {
     std::cout << "\n=== ponte de presets ===\n\n";
     testFactoryPresetRoundTrip();
+    testFactoryCabinetsRoundTrip();
     testLoopRoundTrip();
     testDesktopPresets();
     testEngineScenes();

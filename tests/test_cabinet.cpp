@@ -8,6 +8,7 @@
 // A infra de verificação vive em test_helpers.h.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -282,6 +283,63 @@ void testIrIsConvertedToTheEngineRate()
     removeIfExists(path);
 }
 
+// Resposta em terços de oitava, em dB, com 0 na média de 160 Hz a 2 kHz.
+std::array<double, 23> factoryResponse(const std::string& name)
+{
+    constexpr int length = 9600;
+    Cabinet cabinet;
+    cabinet.prepare(48000.0, length);
+    cabinet.loadImpulseResponseFile(IBIFX_FACTORY_IRS + name + ".wav");
+    std::vector<float> h(length, 0.0f);
+    h[0] = 1.0f;
+    cabinet.process(h);
+    std::array<double, 23> bands{};
+    for (std::size_t band = 0; band < bands.size(); ++band)
+    {
+        const double centre = 62.5 * std::pow(2.0, static_cast<double>(band) / 3.0);
+        double power = 0.0;
+        for (int k = -4; k <= 4; ++k)
+        {
+            const double w = 6.283185307179586 * centre * std::pow(2.0, k / 27.0) / 48000.0;
+            double re = 0.0, im = 0.0;
+            for (std::size_t n = 0; n < h.size(); ++n)
+            {
+                re += h[n] * std::cos(w * static_cast<double>(n));
+                im += h[n] * std::sin(w * static_cast<double>(n));
+            }
+            power += re * re + im * im;
+        }
+        bands[band] = 10.0 * std::log10(power / 9.0 + 1e-15);
+    }
+    double middle = 0.0;
+    for (std::size_t band = 4; band <= 15; ++band) middle += bands[band] / 12.0;
+    for (double& band : bands) band -= middle;
+    return bands;
+}
+
+// As caixas de fábrica soam como caixas, e cada uma como ela mesma. Os limites
+// vêm das caixas medidas em docs/caixas-de-fabrica.md.
+void testFactoryCabinetsAreDistinct()
+{
+    std::cout << "caixas de fabrica: corpo, corte de agudo e diferenca entre modelos\n";
+    const auto distance = [](const auto& a, const auto& b) {
+        double sum = 0.0;
+        for (std::size_t band = 2; band < 20; ++band) sum += (a[band] - b[band]) * (a[band] - b[band]);
+        return std::sqrt(sum / 18.0);
+    };
+    std::vector<std::array<double, 23>> all;
+    for (const char* name : {"Brit 4x12 Closed", "V30 4x12", "Studio 2x12", "Open 1x12 American", "Chime 2x12", "Tweed 4x10"})
+    {
+        const auto bands = factoryResponse(name);
+        check(bands[3] > 0.0 && bands[3] < 9.0, std::string(name) + ": corpo em 125 Hz (" + std::to_string(bands[3]) + " dB)");
+        check(bands[13] < 0.0, std::string(name) + ": cava em 1,25 kHz (" + std::to_string(bands[13]) + " dB)");
+        check(bands[21] < -15.0, std::string(name) + ": sem chiado em 8 kHz (" + std::to_string(bands[21]) + " dB)");
+        for (const auto& other : all) check(distance(bands, other) > 1.5, std::string(name) + ": diferente das outras");
+        all.push_back(bands);
+    }
+    check(distance(factoryResponse("Brit 4x12"), factoryResponse("Open 1x12")) < 0.8, "as duas antigas continuam como estavam");
+}
+
 int main()
 {
     std::cout << "\n=== testes do Cabinet ===\n\n";
@@ -293,6 +351,7 @@ int main()
     testEmptyBufferDoesNotCrash();
     testSameRateKeepsTheIrUntouched();
     testIrIsConvertedToTheEngineRate();
+    testFactoryCabinetsAreDistinct();
 
     return reportResults();
 }

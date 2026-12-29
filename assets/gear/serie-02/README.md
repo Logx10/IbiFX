@@ -18,7 +18,7 @@ Controles sem posição, como Mix dos gabinetes, aparecem somente no painel
 lateral. O par `module:id` identifica parâmetros com nomes repetidos.
 
 `cab.factory.*` são representações visuais das caixas de fábrica. `visual.*`
-são gabinetes extras para apresentação de IRs importadas; esses IDs não
+são gabinetes extras para apresentação de IRs importadas (na web, "Sua IR"); esses IDs não
 identificam processadores ou arquivos de áudio do motor.
 
 Em 2026-12-28 o Brit Plexi virou Brit 45: a placa foi refeita em `body.png`, `preview.png`

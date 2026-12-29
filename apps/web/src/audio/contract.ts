@@ -174,7 +174,7 @@ export function validateRig(options: SessionOptions) {
     if (item.file && item.file.size > (nam ? 32 : 4) * 1024 * 1024) throw new Error(nam ? 'O modelo NAM deve ter até 32 MB.' : 'A IR deve ter até 4 MB.');
     const wanted = item.fileName ? ` (o preset pede ${item.fileName})` : '';
     if (nam && !item.file) throw new Error(`Escolha um arquivo .nam no NAM Model antes de iniciar${wanted}.`);
-    if (item.gearId.startsWith('visual.') && !item.file) throw new Error(`Escolha uma IR .wav no gabinete V30 ou Studio antes de iniciar${wanted}.`);
+    if (item.gearId.startsWith('visual.') && !item.file) throw new Error(`Escolha uma IR .wav no gabinete “Sua IR” antes de iniciar${wanted}.`);
     if ((item.micB || item.micBName) && !item.gearId.startsWith('cab.') && !item.gearId.startsWith('visual.'))
       throw new Error(`Mic B só existe em gabinetes: ${item.gearId}.`);
     if (item.micB && item.micB.size > 4 * 1024 * 1024) throw new Error('A IR do mic B deve ter até 4 MB.');

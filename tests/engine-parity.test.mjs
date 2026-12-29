@@ -47,6 +47,7 @@ const rigs = (namPath) => [
   ['drive, amp, gabinete e delay', [item('stomp.green-screamer', 'drive'), item('amp.brit-800', 'amp'),
     item('cab.factory.brit-4x12', 'cab'), item('rack.digital-delay', 'delay')]],
   ['Ironheart 120 em 8×', [item('amp.ironheart-120', 'amp', { oversampling: 8 }), item('cab.factory.open-1x12', 'cab')]],
+  ['Chime 30 na caixa dele', [item('amp.chime-30', 'amp'), item('cab.factory.chime-2x12', 'cab')]],
   ['vias estéreo com Merge e efeitos depois', [item('route.split', 's', { values: { '0:pan': -0.8 } }),
     item('amp.american-clean', 'clean'), item('route.branch', 'b', { values: { '0:pan': 0.8 } }),
     item('amp.brit-800', 'dirt'), item('route.merge', 'm'), item('stomp.analog-echo', 'echo'), item('rack.hall', 'hall')]],
@@ -126,7 +127,7 @@ if (native) {
     const namPath = join(folder, 'linear.nam');
     await writeFile(namPath, nam);
     core.FS.writeFile('/model.nam', nam);
-    for (const [path, file] of [['/brit.wav', 'Brit 4x12.wav'], ['/open.wav', 'Open 1x12.wav']])
+    for (const [path, file] of [['/brit.wav', 'Brit 4x12.wav'], ['/open.wav', 'Open 1x12.wav'], ['/chime.wav', 'Chime 2x12.wav']])
       core.FS.writeFile(path, await readFile(join(root, 'irs/Factory', file)));
 
     const input = pluck();

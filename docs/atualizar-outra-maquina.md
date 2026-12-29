@@ -3,7 +3,7 @@
 Instruções para o Claude (ou outro assistente) que for atualizar uma cópia do
 IbiFX que ainda não tem a revisão de 28 e 29/12/2026. A parte dos amps e das distorções
 já está na `main`. Modulação, wah, eco, oitava, Saturator, Bit Crusher e os reverbs Room,
-Hall e Stereo Hall, além dos ecos de rack, estão na branch `feat/pedais-restantes`, que contém tudo.
+Hall e Stereo Hall, além dos ecos de rack e das caixas de fábrica novas, estão na branch `feat/pedais-restantes`, que contém tudo.
 
 ## 1. Proteger o que só existe nessa máquina
 
@@ -87,7 +87,8 @@ Confira aqui qualquer ferramenta local que use ids, faixas ou presets.
   amplitude e segundos. Veja [Noise Gate](noise-gate.md).
 - **Room e Hall são estéreo** com `voice` diferente de 0: o que vem depois deles na cadeia
   roda nos dois canais.
-- **Padrões novos:** Saturator (Drive 12), Bit Crusher (6 bits) e os três reverbs. Leia do catálogo.
+- **Padrões novos:** Saturator (Drive 12), Bit Crusher (6 bits), os três reverbs, Ping-Pong
+  Delay (Mix 0,31), Iron Clamp (Sensitivity 0,78) e Studio Compressor (Makeup 1,5). Leia do catálogo.
 - **Parâmetros internos** (`voice`, `taper`, `load`): não aparecem no painel. Sem eles, vale
   o som antigo. Para o som novo, monte o pedal ou o amp pela receita do `GearLibrary`.
 
@@ -105,6 +106,7 @@ tire da cadeia e coloque de novo para ouvir a nova.
    sem som metálico.
 6. Saturator: girar o Drive de ponta a ponta. O som satura e o volume quase não muda.
 7. Slapback, Digital Delay e Long Echo: agora cada um tem um som. Girar o Time tocando.
+   O mesmo no Ping-Pong Delay.
 8. Chrome Wah, Oitava Abaixo com acordes, Analog Echo e os pedais de modulação.
 
 O histórico está em [Progresso](implementation-progress.md), e a arte que falta, em

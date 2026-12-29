@@ -38,6 +38,8 @@ export type GearAsset = {
   meter?: number[];
   probe?: { index: number; parameters: string[] };
   legacyOf?: string;
+  // Pasta da arte, quando ela é de outro equipamento.
+  artOf?: string;
   category: 'Pedais' | 'Amplificadores' | 'Gabinetes' | 'Rack';
   requiresFile?: string;
   decorations?: GearParameter[];
@@ -92,6 +94,31 @@ if (screamer && engineCatalog.some((model) => model.id === oldScreamer)) {
   visualCatalog.push({ ...screamer, id: oldScreamer, legacyOf: screamer.id });
 }
 
+// Caixas de fábrica com som próprio. As duas antigas ficam só para os presets
+// que já as usam: fora da biblioteca, com o som e a arte de sempre. Os lugares
+// "visual." são para a IR do usuário. Chime e Tweed usam arte emprestada até
+// terem a delas (docs/caixas-de-fabrica.md).
+const oldCabinets: Record<string, string> = {
+  'cab.factory.brit-4x12': 'cab.factory.brit-4x12-closed', 'cab.factory.open-1x12': 'cab.factory.open-1x12-american',
+};
+const factoryCabinets: [string, string, string][] = [
+  ['cab.factory.brit-4x12-closed', 'Brit 4×12 Closed', 'cab.factory.brit-4x12'],
+  ['cab.factory.v30-4x12', 'V30 4×12', 'visual.v30-4x12'],
+  ['cab.factory.studio-2x12', 'Studio 2×12', 'visual.studio-2x12'],
+  ['cab.factory.open-1x12-american', 'Open 1×12 American', 'cab.factory.open-1x12'],
+  ['cab.factory.chime-2x12', 'Chime 2×12', 'visual.studio-2x12'],
+  ['cab.factory.tweed-4x10', 'Tweed 4×10', 'cab.factory.brit-4x12'],
+];
+const cabinetArt = new Map(visualCatalog.filter((gear) => gear.category === 'Gabinetes').map((gear) => [gear.id, { ...gear }]));
+const firstCabinet = visualCatalog.findIndex((gear) => gear.category === 'Gabinetes');
+visualCatalog.splice(firstCabinet, 0, ...factoryCabinets.map(([id, name, art]): GearAsset =>
+  ({ ...cabinetArt.get(art)!, id, name, family: 'Caixa de fábrica', artOf: art })));
+for (const gear of visualCatalog) {
+  if (oldCabinets[gear.id]) Object.assign(gear, { name: `${gear.name} (antiga)`, legacyOf: oldCabinets[gear.id], artOf: gear.id });
+  if (gear.id === 'visual.v30-4x12') Object.assign(gear, { name: 'Sua IR 4×12', family: 'Sua IR' });
+  if (gear.id === 'visual.studio-2x12') Object.assign(gear, { name: 'Sua IR 2×12', family: 'Sua IR' });
+}
+
 // A arte fornece geometria. Receita, faixas e valores vêm do mesmo WASM usado
 // no áudio, exportados por prepare:audio; não confiamos nos padrões do ZIP.
 export const gearCatalog: GearAsset[] = visualCatalog.map((gear) => {
@@ -127,15 +154,18 @@ export const loopRules: LoopRules = {
   loopable: (gearId) => loopFlags.get(gearId)?.loopable === true,
 };
 
-// Amp e caixa são lugares fixos da cadeia (audio/routing.ts). Os amps
-// limpos de alto-falante aberto pedem a 1×12; os outros, a 4×12 fechada.
+// Amp e caixa são lugares fixos da cadeia (audio/routing.ts). Cada amp pede a
+// caixa do seu tipo; os que não estão aqui usam a 4×12 fechada.
 const engineCategory = new Map(engineCatalog.map((entry) => [entry.id, (entry as EngineModel).category]));
-const openBackAmps = new Set(['amp.american-clean', 'amp.tweed-59', 'amp.chime-30']);
+const ampCabinets: Record<string, string> = {
+  'amp.american-clean': 'cab.factory.open-1x12-american', 'amp.tweed-59': 'cab.factory.tweed-4x10', 'amp.chime-30': 'cab.factory.chime-2x12',
+  'amp.modern-hi-gain': 'cab.factory.v30-4x12', 'amp.ironheart-120': 'cab.factory.v30-4x12', 'amp.ironheart-preamp': 'cab.factory.v30-4x12',
+};
 export const rigRules: RigRules = {
   ...loopRules,
   kindOf: (gearId) => engineCategory.get(gearId) === 'Amp' ? 'amp' : engineCategory.get(gearId) === 'Cabinet' ? 'cab' : 'other',
   cabFor: (ampId) => engineCategory.get(ampId) !== 'Amp' || ampId === 'amp.nam' ? undefined
-    : openBackAmps.has(ampId) ? 'cab.factory.open-1x12' : 'cab.factory.brit-4x12',
+    : ampCabinets[ampId] ?? 'cab.factory.brit-4x12-closed',
 };
 
 // Equipamentos com curva sobreamostrada aceitam o modo 1×, 2×, 4× ou 8×.
@@ -194,13 +224,13 @@ const sharedImages = import.meta.glob<string>('../../../../assets/gear/serie-*/_
 });
 
 export function gearImage(gear: GearAsset, name: string, shared = false) {
-  const path = `../../../../assets/gear/${gear.series}/${shared ? '_shared' : gear.legacyOf ?? gear.id}/${name.replace(/\.png$/, '')}.png`;
+  const path = `../../../../assets/gear/${gear.series}/${shared ? '_shared' : gear.artOf ?? gear.legacyOf ?? gear.id}/${name.replace(/\.png$/, '')}.png`;
   return (shared ? sharedImages : images)[path];
 }
 
 // Modelo 3D comprimido, servido ao lado da página (veja vite.config.ts).
 export function gearModelUrl(gear: GearAsset) {
-  return `models/${gear.legacyOf ?? gear.id}.glb.gz`;
+  return `models/${gear.artOf ?? gear.legacyOf ?? gear.id}.glb.gz`;
 }
 
 export function gearThumbnail(gear: GearAsset) {

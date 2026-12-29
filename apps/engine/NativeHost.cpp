@@ -3,6 +3,7 @@
 #include "NativeHost.h"
 
 #include "LiveEngine.h"
+#include "RigAssembly.h"
 
 #include <algorithm>
 #include <cctype>
@@ -57,8 +58,7 @@ void NativeHost::resolveFiles(Json& config) const
         const auto id = item.at("gearId").get<std::string>();
         if (!item.contains("filePath"))
         {
-            if (id == "cab.factory.brit-4x12") item["filePath"] = (m_resources / "irs/Factory/Brit 4x12.wav").string();
-            else if (id == "cab.factory.open-1x12") item["filePath"] = (m_resources / "irs/Factory/Open 1x12.wav").string();
+            if (const auto* cabinet = rigassembly::findFactoryCabinet(id)) item["filePath"] = (m_resources / cabinet->file).string();
             else if (id == "amp.nam" || id.starts_with("visual."))
                 throw std::invalid_argument("Selecione o arquivo de NAM ou IR");
             else continue;

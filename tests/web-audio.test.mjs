@@ -160,6 +160,13 @@ test('carrega IRs de fábrica distintas', async () => {
   assert.equal(session.sampleRate, 44100);
   assert.deepEqual(Object.keys(processors[0].options.processorOptions.files), ['/brit.wav', '/open.wav']);
   await session.stop();
+
+  urls.length = 0;
+  const other = await createAudioSession({ ...options(),
+    items: ['brit-4x12-closed', 'v30-4x12', 'studio-2x12', 'open-1x12-american', 'chime-2x12', 'tweed-4x10']
+      .map((name) => rigItem(`cab.factory.${name}`)) });
+  assert.deepEqual(urls, ['brit-closed', 'v30', 'studio', 'open-american', 'chime', 'tweed'].map((name) => `./audio/${name}-cabinet.wav`));
+  await other.stop();
 });
 
 test('arquivos pertencem às instâncias e IR importada substitui a caixa de fábrica', async () => {

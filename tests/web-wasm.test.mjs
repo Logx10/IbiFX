@@ -12,6 +12,12 @@ const aliases = JSON.parse(await readFile(new URL('../apps/web/src/gear/visual-b
 core.FS.writeFile('/brit.wav', await readFile(new URL('../irs/Factory/Brit 4x12.wav', import.meta.url)));
 core.FS.writeFile('/open.wav', await readFile(new URL('../irs/Factory/Open 1x12.wav', import.meta.url)));
 core.FS.writeFile('/cabinet.wav', await readFile(new URL('../irs/Factory/Brit 4x12.wav', import.meta.url)));
+// As caixas com som próprio, pelo nome que a página dá a cada arquivo.
+const factoryCabinets = { 'brit-4x12-closed': ['/brit-closed.wav', 'Brit 4x12 Closed'], 'v30-4x12': ['/v30.wav', 'V30 4x12'],
+  'studio-2x12': ['/studio.wav', 'Studio 2x12'], 'open-1x12-american': ['/open-american.wav', 'Open 1x12 American'],
+  'chime-2x12': ['/chime.wav', 'Chime 2x12'], 'tweed-4x10': ['/tweed.wav', 'Tweed 4x10'] };
+for (const [path, file] of Object.values(factoryCabinets))
+  core.FS.writeFile(path, await readFile(new URL(`../irs/Factory/${file}.wav`, import.meta.url)));
 // Captura linear pequena, criada apenas para o teste; não é modelo comercial.
 core.FS.writeFile('/model.nam', JSON.stringify({ version: '0.7.0', architecture: 'Linear',
   config: { receptive_field: 1, bias: false }, weights: [0.5], sample_rate: 48000 }));
@@ -113,6 +119,18 @@ test('as duas IRs de fábrica produzem respostas distintas', () => {
   const open = requireEngine([item('cab.factory.open-1x12')]);
   try { assert.ok(Math.abs(render(brit) - render(open)) > 1e-4); }
   finally { core._ibifx_destroy(brit); core._ibifx_destroy(open); }
+});
+
+test('cada caixa de fábrica está no catálogo e soa diferente das outras', () => {
+  const levels = Object.keys(factoryCabinets).map((name) => {
+    const id = `cab.factory.${name}`;
+    const model = catalog.find((entry) => entry.id === id);
+    assert.equal(model?.category, 'Cabinet', id);
+    assert.equal(model.requires, '', `${id} já vem com a IR`);
+    const engine = requireEngine([item(id)]);
+    try { return render(engine); } finally { core._ibifx_destroy(engine); }
+  });
+  assert.equal(new Set(levels.map((level) => level.toFixed(6))).size, levels.length);
 });
 
 test('rejeita configurações inválidas e aceita cadeia vazia', () => {

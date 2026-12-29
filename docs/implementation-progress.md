@@ -1045,3 +1045,26 @@ Validação: 80/80 no CTest, 97/97 testes Node, ASan+UBSan nos testes do motor n
 - Números em [Revisão dos pedais](plano-revisao-pedais.md#slapback-digital-delay-e-long-echo).
 
 Validação: 80/80 no CTest, 97/97 testes Node, ASan+UBSan nos testes do delay e do catálogo, e `tsc`. Os 18 presets do repositório e os 8 de fábrica gerados saem idênticos. Falta a audição com guitarra.
+
+## 29/12/2026 · Ping-Pong, Frequency Shifter, Iron Clamp e revisão dos racks
+
+- Ping-Pong Delay e Frequency Shifter: ligar o efeito quase não baixa mais a guitarra. Girar o Time do Ping-Pong não estala.
+- Iron Clamp: o Sensitivity passa a agir nas notas tocadas. Antes, girar o botão não mudava nada.
+- Studio Compressor: Makeup de fábrica em 1,5 dB, para não baixar o volume ao ligar.
+- Auto Pan, Tape Finish, Channel Strip, Maximizer, Output Limiter e os EQs foram medidos e ficaram como estavam.
+- Carga do falante: medida no Brit 800, no Brit Silver e no Modern. Não entra em nenhum.
+- Presets salvos e de fábrica continuam com o som que tinham.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#ping-pong-compressores-racks-e-eqs).
+
+Validação: 80/80 no CTest, 97/97 testes Node, ASan+UBSan nos testes dos efeitos estéreo, dos efeitos criativos e do catálogo, e `tsc`. Os 18 presets do repositório e os 8 de fábrica gerados saem idênticos. Falta a audição com guitarra.
+
+## 29/12/2026 · Seis caixas de fábrica com som próprio
+
+- Brit 4×12 Closed, V30 4×12, Studio 2×12, Open 1×12 American, Chime 2×12 e Tweed 4×10. As duas que havia eram filtros quase iguais entre si.
+- A distância média entre duas caixas passou de 0,6 para 3,3 dB, o valor da referência.
+- Na web, cada amp puxa a caixa do seu tipo, e o rig inicial usa a Brit 4×12 Closed.
+- As duas antigas continuam iguais para os presets que as usam. Os lugares de IR própria viraram "Sua IR 4×12" e "Sua IR 2×12".
+- Falta a arte da Chime e da Tweed: ver [Pendências dos amps](pendencias-amps.md#caixas-de-fábrica).
+- Como são feitas e as medidas: [Caixas de fábrica](caixas-de-fabrica.md).
+
+Validação: 80/80 no CTest, 98/98 testes Node e `tsc`. Os 18 presets do repositório e os 8 de fábrica gerados saem idênticos. Falta a audição com guitarra.

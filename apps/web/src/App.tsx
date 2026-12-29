@@ -50,7 +50,7 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement
 
 export function App({ engine }: { engine: AudioEngine }) {
   const [controls, setControls] = useState(defaultControls);
-  const [items, setItems] = useState<RigItem[]>(() => [createRigItem('amp.brit-800', 'main-amp'), createRigItem('cab.factory.brit-4x12', 'main-cab')]);
+  const [items, setItems] = useState<RigItem[]>(() => [createRigItem('amp.brit-800', 'main-amp'), createRigItem('cab.factory.brit-4x12-closed', 'main-cab')]);
   // Preset em uso. As cenas valem enquanto a estrutura for a da gravação.
   const [preset, setPreset] = useState<{ name: string; outputDb: number; scenes: PresetScene[]; structure: string }>(
     () => ({ name: 'Meu rig', outputDb: 0, scenes: [], structure: '' }));

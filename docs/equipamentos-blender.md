@@ -99,7 +99,7 @@ somente a geometria. `visual-bindings.json` registra as equivalências revisadas
 dos compressores e do Tone do Green Screamer. O Wah atual oferece Pedal e
 Resonance: Depth e Range permanecem ilustrativos, identificados na tela.
 
-Brit 4×12 e Open 1×12 carregam suas IRs de fábrica. Os IDs `visual.*` usam a
+As caixas `cab.factory.*` carregam suas IRs de fábrica ([Caixas de fábrica](caixas-de-fabrica.md)). Os IDs `visual.*` usam a
 IR WAV importada; NAM Model usa o arquivo NAM importado. Cada instância guarda
 seu próprio arquivo. A importação fica abaixo do modelo: IR nas caixas e NAM
 no amp NAM. Uma IR importada também pode substituir a IR da caixa de fábrica;
@@ -109,7 +109,7 @@ paralelo na interface web.
 
 ## Conferência e estudo
 
-Execute `npm run dev` em `apps/web`. O rig inicial contém Brit 800 e Brit 4×12.
+Execute `npm run dev` em `apps/web`. O rig inicial contém Brit 800 e Brit 4×12 Closed.
 Clique em Iniciar áudio e ajuste Gain ou bypass no item da cadeia. Pare o
 áudio, adicione outro equipamento e reorganize os itens. Teste o Ironheart 120
 com os controles de canal e potência. Em Gabinetes, alterne a vista dos falantes.

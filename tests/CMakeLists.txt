@@ -453,6 +453,7 @@ add_executable(test_cabinet
 )
 
 target_compile_options(test_cabinet PRIVATE ${IBIFX_WARNINGS})
+target_compile_definitions(test_cabinet PRIVATE IBIFX_FACTORY_IRS="${CMAKE_SOURCE_DIR}/irs/Factory/")
 target_link_libraries(test_cabinet PRIVATE ibifx_core)
 
 add_executable(test_preset

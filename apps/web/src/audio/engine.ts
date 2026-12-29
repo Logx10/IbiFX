@@ -46,6 +46,12 @@ export async function createAudioSession(options: SessionOptions, build: BuildIn
     const factoryIrs: Record<string, [string, string]> = {
       'cab.factory.brit-4x12': ['/brit.wav', 'default-cabinet.wav'],
       'cab.factory.open-1x12': ['/open.wav', 'open-cabinet.wav'],
+      'cab.factory.brit-4x12-closed': ['/brit-closed.wav', 'brit-closed-cabinet.wav'],
+      'cab.factory.v30-4x12': ['/v30.wav', 'v30-cabinet.wav'],
+      'cab.factory.studio-2x12': ['/studio.wav', 'studio-cabinet.wav'],
+      'cab.factory.open-1x12-american': ['/open-american.wav', 'open-american-cabinet.wav'],
+      'cab.factory.chime-2x12': ['/chime.wav', 'chime-cabinet.wav'],
+      'cab.factory.tweed-4x10': ['/tweed.wav', 'tweed-cabinet.wav'],
     };
     const items = [];
     for (let index = 0; index < options.items.length; index++) {

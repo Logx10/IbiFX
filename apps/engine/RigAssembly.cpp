@@ -9,8 +9,31 @@
 
 namespace rigassembly
 {
-// O catálogo nativo continua sendo a fonte das receitas. As quatro entradas
-// abaixo só dão nomes estáveis aos arquivos que o frontend disponibiliza no FS.
+const std::array<FactoryCabinet, 8>& factoryCabinets()
+{
+    static constexpr std::array<FactoryCabinet, 8> cabinets{{
+        {"cab.factory.brit-4x12-closed", "Brit 4×12 Closed", "/brit-closed.wav", "irs/Factory/Brit 4x12 Closed.wav"},
+        {"cab.factory.v30-4x12", "V30 4×12", "/v30.wav", "irs/Factory/V30 4x12.wav"},
+        {"cab.factory.studio-2x12", "Studio 2×12", "/studio.wav", "irs/Factory/Studio 2x12.wav"},
+        {"cab.factory.open-1x12-american", "Open 1×12 American", "/open-american.wav", "irs/Factory/Open 1x12 American.wav"},
+        {"cab.factory.chime-2x12", "Chime 2×12", "/chime.wav", "irs/Factory/Chime 2x12.wav"},
+        {"cab.factory.tweed-4x10", "Tweed 4×10", "/tweed.wav", "irs/Factory/Tweed 4x10.wav"},
+        // As duas primeiras caixas do projeto: presets salvos apontam para elas.
+        {"cab.factory.brit-4x12", "Brit 4×12 (antiga)", "/brit.wav", "irs/Factory/Brit 4x12.wav"},
+        {"cab.factory.open-1x12", "Open 1×12 (antiga)", "/open.wav", "irs/Factory/Open 1x12.wav"}}};
+    return cabinets;
+}
+
+const FactoryCabinet* findFactoryCabinet(const std::string& id)
+{
+    for (const auto& cabinet : factoryCabinets())
+        if (id == cabinet.id) return &cabinet;
+    return nullptr;
+}
+
+// O catálogo nativo continua sendo a fonte das receitas. As caixas só dão
+// nomes estáveis aos arquivos que o frontend disponibiliza no FS. As duas
+// "visual." são lugares para a IR do usuário.
 const std::vector<GearModel>& models()
 {
     static const auto result = [] {
@@ -18,12 +41,7 @@ const std::vector<GearModel>& models()
         for (auto& model : entries)
             for (auto& module : model.modules)
                 if (module.type == "NamModel") module.modelPath = "/model.nam";
-        for (const auto& [id, name, path] : std::array<std::array<const char*, 3>, 4>{{
-                 {"cab.factory.brit-4x12", "Brit 4×12", "/brit.wav"},
-                 {"cab.factory.open-1x12", "Open 1×12", "/open.wav"},
-                 {"visual.v30-4x12", "V30 4×12", "/cabinet.wav"},
-                 {"visual.studio-2x12", "Studio 2×12", "/cabinet.wav"}}})
-        {
+        const auto addCabinet = [&entries](const char* id, const char* name, const char* path) {
             GearModel model;
             model.id = id;
             model.name = name;
@@ -35,7 +53,10 @@ const std::vector<GearModel>& models()
             model.modules = {module};
             model.controls = GearLibrary::cabinetControls();
             entries.push_back(std::move(model));
-        }
+        };
+        for (const auto& cabinet : factoryCabinets()) addCabinet(cabinet.id, cabinet.name, cabinet.webPath);
+        addCabinet("visual.v30-4x12", "Sua IR 4×12", "/cabinet.wav");
+        addCabinet("visual.studio-2x12", "Sua IR 2×12", "/cabinet.wav");
         return entries;
     }();
     return result;

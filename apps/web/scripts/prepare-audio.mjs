@@ -8,9 +8,12 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const source = resolve(root, process.env.IBIFX_WASM_DIR ?? 'build-wasm-release/web');
 const destination = resolve(root, 'apps/web/public/audio');
 
+// IRs de fábrica: os nomes que o CMake dá a cada arquivo de irs/Factory.
+const cabinets = ['default', 'open', 'brit-closed', 'v30', 'studio', 'open-american', 'chime', 'tweed'].map((name) => `${name}-cabinet.wav`);
+
 await mkdir(destination, { recursive: true });
 try {
-  for (const name of ['ibifx-core.mjs', 'ibifx-presets.mjs', 'default-cabinet.wav', 'open-cabinet.wav']) {
+  for (const name of ['ibifx-core.mjs', 'ibifx-presets.mjs', ...cabinets]) {
     await copyFile(resolve(source, name), resolve(destination, name));
   }
   await copyFile(resolve(root, 'apps/web/processor.js'), resolve(destination, 'processor.js'));
@@ -35,7 +38,7 @@ try {
   const build = JSON.parse(module.UTF8ToString(module._ibifx_build_info()));
   const files = {};
   for (const name of ['ibifx-core.mjs', 'ibifx-presets.mjs', 'processor.js', 'gear-catalog.json',
-    'factory-presets.json', 'default-cabinet.wav', 'open-cabinet.wav']) {
+    'factory-presets.json', ...cabinets]) {
     files[name] = createHash('sha256').update(await readFile(resolve(destination, name))).digest('hex');
   }
   await writeFile(resolve(destination, 'build-manifest.json'), JSON.stringify({ ...build, files }, null, 2) + '\n');

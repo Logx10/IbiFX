@@ -18,9 +18,8 @@ using namespace rigassembly;
 // Os gabinetes de fábrica da web são os mesmos arquivos do desktop.
 const char* factoryIr(const std::string& id)
 {
-    if (id == "cab.factory.brit-4x12") return "irs/Factory/Brit 4x12.wav";
-    if (id == "cab.factory.open-1x12") return "irs/Factory/Open 1x12.wav";
-    return nullptr;
+    const auto* cabinet = findFactoryCabinet(id);
+    return cabinet ? cabinet->file : nullptr;
 }
 
 // Gabinete do desktop que a web não desenha: aparece como um gabinete que

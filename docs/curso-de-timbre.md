@@ -30,7 +30,7 @@ O sinal passa pelos equipamentos da esquerda para a direita. A ordem muda o som.
 | 6 | **Gabinete** | O alto-falante e o microfone. Aula 5. |
 | 7 | **Pós**: Studio EQ, Channel Strip, Studio Compressor, Maximizer | Acabamento de mixagem. Aula 7. |
 
-**Exercício:** monte Brit 45 + Brit 4×12 com o **Analog Echo** antes do amp. Toque uns acordes. Agora mova o eco para o loop do amp e compare. A diferença é a razão de existir o loop.
+**Exercício:** monte Brit 45 + Brit 4×12 Closed com o **Analog Echo** antes do amp. Toque uns acordes. Agora mova o eco para o loop do amp e compare. A diferença é a razão de existir o loop.
 
 ---
 
@@ -78,9 +78,11 @@ O ouvido sempre prefere o som **mais alto**, mesmo quando ele é pior. Então:
 
 O gabinete é o filtro **mais forte** da cadeia inteira. Trocar a caixa muda mais o som do que trocar o pedal.
 
-- **Brit 4×12** e **V30 4×12**: fechados, grave firme, rock e metal.
-- **Open 1×12**: aberto, solto, ótimo para limpos e blues.
-- **Studio 2×12**: no meio do caminho.
+- **Brit 4×12 Closed** e **V30 4×12**: fechados, para rock e metal. O Brit é macio em cima; o V30 tem grave fundo e mais presença.
+- **Open 1×12 American**: aberto, grave solto, ótimo para limpos.
+- **Chime 2×12**: aberto, grave leve e agudo aberto, para limpos com brilho e blues no limite.
+- **Tweed 4×10**: aberto, médio-grave cheio e topo escuro.
+- **Studio 2×12**: compacto, grave curto e topo discreto.
 - **Carregar IR**: troque a caixa por uma IR `.wav` sua. IR é a "foto" de uma caixa gravada com um microfone num ponto. Bibliotecas de IR costumam vir com o nome do falante e do microfone ("V30 SM57 cap edge").
 - **Carregar mic B**: um segundo microfone na mesma caixa, como em estúdio. Comece com **Mic B** em 30 a 50%. Se o som ficar fino ou oco, os dois microfones estão brigando na fase: mexa no **Atraso B** ou ligue a **Fase B**.
 - **Timbre do mic**: para IRs que medem **só o microfone**, sem alto-falante (como as da biblioteca MicIRP). Ele entra **depois** da caixa e muda o "microfone" que gravou o som. Um microfone de fita escurece; um dinâmico de bumbo, como o D12, corta grave e empurra o médio.
@@ -153,8 +155,8 @@ Pontos de partida, não regras. Ajuste ao seu ouvido e à sua guitarra.
 | **Limpo brilhante** | Orange Squeeze → Chime 30 → (loop: Analog Echo) → Open 1×12 → Studio EQ | Treble alto, Bass contido. Delay em colcheia pontuada, Mix baixo. |
 | **Limpo encorpado** | Orange Squeeze → American Clean → (loop: Spring Room) → Open 1×12 | Bass e Middle ao meio-dia. Compressor leve. |
 | **Crunch blues** | Green Screamer → Tweed '59 ou Brit 45 → Open 1×12 | Drive baixo, Level alto no pedal. Ganho do amp onde a palheta forte quebra e a leve limpa. |
-| **Rock clássico** | Brit 45 → (loop: Analog Echo) → Brit 4×12 → Studio EQ | Gain alto, Middle alto. Eco curto (100 a 150 ms) com uma repetição. |
-| **Metal moderno** | Noise Gate → Green Screamer → Modern Hi-Gain → Brit 4×12 ou V30 4×12 → Studio EQ | Pedal com Drive zero e Level alto. Bass do amp baixo. HPF em 90 a 100 Hz. Sag baixo. |
+| **Rock clássico** | Brit 45 → (loop: Analog Echo) → Brit 4×12 Closed → Studio EQ | Gain alto, Middle alto. Eco curto (100 a 150 ms) com uma repetição. |
+| **Metal moderno** | Noise Gate → Green Screamer → Modern Hi-Gain → Brit 4×12 Closed ou V30 4×12 → Studio EQ | Pedal com Drive zero e Level alto. Bass do amp baixo. HPF em 90 a 100 Hz. Sag baixo. |
 | **Ambiente** | Clean Boost → American Clean → (loop: Stereo Chorus, Ping-Pong Delay, Plate Reverb) → Studio 2×12 | Reverb longo com Pre-Delay e Low Cut. Delay com mais repetições, Mix baixo. |
 | **Lo-fi e esquisito** | Bit Crusher ou Ring Modulator → Brit 200 → Spring Room | Mix do efeito pela metade para não perder a nota. |
 

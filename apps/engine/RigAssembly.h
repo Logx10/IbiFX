@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -15,6 +16,17 @@ namespace rigassembly
 {
 using Json = nlohmann::json;
 inline constexpr std::size_t maxItems = 16;
+
+// As caixas de fábrica: o arquivo no FS da web e o do repositório.
+struct FactoryCabinet
+{
+    const char* id;
+    const char* name;
+    const char* webPath;
+    const char* file;
+};
+const std::array<FactoryCabinet, 8>& factoryCabinets();
+const FactoryCabinet* findFactoryCabinet(const std::string& id);
 
 // Catálogo do motor: o GearLibrary e os gabinetes que a web fornece por FS.
 const std::vector<GearModel>& models();
