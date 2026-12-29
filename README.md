@@ -3,8 +3,8 @@
 > Modular real-time guitar effects and practice platform built with C++.
 
 **Pedaleira e ferramentas de prática para guitarra, grátis e de código aberto.**
-Amps, pedais, caixas, afinador, metrônomo e gravador num só lugar, em português
-e em tempo real, no navegador ou no Windows.
+Amps, pedais e caixas em tempo real, no navegador ou no Windows. O programa
+traz também afinador, metrônomo, faixa de fundo e gravador. Tudo em português.
 
 [![Tocar no navegador](https://img.shields.io/badge/Tocar%20no%20navegador-abrir-C7B08A?style=for-the-badge)](https://logx10.github.io/IbiFX/)
 [![Baixar para Windows](https://img.shields.io/badge/Baixar%20para%20Windows-v0.0.1-C7B08A?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Logx10/IbiFX/releases/latest)
@@ -25,7 +25,7 @@ e em tempo real, no navegador ou no Windows.
   ou uma tecla (1, 2 e 3), como o "solo" de uma pedaleira.
 - **Loop de DI (Windows):** grave a guitarra seca e timbre ouvindo ela em loop, sem
   precisar tocar enquanto mexe nos knobs. A barra de espaço toca e para.
-- **Praticar:** metrônomo, faixa de fundo com repetição A/B, afinador e
+- **Praticar (Windows):** metrônomo, faixa de fundo com repetição A/B, afinador e
   gravador (DI seca + som processado).
 - **Suas IRs e capturas:** carregue um `.wav` de impulse response como caixa ou
   um `.nam` como amp.
@@ -44,7 +44,8 @@ e em tempo real, no navegador ou no Windows.
    [logx10.github.io/IbiFX](https://logx10.github.io/IbiFX/).
 2. Clique em **Iniciar áudio** e permita o uso da entrada de áudio.
 
-É a versão mais atual, e não precisa instalar nada.
+É a versão mais atual dos sons, e não precisa instalar nada. Afinador, metrônomo,
+faixa de fundo e gravação ainda não funcionam no navegador.
 
 ### No Windows
 
@@ -866,6 +867,7 @@ operacional: ele contém caminhos absolutos daquela máquina.
   [gabinete com dois microfones](docs/dual-mic-cabinet.md), [modelos NAM](docs/nam.md) e
   [distribuição web](docs/web-distribution.md).
 - [IbiFX Studio](docs/studio.md) — a interface React numa janela nativa, com o áudio em C++.
+- [Plano da aba Prática](docs/plano-pratica.md) — o que falta para tocar junto, cortar e gravar por cima.
 - [Transposição](docs/transposicao.md) — afinar meio tom abaixo ou somar uma oitava, com medições.
 - [Caixas de fábrica](docs/caixas-de-fabrica.md) — as seis caixas próprias e como são feitas.
 - [Efeitos estéreo](docs/efeitos-estereo.md) — chorus, ping-pong e hall que não cancelam em mono.

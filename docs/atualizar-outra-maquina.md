@@ -172,6 +172,8 @@ A pessoa pretende divulgar o projeto em breve. A ordem combinada como sugestão:
    que o nome do arquivo não mude. Incluir o botão para tocar no navegador.
 7. Textos de divulgação.
 
+Depois da junção, o próximo trabalho sugerido no Studio é o [Plano da aba Prática](plano-pratica.md).
+
 Abrir PR, publicar versão e divulgar dependem de um pedido da pessoa.
 
 **Build web vermelha:** a de 29/12/2026 na `main` falhou porque o GitHub não tinha máquina macOS
