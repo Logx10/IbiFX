@@ -43,6 +43,17 @@ B**. Duas posições do mesmo gabinete, como `SM57 On-Axis.wav` e
 veja [Gabinete com dois microfones](../docs/dual-mic-cabinet.md) para a
 medida de fase e o alinhamento.
 
+## Exemplo: overdriven.fr
+
+O [overdriven.fr](https://overdriven.fr/overdriven/index.php/irdownloads/) tem gravações gratuitas
+de caixas 1×12, 2×12 e 4×12. Pelos [termos do site](https://overdriven.fr/overdriven/index.php/about/),
+lidos em 29/12/2026, você pode usá-las em música e vídeo, inclusive comercial. Não pode
+hospedá-las em outro lugar, nem distribuí-las com um programa ou dentro de presets, sem acordo
+escrito com o autor. Baixe direto de lá e não envie os arquivos para o repositório.
+
+Dicas do autor que valem para qualquer IR: se ficar áspero em volume alto, corte abaixo de 50 a
+120 Hz e acima de 7,5 kHz.
+
 ## Exemplo: Celestion Cenzo Townshend Mix
 
 A Celestion disponibiliza esse mix para [download no site oficial](https://www.celestionplus.com/free-download/).

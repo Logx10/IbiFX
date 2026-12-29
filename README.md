@@ -3,40 +3,61 @@
 > Modular real-time guitar effects and practice platform built with C++.
 
 **Pedaleira e ferramentas de prática para guitarra, grátis e de código aberto.**
-Amps, pedais, gabinetes por IR, afinador, metrônomo e gravador num só programa,
-em português, rodando em tempo real no Windows.
+Amps, pedais, caixas, afinador, metrônomo e gravador num só lugar, em português
+e em tempo real, no navegador ou no Windows.
 
+[![Tocar no navegador](https://img.shields.io/badge/Tocar%20no%20navegador-abrir-C7B08A?style=for-the-badge)](https://logx10.github.io/IbiFX/)
 [![Baixar para Windows](https://img.shields.io/badge/Baixar%20para%20Windows-v0.0.1-C7B08A?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Logx10/IbiFX/releases/latest)
 
-![A pedaleira do IbiFX](docs/images/pedaleira.png)
+![O IbiFX no navegador](docs/images/web.png)
 
 ## O que dá pra fazer
 
+- **Escolher entre mais de 60 equipamentos:** amps limpos, britânicos e de alto
+  ganho, distorções, fuzz, modulação, ecos, reverbs e racks de estúdio.
+- **Trocar a caixa e ouvir a diferença:** são [seis caixas próprias](docs/caixas-de-fabrica.md),
+  cada uma com o seu som. No navegador, cada amp já vem com a que combina.
 - **Montar o seu rig:** arraste amps, pedais, gabinetes (IR) e racks da
   Biblioteca para a Signal Chain e ajuste os knobs. Dá até pra dividir o
   sinal em caminhos paralelos.
-- **Grupos A/B/C:** ligue e desligue vários pedais de uma vez, com um clique
+- **Cenas:** guarde até quatro sons do mesmo rig e troque entre eles tocando.
+- **Grupos A/B/C (Windows):** ligue e desligue vários pedais de uma vez, com um clique
   ou uma tecla (1, 2 e 3), como o "solo" de uma pedaleira.
-- **Loop de DI:** grave a guitarra seca e timbre ouvindo ela em loop, sem
+- **Loop de DI (Windows):** grave a guitarra seca e timbre ouvindo ela em loop, sem
   precisar tocar enquanto mexe nos knobs. A barra de espaço toca e para.
 - **Praticar:** metrônomo, faixa de fundo com repetição A/B, afinador e
   gravador (DI seca + som processado).
-- **Suas IRs:** arraste um `.wav` de impulse response para a janela e ele
-  vira um gabinete.
+- **Suas IRs e capturas:** carregue um `.wav` de impulse response como caixa ou
+  um `.nam` como amp.
 - **Presets:** vem com presets de fábrica, e você salva os seus.
 
-![A área de prática](docs/images/pratica.png)
+![A área de prática no Windows](docs/images/pratica.png)
 
 ## Como usar
+
+> **Use fones de ouvido.** Com o microfone e as caixas embutidos do
+> computador, o som realimenta e vira microfonia.
+
+### No navegador
+
+1. Ligue a guitarra numa interface de áudio e abra
+   [logx10.github.io/IbiFX](https://logx10.github.io/IbiFX/).
+2. Clique em **Iniciar áudio** e permita o uso da entrada de áudio.
+
+É a versão mais atual, e não precisa instalar nada.
+
+### No Windows
+
+> A versão para baixar é a 0.0.1, de novembro de 2026. Ela ainda não tem os amps e pedais
+> revisados nem as caixas novas, que já estão na versão do navegador.
+
+![A pedaleira do IbiFX no Windows](docs/images/pedaleira.png)
 
 1. Baixe o `.zip` na [página de releases](https://github.com/Logx10/IbiFX/releases/latest)
    e extraia a pasta inteira (não rode de dentro do `.zip`).
 2. Ligue a guitarra numa interface de áudio e deixe ela como dispositivo
    padrão de entrada e saída do Windows.
 3. Abra o `IbiFX.exe`. Não precisa instalar nada.
-
-> **Use fones de ouvido.** Com o microfone e as caixas embutidos do
-> computador, o som realimenta e vira microfonia.
 
 O executável ainda não tem assinatura digital, então o Windows pode mostrar
 "O Windows protegeu o computador" na primeira vez: clique em
@@ -59,37 +80,24 @@ elétricos.
 
 ## Estado atual
 
-**Estágio inicial.** No momento o repositório contém:
+O motor é um só, em C++20, e atende três interfaces:
 
-- a configuração de build com CMake, dividida em dez alvos:
-  - `ibifx_core` — biblioteca estática com o código de processamento;
-  - `ibifx` — executável de demonstração;
-  - oito executáveis de teste, registrados no CTest;
-- o contrato `AudioModule`, classe base abstrata com `name()`, `process()`,
-  `prepare()` e `reset()`, que também guarda e expõe os parâmetros do módulo;
-- o `Parameter`, com id estável, faixa, clamp e forma normalizada;
-- o `SmoothedValue`, que faz um parâmetro caminhar até o novo valor em vez de
-  saltar, eliminando o clique da mudança abrupta;
-- leitura e escrita de `.wav` sem dependência externa, e o processamento
-  offline de arquivo que permite finalmente **ouvir** o resultado;
-- a camada de plataforma (`AudioDevice`, `LiveEngine`) que toca em tempo real
-  pela placa de som, isolada do núcleo de DSP;
-- uma pedaleira interativa em ASCII no terminal, com medidores ao vivo e
-  controle pelo teclado;
-- o `ModuleChain`, cadeia linear montada em tempo de execução: adicionar,
-  remover, reordenar e colocar módulos em bypass;
-- o `AudioGraph`, roteamento em grafo com ordenação topológica e rejeição de
-  ciclos, para caminhos paralelos que a cadeia linear não consegue expressar;
-- três módulos de DSP que implementam o contrato, cada um com sua bateria
-  de testes:
-  - `GainProcessor` — aplica um ganho (volume) a um buffer de amostras;
-  - `Clipper` — hard clipping simétrico: corta as amostras que passam de um
-    teto, para cima e para baixo;
-  - `SoftClipper` — saturação suave via `tanh`: comprime o sinal contra o
-    limite em vez de decepá-lo, e nunca sai da faixa `[-1, +1]`;
-  - `Delay` — eco com realimentação sobre um buffer circular, com tempo,
-    feedback e mix;
-- a documentação inicial de arquitetura e roadmap.
+- **Desktop** (`ibifx_desktop`): SDL3 e Dear ImGui, no Windows e no macOS;
+- **Web** (`apps/web`): React, com o motor em WebAssembly dentro de um AudioWorklet;
+- **IbiFX Studio**: a interface web numa janela nativa do macOS, com o áudio em C++.
+
+Há também um programa de terminal (`ibifx`) e um plugin CLAP. Os principais blocos do código:
+
+- `AudioModule`: contrato de todo efeito, com `prepare()`, `process()` e `reset()`;
+- `Parameter` e `SmoothedValue`: faixa, id estável e mudança de valor sem clique;
+- `ModuleChain` e `AudioGraph`: cadeia em série e roteamento em grafo;
+- `GearLibrary`: as receitas dos amps, pedais, racks e caixas;
+- `Preset`: gravação e leitura dos rigs, com conversão dos formatos antigos;
+- `AudioDevice` e `LiveEngine`: áudio em tempo real, isolado do núcleo de DSP.
+
+Os timbres são ajustados por medição contra uma referência, e um preset salvo mantém o som que
+tinha quando o equipamento é melhorado. O que já mudou está em
+[Progresso da implementação](docs/implementation-progress.md).
 
 O catálogo também inclui **Ironheart 120**, inspirado no Laney IRT120H,
 com pré de três modos, Pre-Boost, EQ com pull switches e master. Veja os
@@ -369,8 +377,8 @@ A leitura aceita PCM de 16, 24 e 32 bits e float de 32 bits, mono ou estéreo.
 A escrita produz PCM de 16 bits, o formato mais universal. Formatos fora dessa
 lista geram erro explícito dizendo o que foi encontrado.
 
-O processamento é **offline**: não há entrada de áudio em tempo real, nem
-interface gráfica. Cada canal passa pela mesma cadeia, com `reset()` entre
+Processar um arquivo é **offline**; para tocar, veja [Tocando ao vivo](#tocando-ao-vivo).
+Cada canal passa pela mesma cadeia, com `reset()` entre
 eles para que o eco de um não vaze para o outro, e em blocos de 512 amostras
 para simular o que um dispositivo real entregaria.
 
@@ -545,18 +553,8 @@ vale mais que vazão — é o que o §69 do AI_GUIDELINES já orientava.
 
 ## Objetivos futuros
 
-As funcionalidades abaixo são **planejadas**, não implementadas:
-
-- processamento de áudio em tempo real;
-- arquitetura modular de efeitos;
-- pedais virtuais (gate, compressor, overdrive, delay, reverb, ...);
-- simulação de amplificador;
-- cabinet simulation via Impulse Responses (IR);
-- presets;
-- controle por MIDI;
-- metrônomo;
-- backing tracks;
-- gravação.
+As próximas fases estão no [ROADMAP](ROADMAP.md), e o que falta nos amps e nas caixas, em
+[Pendências dos amps](docs/pendencias-amps.md).
 
 ## Requisitos
 
@@ -565,7 +563,8 @@ As funcionalidades abaixo são **planejadas**, não implementadas:
 
 ### Dependências
 
-Uma só, e ela já está no repositório:
+O CMake baixa sozinho as versões fixadas do NeuralAmpModelerCore e do Eigen e, para o
+desktop, de SDL3 e Dear ImGui. O acesso à placa de som já está no repositório:
 
 **[miniaudio](https://miniaud.io) 0.11.25** — acesso ao dispositivo de áudio
 do sistema. Domínio público (ou MIT-0, à escolha), um único header em
@@ -868,6 +867,7 @@ operacional: ele contém caminhos absolutos daquela máquina.
   [distribuição web](docs/web-distribution.md).
 - [IbiFX Studio](docs/studio.md) — a interface React numa janela nativa, com o áudio em C++.
 - [Transposição](docs/transposicao.md) — afinar meio tom abaixo ou somar uma oitava, com medições.
+- [Caixas de fábrica](docs/caixas-de-fabrica.md) — as seis caixas próprias e como são feitas.
 - [Efeitos estéreo](docs/efeitos-estereo.md) — chorus, ping-pong e hall que não cancelam em mono.
 - [Modo 3D e zoom do painel](docs/modo-3d.md) — o rig inteiro em 3D e o zoom 2D com valores nos controles.
 - [Interface React e WebAssembly](docs/webassembly.md) — como compilar o áudio,

@@ -67,7 +67,7 @@ npm run dev
 
 No Windows, veja as variações no [README](../README.md). A versão do Emscripten usada no
 CI está em `.github/workflows/build-web.yml`. No Mac de origem deram 80 testes no CTest e
-97 no Node (com `IBIFX_NATIVE_ENGINE` definido; sem ele, alguns são pulados).
+98 no Node (com `IBIFX_NATIVE_ENGINE` definido; sem ele, alguns são pulados).
 
 ## 4. O que pode quebrar em código que conversa com o motor
 
@@ -108,6 +108,38 @@ tire da cadeia e coloque de novo para ouvir a nova.
 7. Slapback, Digital Delay e Long Echo: agora cada um tem um som. Girar o Time tocando.
    O mesmo no Ping-Pong Delay.
 8. Chrome Wah, Oitava Abaixo com acordes, Analog Echo e os pedais de modulação.
+
+9. As seis caixas novas com o Brit 800, e depois cada amp limpo na caixa dele. Conferir se a
+   Tweed 4×10 não ficou abafada e se o grave da V30 não embola com ganho alto. Veja
+   [Caixas de fábrica](caixas-de-fabrica.md).
+
+## 6. IRs do overdriven.fr
+
+- **Uso local, sim. No repositório, não.** Os termos proíbem hospedar os arquivos e distribuí-los
+  com um programa sem acordo escrito. Resumo e links em [irs/README.md](../irs/README.md).
+- Uma mensagem pedindo autorização para três ou quatro IRs foi preparada em 29/12/2026. Antes
+  de incluir qualquer uma, confirme com a pessoa que a resposta chegou por escrito.
+- Se a autorização vier: aviso de licença separado, porque a MIT do código não vale para as IRs,
+  e crédito com link no app, no README e na página de download.
+- Baixadas para uso próprio, ficam em `irs/<nome da caixa>/`, que o git ignora.
+
+## 7. Antes de divulgar o IbiFX
+
+A pessoa pretende divulgar o projeto em breve. A ordem combinada como sugestão:
+
+1. Teste com a guitarra (seção 5) e correções.
+2. PR de `feat/pedais-restantes` para a `main`. O merge publica o
+   [site](https://logx10.github.io/IbiFX/) e coloca o README novo na página do projeto.
+3. Versão nova para Windows. A 0.0.1, de 22/11/2026, não tem os amps e pedais revisados nem as
+   caixas novas. Suba a versão no `CMakeLists.txt`, gere o pacote e tire do README o aviso sobre
+   a versão antiga.
+4. Textos de divulgação, só depois disso.
+
+Abrir PR, publicar versão e divulgar dependem de um pedido da pessoa.
+
+**Build web vermelha:** a de 29/12/2026 na `main` falhou porque o GitHub não tinha máquina macOS
+livre ("job was not acquired by Runner"), sem rodar nenhum teste. O site saiu normalmente. Nesse
+caso, basta rodar o job de novo.
 
 O histórico está em [Progresso](implementation-progress.md), e a arte que falta, em
 [Amps: pendências](pendencias-amps.md). As páginas de comparação e as medidas com o
