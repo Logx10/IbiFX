@@ -276,6 +276,8 @@ add_library(ibifx_core STATIC
     src/DrumMachine.cpp
     src/BackingTrackPlayer.cpp
     src/TimeStretch.cpp
+    src/TempoDetector.cpp
+    src/NoteValue.cpp
     src/Recorder.cpp
     src/ReampRecorder.cpp
     src/PracticeSession.cpp

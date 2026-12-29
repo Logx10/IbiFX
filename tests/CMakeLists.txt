@@ -402,6 +402,18 @@ add_executable(test_drum_machine
 target_compile_options(test_drum_machine PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_drum_machine PRIVATE ibifx_core)
 
+add_executable(test_tempo_detector
+    test_tempo_detector.cpp
+)
+target_compile_options(test_tempo_detector PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_tempo_detector PRIVATE ibifx_core)
+
+add_executable(test_note_value
+    test_note_value.cpp
+)
+target_compile_options(test_note_value PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_note_value PRIVATE ibifx_core)
+
 add_executable(test_studio_dynamics
     test_studio_dynamics.cpp
 )
@@ -609,6 +621,8 @@ add_test(NAME graphic_eq COMMAND test_graphic_eq)
 add_test(NAME studio_eq COMMAND test_studio_eq)
 add_test(NAME studio_dynamics COMMAND test_studio_dynamics)
 add_test(NAME drum_machine COMMAND test_drum_machine)
+add_test(NAME tempo_detector COMMAND test_tempo_detector)
+add_test(NAME note_value COMMAND test_note_value)
 add_test(NAME creative_effects COMMAND test_creative_effects)
 add_test(NAME channel_strip COMMAND test_channel_strip)
 add_test(NAME harmonic_effects COMMAND test_harmonic_effects)

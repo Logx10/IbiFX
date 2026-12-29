@@ -41,10 +41,15 @@ Problemas do que já existe:
 5. Metrônomo e bateria seguindo a velocidade da faixa.
 6. Contagem antes de começar.
 
-Sobre o BPM: o `beat_detective` do SoundCraft pega a mediana da distância entre ataques e dobra ou
-divide até cair entre 70 e 180. Deve errar com ritmo misturado. Vale portar só o
-`detect_transients` (`crates/dsp/src/offline.rs`) e calcular o andamento pela repetição dos
-ataques ao longo da música. Testar com áudios de BPM conhecido antes de mostrar na tela.
+Sobre o BPM: o detector está pronto em `src/TempoDetector.h`, ainda sem tela. Do SoundCraft veio só
+a detecção de ataques; o andamento sai da repetição deles ao longo da música. Nas levadas da bateria
+do IbiFX, de 84 a 133 BPM, o erro ficou abaixo de 0,02 BPM. Fora dessa faixa ele pode responder a
+metade ou o dobro, por isso a tela precisa dos botões ÷2 e ×2. Ele não sabe qual batida é o "1" do
+compasso, e em gravação ao vivo devolve a média (`steady = false`) e a lista de batidas.
+
+A duração das notas, para sincronizar ecos e modulações, está em `src/NoteValue.h`. Falta a
+opção Sync e guardar a nota no preset. Decidido: o Sync fica só no painel de regulagem, ao lado do
+Time ou Rate, como opção da interface. O desenho e o modelo 3D dos pedais não mudam.
 
 ## Etapa 2: gravar por cima
 
