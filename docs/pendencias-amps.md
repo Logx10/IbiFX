@@ -5,6 +5,9 @@ no painel lateral. O som de cada amp está em [Canais dos amps](canais-amps.md).
 
 ## Assets a gerar
 
+O pedido completo, com os prompts prontos, está em [Pedido da Série 06](pedido-serie-06/PEDIDO.md)
+e [Prompts](pedido-serie-06/PROMPTS.md). Onde houver diferença, vale o pedido.
+
 O motor tem nove controles, em sete amps, que não aparecem no desenho.
 
 | Amp | Controle | Módulo / id | Posições, na ordem do valor | De fábrica |
@@ -75,13 +78,13 @@ arte. Por enquanto elas usam a de outra caixa, com o nome dela na placa:
 
 | Caixa | Arte usada hoje | O que gerar |
 |---|---|---|
-| Chime 2×12 | Studio 2×12 | Caixa aberta com dois falantes de 12", tecido em losangos |
-| Tweed 4×10 | Brit 4×12 | Caixa aberta com quatro falantes de 10", tecido claro listrado |
+| Chime 2×12 | Studio 2×12 | Caixa aberta com dois falantes de 12", marrom com losangos dourados, par do Chime 30 |
+| Tweed 4×10 | Brit 4×12 | Caixa aberta com quatro falantes de 10", tweed com tecido marrom listrado, par do Tweed '59 |
 | Brit 4×12 Closed | Brit 4×12 | Só a placa com o nome novo |
 | Open 1×12 American | Open 1×12 | Só a placa com o nome novo |
 
-Quando a arte existir, crie a pasta com o ID da caixa em `assets/gear/serie-02/` e tire o
-empréstimo em `factoryCabinets`, no `apps/web/src/gear/catalog.ts`. Sem marcas de fabricantes.
+As placas dos lugares "Sua IR" também entram no [pedido](pedido-serie-06/PEDIDO.md). Quando a arte
+chegar, ela vai para `assets/gear/serie-06/`; depois tire o empréstimo em `factoryCabinets`, no `apps/web/src/gear/catalog.ts`. Sem marcas de fabricantes.
 
 As antigas ficam como estão: trocar os arquivos delas mudaria os presets salvos.
 

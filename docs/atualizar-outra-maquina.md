@@ -157,7 +157,8 @@ A pessoa pretende divulgar o projeto em breve. A ordem combinada como sugestão:
 2. PR para a `main`. O merge publica o [site](https://logx10.github.io/IbiFX/) e coloca o README
    novo na página do projeto.
 3. Arte da Chime 2×12 e da Tweed 4×10, que ainda usam o desenho de outra caixa
-   ([Pendências dos amps](pendencias-amps.md#caixas-de-fábrica)).
+   ([Pendências dos amps](pendencias-amps.md#caixas-de-fábrica)). Os prompts estão em
+   [Prompts da Série 06](pedido-serie-06/PROMPTS.md).
 4. Versão estável. A 0.0.1, de 22/11/2026, não tem os amps e pedais revisados nem as caixas
    novas. Suba a versão no `CMakeLists.txt` e tire do README o aviso sobre a versão antiga.
 5. Executáveis para download. A sugestão é distribuir o Studio, que tem a mesma tela do site:

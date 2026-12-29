@@ -1,0 +1,819 @@
+[
+ {
+  "id": "cab.factory.chime-2x12",
+  "name": "Chime 2×12",
+  "category": "Cabinet",
+  "family": "",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0,
+    "max": 1,
+    "value": 1,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "cab.factory.tweed-4x10",
+  "name": "Tweed 4×10",
+  "category": "Cabinet",
+  "family": "",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0,
+    "max": 1,
+    "value": 1,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "cab.factory.brit-4x12-closed",
+  "name": "Brit 4×12 Closed",
+  "category": "Cabinet",
+  "family": "",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0,
+    "max": 1,
+    "value": 1,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "cab.factory.open-1x12-american",
+  "name": "Open 1×12 American",
+  "category": "Cabinet",
+  "family": "",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0,
+    "max": 1,
+    "value": 1,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "visual.v30-4x12",
+  "name": "Sua IR 4×12",
+  "category": "Cabinet",
+  "family": "",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0,
+    "max": 1,
+    "value": 1,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "visual.studio-2x12",
+  "name": "Sua IR 2×12",
+  "category": "Cabinet",
+  "family": "",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/mix",
+    "label": "Mix",
+    "module": 0,
+    "id": "mix",
+    "min": 0,
+    "max": 1,
+    "value": 1,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "amp.american-clean",
+  "name": "American Clean",
+  "category": "Amp",
+  "family": "Clean",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "0/channel",
+    "label": "Channel",
+    "module": 0,
+    "id": "channel",
+    "min": 0,
+    "max": 1,
+    "value": 0,
+    "choices": [
+     "Normal",
+     "Vibrato"
+    ]
+   },
+   {
+    "key": "0/volume",
+    "label": "Volume",
+    "module": 0,
+    "id": "volume",
+    "min": 0,
+    "max": 1,
+    "value": 0.4000000059604645,
+    "choices": null
+   },
+   {
+    "key": "0/bass",
+    "label": "Bass",
+    "module": 0,
+    "id": "bass",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "0/mid",
+    "label": "Middle",
+    "module": 0,
+    "id": "mid",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "0/treble",
+    "label": "Treble",
+    "module": 0,
+    "id": "treble",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "0/bright",
+    "label": "Bright",
+    "module": 0,
+    "id": "bright",
+    "min": 0,
+    "max": 1,
+    "value": 1,
+    "choices": [
+     "Off",
+     "On"
+    ]
+   },
+   {
+    "key": "2/sag",
+    "label": "Sag",
+    "module": 2,
+    "id": "sag",
+    "min": 0,
+    "max": 1,
+    "value": 0.2199999988079071,
+    "choices": null
+   },
+   {
+    "key": "1/gain",
+    "label": "Power Master",
+    "module": 1,
+    "id": "gain",
+    "min": 0,
+    "max": 6,
+    "value": 3,
+    "choices": null
+   },
+   {
+    "key": "3/gain",
+    "label": "Output",
+    "module": 3,
+    "id": "gain",
+    "min": 0,
+    "max": 1.784999966621399,
+    "value": 0.7139999866485596,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "amp.tweed-59",
+  "name": "Tweed '59",
+  "category": "Amp",
+  "family": "Crunch",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "2/channel",
+    "label": "Channel",
+    "module": 2,
+    "id": "channel",
+    "min": 0,
+    "max": 2,
+    "value": 0,
+    "choices": [
+     "Both",
+     "Bright",
+     "Normal"
+    ]
+   },
+   {
+    "key": "2/gain",
+    "label": "Gain",
+    "module": 2,
+    "id": "gain",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "3/bass",
+    "label": "Bass",
+    "module": 3,
+    "id": "bass",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "3/mid",
+    "label": "Middle",
+    "module": 3,
+    "id": "mid",
+    "min": 0,
+    "max": 1,
+    "value": 0.6000000238418579,
+    "choices": null
+   },
+   {
+    "key": "3/treble",
+    "label": "Treble",
+    "module": 3,
+    "id": "treble",
+    "min": 0,
+    "max": 1,
+    "value": 0.550000011920929,
+    "choices": null
+   },
+   {
+    "key": "5/sag",
+    "label": "Sag",
+    "module": 5,
+    "id": "sag",
+    "min": 0,
+    "max": 1,
+    "value": 0.3100000023841858,
+    "choices": null
+   },
+   {
+    "key": "4/gain",
+    "label": "Power Master",
+    "module": 4,
+    "id": "gain",
+    "min": 0,
+    "max": 5,
+    "value": 1.600000023841858,
+    "choices": null
+   },
+   {
+    "key": "6/gain",
+    "label": "Output",
+    "module": 6,
+    "id": "gain",
+    "min": 0,
+    "max": 1.0214999914169312,
+    "value": 0.40860000252723694,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "amp.brit-plexi",
+  "name": "Brit 45",
+  "category": "Amp",
+  "family": "Crunch",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "2/channel",
+    "label": "Channel",
+    "module": 2,
+    "id": "channel",
+    "min": 0,
+    "max": 2,
+    "value": 0,
+    "choices": [
+     "Both",
+     "Bright",
+     "Normal"
+    ]
+   },
+   {
+    "key": "2/gain",
+    "label": "Gain",
+    "module": 2,
+    "id": "gain",
+    "min": 0,
+    "max": 1,
+    "value": 0.3499999940395355,
+    "choices": null
+   },
+   {
+    "key": "3/bass",
+    "label": "Bass",
+    "module": 3,
+    "id": "bass",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "3/mid",
+    "label": "Middle",
+    "module": 3,
+    "id": "mid",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "3/treble",
+    "label": "Treble",
+    "module": 3,
+    "id": "treble",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "5/presence",
+    "label": "Presence",
+    "module": 5,
+    "id": "presence",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "5/sag",
+    "label": "Sag",
+    "module": 5,
+    "id": "sag",
+    "min": 0,
+    "max": 1,
+    "value": 0.3100000023841858,
+    "choices": null
+   },
+   {
+    "key": "4/gain",
+    "label": "Power Master",
+    "module": 4,
+    "id": "gain",
+    "min": 0,
+    "max": 3.1818180084228516,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "6/gain",
+    "label": "Output",
+    "module": 6,
+    "id": "gain",
+    "min": 0,
+    "max": 1.0500000715255737,
+    "value": 0.42000001668930054,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "amp.brit-200",
+  "name": "Brit 200",
+  "category": "Amp",
+  "family": "Clean",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "2/channel",
+    "label": "Channel",
+    "module": 2,
+    "id": "channel",
+    "min": 0,
+    "max": 2,
+    "value": 0,
+    "choices": [
+     "Both",
+     "Bright",
+     "Normal"
+    ]
+   },
+   {
+    "key": "2/gain",
+    "label": "Gain",
+    "module": 2,
+    "id": "gain",
+    "min": 0,
+    "max": 1,
+    "value": 0.30000001192092896,
+    "choices": null
+   },
+   {
+    "key": "3/bass",
+    "label": "Bass",
+    "module": 3,
+    "id": "bass",
+    "min": 0,
+    "max": 1,
+    "value": 0.4000000059604645,
+    "choices": null
+   },
+   {
+    "key": "3/mid",
+    "label": "Middle",
+    "module": 3,
+    "id": "mid",
+    "min": 0,
+    "max": 1,
+    "value": 0.6000000238418579,
+    "choices": null
+   },
+   {
+    "key": "3/treble",
+    "label": "Treble",
+    "module": 3,
+    "id": "treble",
+    "min": 0,
+    "max": 1,
+    "value": 0.6499999761581421,
+    "choices": null
+   },
+   {
+    "key": "5/presence",
+    "label": "Presence",
+    "module": 5,
+    "id": "presence",
+    "min": 0,
+    "max": 1,
+    "value": 0.4000000059604645,
+    "choices": null
+   },
+   {
+    "key": "5/sag",
+    "label": "Sag",
+    "module": 5,
+    "id": "sag",
+    "min": 0,
+    "max": 1,
+    "value": 0.1899999976158142,
+    "choices": null
+   },
+   {
+    "key": "4/gain",
+    "label": "Power Master",
+    "module": 4,
+    "id": "gain",
+    "min": 0,
+    "max": 8,
+    "value": 4,
+    "choices": null
+   },
+   {
+    "key": "6/gain",
+    "label": "Output",
+    "module": 6,
+    "id": "gain",
+    "min": 0,
+    "max": 0.8246249556541443,
+    "value": 0.3298499882221222,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "amp.chime-30",
+  "name": "Chime 30",
+  "category": "Amp",
+  "family": "Clean",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "2/channel",
+    "label": "Channel",
+    "module": 2,
+    "id": "channel",
+    "min": 0,
+    "max": 2,
+    "value": 0,
+    "choices": [
+     "Top Boost",
+     "Normal",
+     "Brilliant"
+    ]
+   },
+   {
+    "key": "2/gain",
+    "label": "Gain",
+    "module": 2,
+    "id": "gain",
+    "min": 0,
+    "max": 1,
+    "value": 0.44999998807907104,
+    "choices": null
+   },
+   {
+    "key": "3/bass",
+    "label": "Bass",
+    "module": 3,
+    "id": "bass",
+    "min": 0,
+    "max": 1,
+    "value": 0.4000000059604645,
+    "choices": null
+   },
+   {
+    "key": "3/treble",
+    "label": "Treble",
+    "module": 3,
+    "id": "treble",
+    "min": 0,
+    "max": 1,
+    "value": 0.6000000238418579,
+    "choices": null
+   },
+   {
+    "key": "6/frequency",
+    "label": "High Cut",
+    "module": 6,
+    "id": "frequency",
+    "min": 450,
+    "max": 12000,
+    "value": 9000,
+    "choices": null
+   },
+   {
+    "key": "5/sag",
+    "label": "Sag",
+    "module": 5,
+    "id": "sag",
+    "min": 0,
+    "max": 1,
+    "value": 0.2199999988079071,
+    "choices": null
+   },
+   {
+    "key": "4/gain",
+    "label": "Power Master",
+    "module": 4,
+    "id": "gain",
+    "min": 0,
+    "max": 8,
+    "value": 4,
+    "choices": null
+   },
+   {
+    "key": "7/gain",
+    "label": "Output",
+    "module": 7,
+    "id": "gain",
+    "min": 0,
+    "max": 1.1770000457763672,
+    "value": 0.4708000123500824,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "amp.modern-hi-gain",
+  "name": "Modern Hi-Gain",
+  "category": "Amp",
+  "family": "High Gain",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "2/channel",
+    "label": "Channel",
+    "module": 2,
+    "id": "channel",
+    "min": 0,
+    "max": 2,
+    "value": 2,
+    "choices": [
+     "Clean",
+     "Vintage",
+     "Modern"
+    ]
+   },
+   {
+    "key": "2/gain",
+    "label": "Gain",
+    "module": 2,
+    "id": "gain",
+    "min": 0,
+    "max": 1,
+    "value": 0.3499999940395355,
+    "choices": null
+   },
+   {
+    "key": "3/bass",
+    "label": "Bass",
+    "module": 3,
+    "id": "bass",
+    "min": 0,
+    "max": 1,
+    "value": 0.6499999761581421,
+    "choices": null
+   },
+   {
+    "key": "3/mid",
+    "label": "Middle",
+    "module": 3,
+    "id": "mid",
+    "min": 0,
+    "max": 1,
+    "value": 0.30000001192092896,
+    "choices": null
+   },
+   {
+    "key": "3/treble",
+    "label": "Treble",
+    "module": 3,
+    "id": "treble",
+    "min": 0,
+    "max": 1,
+    "value": 0.6499999761581421,
+    "choices": null
+   },
+   {
+    "key": "5/sag",
+    "label": "Sag",
+    "module": 5,
+    "id": "sag",
+    "min": 0,
+    "max": 1,
+    "value": 0.2199999988079071,
+    "choices": null
+   },
+   {
+    "key": "4/gain",
+    "label": "Power Master",
+    "module": 4,
+    "id": "gain",
+    "min": 0,
+    "max": 5,
+    "value": 1.2000000476837158,
+    "choices": null
+   },
+   {
+    "key": "6/gain",
+    "label": "Output",
+    "module": 6,
+    "id": "gain",
+    "min": 0,
+    "max": 0.5999999642372131,
+    "value": 0.23999999463558197,
+    "choices": null
+   }
+  ]
+ },
+ {
+  "id": "amp.brit-silver",
+  "name": "Brit Silver",
+  "category": "Amp",
+  "family": "Crunch",
+  "stereo": false,
+  "controls": [
+   {
+    "key": "2/channel",
+    "label": "Channel",
+    "module": 2,
+    "id": "channel",
+    "min": 0,
+    "max": 2,
+    "value": 0,
+    "choices": [
+     "Lead",
+     "Rhythm",
+     "Rhythm Clip"
+    ]
+   },
+   {
+    "key": "2/gain",
+    "label": "Gain",
+    "module": 2,
+    "id": "gain",
+    "min": 0,
+    "max": 1,
+    "value": 0.3499999940395355,
+    "choices": null
+   },
+   {
+    "key": "2/lead",
+    "label": "Lead Master",
+    "module": 2,
+    "id": "lead",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "4/bass",
+    "label": "Bass",
+    "module": 4,
+    "id": "bass",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "4/mid",
+    "label": "Middle",
+    "module": 4,
+    "id": "mid",
+    "min": 0,
+    "max": 1,
+    "value": 0.6499999761581421,
+    "choices": null
+   },
+   {
+    "key": "4/treble",
+    "label": "Treble",
+    "module": 4,
+    "id": "treble",
+    "min": 0,
+    "max": 1,
+    "value": 0.550000011920929,
+    "choices": null
+   },
+   {
+    "key": "6/presence",
+    "label": "Presence",
+    "module": 6,
+    "id": "presence",
+    "min": 0,
+    "max": 1,
+    "value": 0.5,
+    "choices": null
+   },
+   {
+    "key": "6/sag",
+    "label": "Sag",
+    "module": 6,
+    "id": "sag",
+    "min": 0,
+    "max": 1,
+    "value": 0.33000001311302185,
+    "choices": null
+   },
+   {
+    "key": "5/gain",
+    "label": "Power Master",
+    "module": 5,
+    "id": "gain",
+    "min": 0,
+    "max": 4,
+    "value": 2,
+    "choices": null
+   },
+   {
+    "key": "7/gain",
+    "label": "Output",
+    "module": 7,
+    "id": "gain",
+    "min": 0,
+    "max": 2.7820000648498535,
+    "value": 1.1128000020980835,
+    "choices": null
+   }
+  ]
+ }
+]
