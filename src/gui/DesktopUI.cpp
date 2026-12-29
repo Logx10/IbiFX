@@ -2168,7 +2168,11 @@ void DesktopUI::drawGearPanel(std::size_t segmentIndex, const GearModel& model)
                               static_cast<double>(std::fabs(value) * 100.0f));
         }
         else if (model.id == "stomp.rotovibe" && control.parameterId == "position")
-            std::snprintf(scale, sizeof(scale), "%.1f Hz", Rotovibe::rateForPosition(value));
+        {
+            std::size_t voiceParameter = 0, voiceIndex = 0;
+            const bool measured = flatIndexFor(moduleIndex, "voice", voiceParameter, voiceIndex) && m_targets[voiceIndex] >= 0.5f;
+            std::snprintf(scale, sizeof(scale), "%.1f Hz", Rotovibe::rateForPosition(value, measured ? 1 : 0));
+        }
         else if (model.id == "stomp.chrome-wah" && control.parameterId == "position")
         {
             // A chave Baixo desce a varredura uma oitava.

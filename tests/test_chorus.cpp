@@ -135,6 +135,115 @@ void testOutputStaysBounded()
     check(peak <= 1.05f, "pico ate 1.05 (folga da interpolacao)");
 }
 
+// Voz 1, o CE-1: atraso de 1,27 a 2,80 ms, agudo da cópia um pouco mais baixo
+// e, no meio do Mix, corda grave sem buraco. A voz 0 cancela o lá grave.
+void testEnsembleVoiceKeepsTheLowStrings()
+{
+    std::cout << "voz 1: atraso do CE-1 e grave inteiro\n";
+
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto render = [&](std::vector<float> buffer, float voice, float mix, std::size_t block) {
+            Chorus chorus;
+            chorus.setRate(2.0f);
+            chorus.setDepth(1.0f);
+            chorus.setMix(mix);
+            chorus.findParameter("voice")->setValue(voice);
+            chorus.prepare(rate, static_cast<int>(block));
+            chorus.reset();
+            for (std::size_t start = 0; start < buffer.size(); start += block)
+            {
+                std::vector<float> part(buffer.begin() + static_cast<std::ptrdiff_t>(start),
+                                        buffer.begin() + static_cast<std::ptrdiff_t>(std::min(buffer.size(), start + block)));
+                chorus.process(part);
+                std::copy(part.begin(), part.end(), buffer.begin() + static_cast<std::ptrdiff_t>(start));
+            }
+            return buffer;
+        };
+
+        const auto spacing = static_cast<std::size_t>(rate / 100.0);
+        std::vector<float> clicks(spacing * 100, 0.0f);
+        for (std::size_t i = 0; i < clicks.size(); i += spacing) clicks[i] = 1.0f;
+        const auto copies = render(clicks, 1.0f, 1.0f, 128);
+        double shortest = 1e9, longest = 0.0;
+        for (std::size_t start = 0; start < copies.size(); start += spacing)
+        {
+            const double ms = static_cast<double>(peakIndex(copies, start, start + spacing) - start) / rate * 1000.0;
+            shortest = std::min(shortest, ms);
+            longest = std::max(longest, ms);
+        }
+        check(std::fabs(shortest - 1.27) < 0.04 && std::fabs(longest - 2.80) < 0.06, "a copia fica entre 1,27 e 2,80 ms");
+
+        const auto gainDb = [&](double hz, float voice, float mix) {
+            std::vector<float> tone(static_cast<std::size_t>(rate));
+            for (std::size_t i = 0; i < tone.size(); ++i)
+                tone[i] = 0.5f * static_cast<float>(std::sin(6.283185307179586 * hz * static_cast<double>(i) / rate));
+            const auto out = render(tone, voice, mix, 128);
+            double energy = 0.0;
+            for (std::size_t i = tone.size() / 2; i < out.size(); ++i) energy += static_cast<double>(out[i]) * out[i];
+            return 10.0 * std::log10(energy / (static_cast<double>(tone.size() / 2) * 0.125));
+        };
+        check(gainDb(110.0, 1.0f, 0.5f) > 0.0 && gainDb(110.0, 0.0f, 0.5f) < -8.0, "o la grave passa na voz 1 e some na voz 0");
+        const double treble = gainDb(12000.0, 1.0f, 1.0f) - gainDb(1000.0, 1.0f, 1.0f);
+        check(treble < -1.2 && treble > -3.5, "a copia perde um pouco de agudo");
+
+        std::vector<float> noise(4096);
+        unsigned seed = 1;
+        for (float& sample : noise) sample = static_cast<float>((seed = seed * 1664525u + 1013904223u) >> 8) / 8388608.0f - 1.0f;
+        check(render(noise, 1.0f, 0.0f, 128) == noise, "Mix no minimo devolve a entrada");
+        check(render(noise, 1.0f, 0.5f, 128) == render(noise, 1.0f, 0.5f, 37), "o som independe do bloco");
+    }
+}
+
+// Voz 3, o CE-2 com os filtros da cópia. Os alvos vêm da conta do circuito
+// (peças do esquema, atraso parado em 4,65 ms), feita fora deste código.
+void testFilteredVoiceFollowsTheCircuit()
+{
+    std::cout << "voz 3: filtros da copia do CE-2\n";
+
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto render = [&](std::vector<float> buffer, float depth, float mix, std::size_t block) {
+            Chorus chorus;
+            chorus.setRate(1.5f);
+            chorus.setDepth(depth);
+            chorus.setMix(mix);
+            chorus.setVoice(3);
+            chorus.prepare(rate, static_cast<int>(block));
+            chorus.reset();
+            for (std::size_t start = 0; start < buffer.size(); start += block)
+            {
+                std::vector<float> part(buffer.begin() + static_cast<std::ptrdiff_t>(start),
+                                        buffer.begin() + static_cast<std::ptrdiff_t>(std::min(buffer.size(), start + block)));
+                chorus.process(part);
+                std::copy(part.begin(), part.end(), buffer.begin() + static_cast<std::ptrdiff_t>(start));
+            }
+            return buffer;
+        };
+        const auto gainDb = [&](double hz, float mix) {
+            std::vector<float> tone(static_cast<std::size_t>(rate));
+            for (std::size_t i = 0; i < tone.size(); ++i)
+                tone[i] = 0.5f * static_cast<float>(std::sin(6.283185307179586 * hz * static_cast<double>(i) / rate));
+            const auto out = render(tone, 0.0f, mix, 128);
+            double energy = 0.0;
+            for (std::size_t i = tone.size() / 2; i < out.size(); ++i) energy += static_cast<double>(out[i]) * out[i];
+            return 10.0 * std::log10(energy / (static_cast<double>(tone.size() / 2) * 0.125));
+        };
+        check(std::fabs(gainDb(50.0, 1.0f) + 3.2) < 0.3 && std::fabs(gainDb(1000.0, 1.0f)) < 0.3
+                  && std::fabs(gainDb(4000.0, 1.0f) + 0.5) < 0.4 && std::fabs(gainDb(6600.0, 1.0f) + 5.3) < 0.5,
+              "a copia segue o circuito em 50, 1000, 4000 e 6600 Hz");
+        check(gainDb(10000.0, 1.0f) < -18.0, "quase nada da copia passa de 10 kHz");
+        check(std::fabs(gainDb(82.0, 0.5f) + 0.9) < 0.4 && std::fabs(gainDb(220.0, 0.5f) - 3.4) < 0.4,
+              "a soma com o seco segue o circuito");
+
+        std::vector<float> noise(4096);
+        unsigned seed = 1;
+        for (float& sample : noise) sample = static_cast<float>((seed = seed * 1664525u + 1013904223u) >> 8) / 8388608.0f - 1.0f;
+        check(render(noise, 1.0f, 0.0f, 128) == noise, "Mix no minimo devolve a entrada");
+        check(render(noise, 1.0f, 0.5f, 128) == render(noise, 1.0f, 0.5f, 37), "o som independe do bloco");
+    }
+}
+
 void testParametersRoundTrip()
 {
     std::cout << "setters e getters\n";
@@ -173,6 +282,8 @@ int main()
     testZeroDepthIsAFixedFiveMillisecondDelay();
     testDepthModulatesTheDelay();
     testOutputStaysBounded();
+    testEnsembleVoiceKeepsTheLowStrings();
+    testFilteredVoiceFollowsTheCircuit();
     testParametersRoundTrip();
     testWithoutPrepareIsPassthrough();
 

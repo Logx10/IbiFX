@@ -220,6 +220,7 @@ int main()
     set(numb, "rack.stereo-chorus", 0, "rate", 0.35f);
     set(numb, "rack.stereo-chorus", 0, "depth", 0.30f);
     set(numb, "rack.stereo-chorus", 0, "mix", 0.18f);
+    set(numb, "rack.stereo-chorus", 0, "voice", 0.0f);  // afinado com a voz de antes
     set(numb, "rack.stereo-hall", 0, "decay", 0.80f);
     set(numb, "rack.stereo-hall", 0, "mix", 0.20f);
     eq(numb, "lowCut", 90.0f);
@@ -269,6 +270,8 @@ int main()
                                            "rack.studio-compressor", "rack.maximizer"},
                                           "Brown Phase Rock");
     set(brown, "stomp.orange-swirl", 0, "rate", 0.35f);
+    set(brown, "stomp.orange-swirl", 0, "feedback", 0.0f);  // afinado com a voz de antes
+    set(brown, "stomp.orange-swirl", 0, "voice", 0.0f);
     set(brown, "stomp.analog-echo", 0, "time", 0.29f);
     set(brown, "stomp.analog-echo", 0, "feedback", 0.22f);
     set(brown, "stomp.analog-echo", 0, "mix", 0.14f);
@@ -328,6 +331,7 @@ int main()
                                            "Teen Spirit Grunge");
     set(spirit, "stomp.blue-chorus", 0, "rate", 0.9f);
     set(spirit, "stomp.blue-chorus", 0, "mix", 0.45f);
+    set(spirit, "stomp.blue-chorus", 0, "voice", 0.0f);  // afinado com a voz de antes
     bypass(spirit, "stomp.blue-chorus");
     set(spirit, "stomp.orange-turbo", 0, "distortion", 0.70f);
     set(spirit, "stomp.orange-turbo", 0, "tone", 0.40f);

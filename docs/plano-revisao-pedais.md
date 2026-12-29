@@ -377,6 +377,21 @@ cmake --build build-release --target ibifx_phaser_audit
 ./build-release/ibifx_phaser_audit audio/previews/orange-swirl/medicoes-nova <di-mono.wav>
 ```
 
+### Orange Swirl pela referência medida
+
+A voz 0, descrita acima, soava fina ao lado da referência: o volume caía 3,7 dB ao ligar, e o vale agudo subia até quase 4 kHz. Presets salvos continuam nela, e o Brown Phase Rock ficou preso a ela no gerador. O pedal novo usa a voz 1, ajustada pela saída da referência, medida com trens de cliques.
+
+- **Mistura:** seco e cópia se somam inteiros, sem o meio a meio.
+- **Feedback:** a saída volta para a entrada do segundo estágio, e o laço passa por três estágios. A referência usa 0,368, e o ajuste de fábrica é 0,37. No grave a cópia ganha 1/(1 − 0,37); no agudo, 1/(1 + 0,37).
+- **Varredura:** o corte vai de 696 a 2.077 Hz, com a curva de carga do oscilador. O modelo reproduz a resposta da referência com erro de 0,0004 parado e 0,0014 em movimento.
+
+| Mesma DI | Antes | Agora | Referência |
+| --- | ---: | ---: | ---: |
+| Volume ao ligar, 1 Hz | −3,7 dB | +2,7 dB | +2,5 dB |
+| Diferença de timbre em 0,25 / 1 / 4 Hz | 3,1 / 2,5 / 2,9 dB | 0,3 / 0,8 / 0,7 dB | — |
+
+O resto da diferença vem do ponto do LFO em que cada nota cai. A referência não satura nesta medida. O Speed dela vai de 0,1 a 10 Hz em curva exponencial; o nosso continua de 0,1 a 8 Hz, linear.
+
 ## Rodada 4 — Silver Siren
 
 O `stomp.silver-siren` usa o `Flanger`: linha de atraso com interpolação de Hermite, LFO triangular de 0,07 a 10 Hz, atraso de 0,8 ms até 0,8 + Range × 5,2 ms, Color como realimentação positiva até 0,9 e mistura fixa meio a meio. A referência é o Deluxe Electric Mistress. Medições publicadas de uma unidade dão de 0,8 a 6 ms no modo flanger e LFO triangular de 0,07 a 10 Hz. A descrição do circuito coloca um passa-alta antes do BBD, tira a realimentação depois do passa-alta da saída do BBD, pelo trimmer e pelo potenciômetro COLOR, e filtra a mistura final para recuperar a resposta plana. Os cortes desses filtros e o máximo do trimmer não estão publicados, por isso a rodada mediu o módulo sem mudar o DSP. [Medições de uma unidade](https://forum.fractalaudio.com/threads/moaee-electric-mistress-flanger.76166/page-5) · [Como o Mistress funciona](http://www.metzgerralf.de/elekt/stomp/mistress/how.shtml)
@@ -414,6 +429,24 @@ cmake --build build-release --target ibifx_flanger_audit
 ./build-release/ibifx_flanger_audit audio/previews/silver-siren/medicoes-nova <di-mono.wav>
 ```
 
+### Silver Siren pela referência medida
+
+O atraso e o LFO triangular já estavam certos. O que mudou na voz 1, usada só pelo pedal novo:
+
+- **Atraso:** de 0,547 ms até 0,547 + Range × 5,16 ms.
+- **Grave:** a cópia fica 4,6 dB abaixo do seco no grave e 0,9 dB acima no agudo. O pente só é fundo de 1 kHz para cima. Os passa-baixas de 12 kHz saíram: a referência não tem esse corte.
+- **Color:** devolve à linha a saída inteira, com o seco junto e sem o grave. No máximo, a volta é de 0,79.
+- **Saturação:** a cópia é linear até um limite, e daí só 36% do excesso continua. Uma ênfase de agudos em volta faz as notas agudas chegarem lá antes. O ajuste, em 200, 1.000 e 3.000 Hz, tem erro de 0,4%.
+
+| Mesma DI | Antes | Agora | Referência |
+| --- | ---: | ---: | ---: |
+| Volume, Range 7, Color 5 | −3,4 dB | −1,7 dB | −1,7 dB |
+| Volume, Range 10, Color 10 | +2,9 dB | +0,5 dB | +0,6 dB |
+| Diferença de timbre, Range 7, Color 5 | 1,3 dB | 0,5 dB | — |
+| Diferença de timbre, Range 10, Color 10 | 4,2 dB | 0,7 dB | — |
+
+A 96 kHz, com Color no máximo, o pico em 2 kHz fica 1,4 dB mais alto, porque a volta tem uma amostra fixa. O modo parado da referência, Filter Matrix, serviu para medir, mas não entrou no pedal.
+
 ## Rodada 4 — Ensemble Chorus e Blue Chorus
 
 O `stomp.ensemble-chorus`, inspirado no Boss CE-1, e o `stomp.blue-chorus`, inspirado no Boss CE-2, usam o mesmo módulo `Chorus`. Eles diferem só nos valores padrão: o Ensemble usa Rate 0,5 Hz, Depth 0,65 e Mix 0,5, e o Blue usa Rate 0,8 Hz, Depth 0,5 e Mix 0,5. Com os controles do Blue, o Ensemble gerou o mesmo áudio amostra por amostra. A diferença de caráter não se sustenta fora dos padrões. Separar os dois exigiria dados do CE-1, como o pré-amplificador, o BBD de 512 estágios e o modo vibrato, que ficam fora desta rodada.
@@ -443,6 +476,52 @@ cmake --build build-release --target ibifx_chorus_audit
 ./build-release/ibifx_chorus_audit audio/previews/chorus/medicoes-nova <di-mono.wav>
 ```
 
+### Ensemble Chorus com o atraso do CE-1
+
+Medido em 28 e 29/12/2026, com cliques a cada 25 ms: o atraso de 4 a 6 ms do modelo de CE-2 cancela a região das cordas graves. Entre 90 e 120 Hz, a média no ciclo do LFO fica 8,8 dB abaixo do agudo no Ensemble, 10,1 no Blue e 12,0 no Stereo Chorus. O CE-1 usa um BBD MN3002, de 512 estágios, e o cancelamento cai entre 160 e 320 Hz.
+
+A voz 1 do módulo `Chorus` (parâmetro interno `voice`) segue o CE-1 da referência. O atraso varia em linha reta em torno de 1,90 ms, 0,90 ms para cada lado, e não desce de 1,27 ms. A cópia passa por um passa-baixa de primeira ordem. A saída sobe 3,5 dB no meio do Mix e nada nas pontas. O Ensemble de fábrica usa Rate 1,3 Hz, Depth 1 e Mix 0,5. A referência não satura.
+
+| Medida | CE-1 da referência | Antes | Agora |
+| --- | ---: | ---: | ---: |
+| Atraso | 1,27 a 2,80 ms | 3,75 a 6,17 ms | 1,27 a 2,78 ms |
+| Média entre 90 e 120 Hz, relativa ao agudo | +1,4 dB | −8,8 dB | +1,3 dB |
+| Diferença de timbre na DI, mesma velocidade | — | 4,3 dB | 0,6 dB |
+| Volume na DI ao ligar | ajustável no pedal | −2,2 dB | −0,3 dB |
+
+A referência ainda tem o modo Vibrato, que o painel do Ensemble não tem. Presets salvos ficam na voz 0. Falta a audição com guitarra.
+
+### Stereo Chorus com o atraso de rack
+
+O chorus de rack da referência tem uma cópia por lado, sem filtro. O atraso é 12 ms, com até 4 ms para cada lado em linha reta, e os dois lados andam em sentidos opostos. Seco e molhado entram pela raiz da proporção, então o volume não cai.
+
+O `StereoChorus` ganhou o parâmetro interno `voice`. Com 1, usa a voz 2 do módulo `Chorus`, com esses atrasos, e a mesma mistura. Os botões de fábrica não mudaram: Rate 0,6 Hz, Depth 0,5, Mix 0,5 e Width 1.
+
+| Medida, com Rate em 1 Hz | Referência | Antes | Agora |
+| --- | ---: | ---: | ---: |
+| Média entre 90 e 120 Hz, relativa ao agudo | +0,5 dB | −12,0 dB | +0,4 dB |
+| Volume na DI ao ligar | +0,3 dB | −2,3 dB | +0,3 dB |
+| Diferença de timbre na DI | — | 4,4 dB | 0,5 dB |
+| Correlação entre L e R na DI | 0,53 | 0,71 | 0,53 |
+| Soma em mono | −1,2 dB | −0,7 dB | −1,2 dB |
+
+A linha "Antes" do grave foi medida no ajuste de fábrica, com 0,6 Hz. A referência também tem LFO em seno e um modo mono, que ficaram de fora. O preset Numb Sky Lead continua na voz 0. Falta a audição com guitarra.
+
+### Blue Chorus com os filtros do CE-2
+
+A referência não tem um CE-2, então a base é o circuito. O atraso continua o da voz 0: 4,65 ms parado, e 4,00 a 5,12 ms medidos com o Depth no meio. A faixa de 3,7 a 6,2 ms com o Depth no máximo é extrapolação da fonte, não medida.
+
+A voz 3 do módulo `Chorus` acrescenta o caminho da cópia: um passa-baixa Sallen-Key de terceira ordem antes do BBD e outro igual depois (três resistores de 10 kΩ, com 3,3 nF, 8,2 nF e 470 pF), e passa-altas em 48,2 e 14,6 Hz. A cópia fica 0,5 dB mais baixa em 4 kHz, 5,3 dB em 6,6 kHz e mais de 18 dB em 10 kHz. A resposta com o atraso parado bate com a conta do esquema a menos de 0,4 dB, fora dos vales mais fundos e até 6,6 kHz.
+
+| Medida, ajuste de fábrica | Antes | Agora |
+| --- | ---: | ---: |
+| Ganho médio entre 70 e 90 Hz | −7,4 dB | −0,4 dB |
+| Ganho médio entre 90 e 120 Hz | −13,1 dB | −5,4 dB |
+| Ganho médio entre 0,5 e 3 kHz | −3,0 dB | +0,5 dB |
+| Volume na DI ao ligar | −2,6 dB | +0,8 dB |
+
+O vale perto de 120 Hz é do pedal real, porque vem do atraso. No circuito, o seco passa inteiro e a cópia se soma a ele, uns 2,5 dB acima do que usamos; aqui a saída segue a regra do Ensemble, para o volume não saltar. Ficaram de fora a saturação do BBD (0,5% de distorção com 0,78 V RMS, sem outra medida publicada), o ruído e a ênfase de agudos, que se cancela na saída. O preset Teen Spirit Grunge continua na voz 0. [Análise do CE-2](https://electrosmash.mas-effects.com/boss-ce-2-analysis.html) · [Medidas e peças](https://github.com/dataforte-audio/coral-ensemble)
+
 ## Rodada 4 — Rotovibe
 
 O `stomp.rotovibe` segue o Uni-Vibe com prancha de velocidade. A referência é o modelo de Darabundit, Wedelich e Bischoff, medido num Shin-ei original. Os quatro estágios têm capacitores de 15 nF, 220 nF, 470 pF e 4,7 nF, cada um com seu LDR em série com um resistor, todos iluminados pela mesma lâmpada. Cada estágio soma o lado invertido, com ganho β perto de 1,1, e o não invertido, com ganho α perto de 1, pelo capacitor de bloqueio. Com α diferente de β e o bloqueio finito, a resposta vira uma prateleira de agudos. Os autores ligam essa prateleira à pulsação do modo chorus. A prancha vai de 0 a 7,6 Hz, e Intensity escala a tensão do LFO na lâmpada. [Digital Grey Box Model of the Uni-Vibe, DAFx 2019](https://ccrma.stanford.edu/~champ/files/DAFx2019_paper_31.pdf) · [A tecnologia do Univibe](http://www.geofex.com/article_folders/univibe/univtech.htm)
@@ -465,6 +544,25 @@ Na velocidade máxima a lâmpada não apaga por inteiro entre os ciclos, e a des
 cmake --build build-release --target ibifx_rotovibe_audit
 ./build-release/ibifx_rotovibe_audit audio/previews/rotovibe/medicoes-nova <di-mono.wav>
 ```
+
+### Rotovibe pela referência medida
+
+A voz 0, descrita acima, soava apagada ao lado da referência: faltava o realce entre 1 e 2 kHz, e o volume caía 1,2 dB ao ligar. Presets salvos continuam nela. O pedal novo usa a voz 1, ajustada pela saída da referência, medida com trens de cliques.
+
+- **Estágios:** quatro all-pass puros, com cortes em 8,3, 8,3, 148,8 e 4.502,6 Hz com a lâmpada no brilho médio.
+- **Lâmpada:** multiplica os quatro cortes por `exp(2,666·(tanh(1,026·u + 0,268) − tanh(0,268)))`, com `u` igual a Intensity vezes o seno do LFO. A curva é a mesma em 1 e em 4,5 Hz, então não há atraso.
+- **Cor:** um filtro fixo por modo. No Chorus, +8,3 dB em 1,3 kHz; no Vibrato, +3,2 dB em 1,7 kHz. Os dois têm mais 2,5 dB dos médios graves para cima.
+- **Prancha:** linear, de 0,3 a 8 Hz. O ajuste de fábrica fica em 1,8 Hz.
+
+| Mesma DI, 4,5 Hz | Antes | Agora | Referência |
+| --- | ---: | ---: | ---: |
+| Volume, Chorus com Intensity em 0,5 | −3,0 dB | +5,7 dB | +5,7 dB |
+| Volume, Chorus com Intensity em 1 | −3,0 dB | +8,2 dB | +8,2 dB |
+| Volume, Vibrato com Intensity em 0,5 | +2,4 dB | +6,2 dB | +6,2 dB |
+| Diferença de timbre, Chorus com Intensity em 1 | 2,1 dB | 0,3 dB | — |
+| Diferença de timbre, Vibrato com Intensity em 0,5 | 1,1 dB | 0,2 dB | — |
+
+No ajuste de fábrica, o volume ao ligar passou de −1,2 para +6,8 dB. A subida existe também na referência, e o pedal não tem Volume para compensar: o ampli que vem depois recebe mais sinal. Os vales mais fundos não batem em profundidade, porque duram poucos milissegundos. A referência é linear nesta medida, então a voz 1 também não satura.
 
 ## Rodada 5 — Analog Echo
 

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <vector>
 
@@ -37,6 +38,57 @@ double fixedCombGainDb(double frequency, float color)
         sum += static_cast<double>(signal[i]) * static_cast<double>(signal[i]);
     const double rms = std::sqrt(sum / static_cast<double>(signal.size() / 2));
     return 20.0 * std::log10(rms / (0.1 / std::sqrt(2.0)));
+}
+
+// Processa em blocos e devolve o ganho da fundamental, em dB, entre from e to segundos.
+template <typename Effect>
+double toneGainDb(Effect& effect, double rate, double hz, double level, double from, double to)
+{
+    std::vector<float> signal(static_cast<std::size_t>(rate * to));
+    for (std::size_t i = 0; i < signal.size(); ++i)
+        signal[i] = static_cast<float>(level * std::sin(kTwoPi * hz * static_cast<double>(i) / rate));
+    effect.process(signal);
+    double re = 0.0, im = 0.0;
+    const auto start = static_cast<std::size_t>(rate * from);
+    for (std::size_t i = start; i < signal.size(); ++i)
+    {
+        const double angle = kTwoPi * hz * static_cast<double>(i) / rate;
+        re += signal[i] * std::sin(angle);
+        im += signal[i] * std::cos(angle);
+    }
+    return 20.0 * std::log10(2.0 * std::hypot(re, im) / (static_cast<double>(signal.size() - start) * level));
+}
+
+std::vector<float> whiteNoise(std::size_t count)
+{
+    std::vector<float> noise(count);
+    unsigned seed = 1;
+    for (float& sample : noise) sample = static_cast<float>((seed = seed * 1664525u + 1013904223u) >> 8) / 8388608.0f - 1.0f;
+    return noise;
+}
+
+template <typename Effect>
+std::vector<float> inBlocks(Effect& effect, std::vector<float> buffer, std::size_t block)
+{
+    for (std::size_t start = 0; start < buffer.size(); start += block)
+    {
+        const auto first = buffer.begin() + static_cast<std::ptrdiff_t>(start);
+        std::vector<float> part(first, buffer.begin() + static_cast<std::ptrdiff_t>(std::min(buffer.size(), start + block)));
+        effect.process(part);
+        std::copy(part.begin(), part.end(), first);
+    }
+    return buffer;
+}
+
+template <typename Effect>
+void checkBlocksAndReset(Effect& effect)
+{
+    const auto noise = whiteNoise(48000);
+    const auto whole = inBlocks(effect, noise, 128);
+    effect.reset();
+    check(whole == inBlocks(effect, noise, 37), "voz 1: o som independe do bloco e o reset limpa tudo");
+    check(std::all_of(whole.begin(), whole.end(), [](float x) { return std::isfinite(x) && std::fabs(x) < 10.0f; }),
+          "voz 1: ruído forte nos ajustes extremos dá saída finita");
 }
 }
 
@@ -101,6 +153,44 @@ void testMaxColorStaysStable()
     check(peak < 20.0f, "saida finita e limitada");
 }
 
+// Voz 1: ganhos medidos na referência com o atraso parado no mínimo. Não são
+// saídas deste código.
+void testMeasuredVoice()
+{
+    std::cout << "voz 1: segue a referencia medida\n";
+    struct Point { double hz, gain; };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const auto gain = [&](double hz, float color, double level) {
+            Flanger flanger;
+            flanger.setRange(0.0f);
+            flanger.setColor(color);
+            flanger.findParameter("voice")->setValue(1.0f);
+            flanger.prepare(rate, 512);
+            return toneGainDb(flanger, rate, hz, level, 0.2, 0.4);
+        };
+        // A volta do Color leva uma amostra a mais, medida a 48 kHz: a 96 kHz ela
+        // dura metade, e os picos agudos sobem um pouco.
+        const double tolerance = rate > 50000.0 ? 1.6 : 0.5;
+        bool right = true;
+        for (const Point& p : {Point{40.0, -2.8}, Point{100.0, 2.1}, Point{300.0, 4.0}, Point{800.0, -12.4},
+                               Point{1250.0, -8.9}, Point{2000.0, 5.5}, Point{3150.0, -3.6}})
+            right &= std::fabs(gain(p.hz, 0.9f, 0.01) - p.gain) < tolerance;
+        check(right, "Color no máximo: ganhos de 40 Hz a 3 kHz seguem a referência");
+        check(std::fabs(gain(200.0, 0.0f, 0.01) + 0.2) < 0.4 && std::fabs(gain(1000.0, 0.0f, 0.01) + 24.0) < 2.0,
+              "Color no mínimo: grave inteiro e vale de 24 dB em 1 kHz");
+        check(std::fabs(gain(1000.0, 0.0f, 1.0) + 11.4) < 0.8, "nota forte satura a cópia e enche o vale");
+    }
+
+    Flanger flanger;
+    flanger.setRate(10.0f);
+    flanger.setRange(1.0f);
+    flanger.setColor(0.9f);
+    flanger.findParameter("voice")->setValue(1.0f);
+    flanger.prepare(kSampleRate, 128);
+    checkBlocksAndReset(flanger);
+}
+
 int main()
 {
     std::cout << "\n=== testes do Flanger ===\n\n";
@@ -109,6 +199,7 @@ int main()
     testColorRaisesThePeakByTheFormula();
     testBbdFiltersKeepColorOutOfTheTop();
     testMaxColorStaysStable();
+    testMeasuredVoice();
 
     return reportResults();
 }

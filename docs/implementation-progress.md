@@ -988,3 +988,17 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Números em [Revisão dos pedais](plano-revisao-pedais.md#noise-gate) e uso em [Noise Gate](noise-gate.md).
 
 Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes do catálogo e do gate, e `tsc`. Falta a audição com guitarra.
+
+## 29/12/2026 · Pedais de modulação pela referência
+
+- O módulo `Chorus` ganhou a voz 1, com atraso de 1,27 a 2,80 ms. O atraso antigo, do CE-2, tirava quase 9 dB das cordas graves.
+- O volume não cai mais ao ligar o pedal. A diferença de timbre até a referência caiu de 4,3 para 0,6 dB.
+- Stereo Chorus: cópia de 8 a 16 ms por lado e mistura que mantém o volume. O grave voltou, e a diferença de timbre caiu de 4,4 para 0,5 dB.
+- Blue Chorus: a cópia ganhou os filtros do CE-2. Entre 70 e 90 Hz, a perda caiu de 7,4 para 0,4 dB.
+- Rotovibe: a voz 1 segue a referência medida, com realce de 1 a 2 kHz, prancha linear de 0,3 a 8 Hz e o volume da referência: no ajuste de fábrica, +6,8 dB ao ligar, contra −1,2 dB antes. A diferença de timbre caiu de 2,1 para 0,3 dB com Intensity no máximo.
+- Orange Swirl: a voz 1 soma seco e cópia inteiros e realimenta por três estágios. O volume ao ligar passou de −3,7 para +2,7 dB, e a diferença de timbre caiu de uns 3 dB para menos de 1.
+- Silver Siren: a voz 1 guarda o grave, satura a cópia e realimenta a saída inteira. Com Color no máximo, a diferença de timbre caiu de 4,2 para 0,7 dB.
+- Presets salvos continuam iguais. Os 18 do repositório saem idênticos, amostra por amostra.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#ensemble-chorus-com-o-atraso-do-ce-1).
+
+Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nativo), ASan+UBSan nos testes do chorus, dos efeitos estéreo, do Rotovibe, do phaser, do flanger e do catálogo, e `tsc`. Falta a audição com guitarra.

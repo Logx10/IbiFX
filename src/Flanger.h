@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -41,6 +42,15 @@
 // MISTURA FIXA EM 50%
 // Como no original, que não tem knob de mix: é a soma meio a meio que
 // produz os vales mais fundos.
+//
+// A VOZ 1, MEDIDA
+// O parâmetro interno voice escolhe o modelo. Zero, o padrão, é o descrito
+// acima. Um segue uma referência medida:
+// - a cópia é mais fraca que o seco no grave (4,6 dB) e igual ou um pouco mais
+//   forte no agudo. O pente fica fundo só de 1 kHz para cima, e o grave não some;
+// - Color devolve a SAÍDA inteira à linha, com o seco junto, sem o grave;
+// - a linha satura: passado um limite, só 36% do excesso continua. Os agudos
+//   chegam lá primeiro, porque entram reforçados e são desfeitos na saída.
 class Flanger : public AudioModule
 {
 public:
@@ -66,6 +76,17 @@ public:
     static constexpr double kBbdFilterHz = 12000.0;
 
 private:
+    // Primeira ordem: ganho · (s + zero)/(s + polo), em Hz, pela bilinear.
+    struct Corner
+    {
+        double b0 = 1.0, b1 = 0.0, a1 = 0.0, z = 0.0;
+        void set(double gain, double zeroHz, double poleHz, double sampleRate);
+        double process(double x);
+    };
+
+    void processMeasured(std::vector<float>& buffer);
+    float readLine(double delaySamples) const;
+
     // Passa-baixa de Butterworth de segunda ordem, forma direta transposta.
     struct LowPass
     {
@@ -82,6 +103,14 @@ private:
 
     std::vector<float> m_circular;
     std::size_t m_writePosition = 0;
+
+    // Voz 1: entrada comum ao seco e à cópia, cor da cópia, volta do Color e a
+    // ênfase que cerca a saturação da linha.
+    std::array<Corner, 3> m_input;
+    Corner m_copyTone;
+    std::array<Corner, 3> m_return;
+    Corner m_emphasis, m_deemphasis;
+    double m_lastOutput = 0.0;
 
     SmoothedValue m_smoothedRange;
     SmoothedValue m_smoothedColor;

@@ -267,26 +267,36 @@ void addStomps(std::vector<GearModel>& models)
                               control("Range", 0, "range", 0.0f, 1.0f)};
     models.back().controls.back().choices = {"Guitarra", "Baixo"};
 
-    // No espírito do MXR Phase 90 "script" (sem realimentação), do board
-    // de Californication: quatro all-pass, dois vales. Feedback em ~0,4
-    // vira o "block logo", mais ressonante.
+    // No espírito do MXR Phase 90: quatro all-pass, dois vales. A voz 1 segue
+    // a referência medida, um "block logo" com Feedback em 0,37. Em 0, vira o
+    // "script" do board de Californication.
     models.push_back(gear("stomp.orange-swirl", "Orange Swirl", GearCategory::Stomp, "Modulation",
         "Phaser de quatro estágios, um knob só: o rodamoinho clássico dos anos 70.",
-        {module("Phaser", {{"rate", 0.5f}, {"feedback", 0.0f}})}));
+        {module("Phaser", {{"rate", 0.5f}, {"feedback", 0.37f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Speed", 0, "rate", 0.1f, 8.0f),
+                              control("Feedback", 0, "feedback", 0.0f, 0.7f)};
 
     // No espírito do Electric Mistress (Stadium Arcadium, o brilho
     // "líquido" de Snow): flanger de pente curto com realimentação. Rate,
-    // Range e Color são os três knobs do original.
+    // Range e Color são os três knobs do original. A voz 1 segue a referência
+    // medida.
     models.push_back(gear("stomp.silver-siren", "Silver Siren", GearCategory::Stomp, "Modulation",
         "Flanger de pente varrendo devagar, metálico e líquido.",
-        {module("Flanger", {{"rate", 0.3f}, {"range", 0.7f}, {"color", 0.5f}})}));
+        {module("Flanger", {{"rate", 0.3f}, {"range", 0.7f}, {"color", 0.5f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Rate", 0, "rate", 0.07f, 10.0f),
+                              control("Range", 0, "range", 0.0f, 1.0f),
+                              control("Color", 0, "color", 0.0f, 0.9f)};
 
     // No espírito do CE-1 Chorus Ensemble (Californication, Stadium
-    // Arcadium): chorus lento e largo, metade seco metade molhado — o modo
-    // chorus do original sai mono com a mistura fixa em 50%.
+    // Arcadium): chorus lento, metade seco metade molhado — o modo chorus do
+    // original sai mono com a mistura fixa em 50%. A voz 1 usa o atraso curto
+    // do chip dele, que não esvazia as cordas graves.
     models.push_back(gear("stomp.ensemble-chorus", "Ensemble Chorus", GearCategory::Stomp, "Modulation",
-        "Chorus lento e largo dos anos 70, para limpos com brilho.",
-        {module("Chorus", {{"rate", 0.8f}, {"depth", 1.0f}, {"mix", 0.5f}})}));
+        "Chorus dos anos 70, encorpado: ondula devagar sem tirar o grave.",
+        {module("Chorus", {{"rate", 1.3f}, {"depth", 1.0f}, {"mix", 0.5f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Rate", 0, "rate", 0.1f, 5.0f),
+                              control("Depth", 0, "depth", 0.0f, 1.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     // No espírito do Holy Grail (By the Way, Stadium Arcadium) no modo hall:
     // cauda longa e escura, por baixo do som.
@@ -300,15 +310,20 @@ void addStomps(std::vector<GearModel>& models)
         "EQ gráfico de 7 bandas, 100 Hz a 6,4 kHz: esculpe o médio antes ou depois do ampli.",
         {module("GraphicEQ")}));
 
-    // Um módulo só: o painel (Rate, Depth, Mix) sai automático das faixas
-    // do próprio Chorus — ver o construtor de GearLibrary.
+    // No espírito do CE-2. A voz 3 põe na cópia os filtros do circuito.
     models.push_back(gear("stomp.blue-chorus", "Blue Chorus", GearCategory::Stomp, "Modulation",
-        "Chorus clássico dos anos 80: uma cópia levemente desafinada que ondula junto com o som.",
-        {module("Chorus", {{"rate", 1.5f}, {"depth", 0.8f}, {"mix", 0.5f}})}));
+        "Chorus clássico dos anos 80: uma cópia mais escura e levemente desafinada ondula junto com o som.",
+        {module("Chorus", {{"rate", 1.5f}, {"depth", 0.8f}, {"mix", 0.5f}, {"voice", 3.0f}})}));
+    models.back().controls = {control("Rate", 0, "rate", 0.1f, 5.0f),
+                              control("Depth", 0, "depth", 0.0f, 1.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     models.push_back(gear("stomp.rotovibe", "Rotovibe", GearCategory::Stomp, "Modulation",
         "Vibe de quatro estágios: prancha controla a velocidade; alterna Chorus e Vibrato.",
-        {module("Rotovibe", {{"position", 0.35f}, {"intensity", 0.7f}, {"mode", 0.0f}})}));
+        {module("Rotovibe", {{"position", 0.2f}, {"intensity", 0.7f}, {"mode", 0.0f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Treadle", 0, "position", 0.0f, 1.0f),
+                              control("Intensity", 0, "intensity", 0.0f, 1.0f),
+                              control("Mode", 0, "mode", 0.0f, 1.0f)};
 
     // Transposição (PitchShifter.h): afinar meio tom abaixo sem tocar nas
     // tarraxas, ou somar uma oitava abaixo por baixo do som original.
@@ -567,8 +582,12 @@ void addRack(std::vector<GearModel>& models)
     // Efeitos estéreo (StereoEffects.h): abrem L e R diferentes. No fim da
     // cadeia, depois do gabinete, porque o que vem depois roda duas vezes.
     models.push_back(gear("rack.stereo-chorus", "Stereo Chorus", GearCategory::Rack, "Modulation",
-        "Chorus largo: cada lado ondula ao contrário do outro. Em mono não perde corpo.",
-        {module("StereoChorus", {{"rate", 0.6f}, {"depth", 0.5f}, {"mix", 0.5f}, {"width", 1.0f}})}));
+        "Chorus largo e cheio: cada lado ondula ao contrário do outro. O grave fica no lugar.",
+        {module("StereoChorus", {{"rate", 0.6f}, {"depth", 0.5f}, {"mix", 0.5f}, {"width", 1.0f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Rate", 0, "rate", 0.1f, 5.0f),
+                              control("Depth", 0, "depth", 0.0f, 1.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f),
+                              control("Width", 0, "width", 0.0f, 1.0f)};
 
     models.push_back(gear("rack.ping-pong", "Ping-Pong Delay", GearCategory::Rack, "Delay",
         "Ecos que alternam entre a esquerda e a direita.",

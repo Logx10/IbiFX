@@ -61,8 +61,12 @@ no hall e 3,7 dB no chorus com Depth no máximo. As notas chegam em fases
 diferentes nos dois lados. Isso acontece em qualquer reverb ou chorus
 estéreo. Na mistura normal, o som seco segura o centro.
 
-O chorus de cada lado é o modelo de BBD do Blue Chorus (atraso de 3,7 a
-6,2 ms, LFO triangular); o lado direito começa meia volta à frente.
+O chorus de cada lado tem um LFO triangular, e o direito começa meia volta à
+frente. O pedal novo usa a voz 1: atraso de 12 ms, com até 4 ms para cada
+lado, e mistura que mantém o volume. Presets antigos ficam na voz 0, o modelo
+de BBD do Blue Chorus (3,7 a 6,2 ms). A tabela acima é da voz 0. Na voz 1, a
+correlação é 0,52 e a soma mono perde 1,2 dB; só molhado, 0,02 e 2,9 dB. Veja a
+[comparação](plano-revisao-pedais.md#stereo-chorus-com-o-atraso-de-rack).
 
 O teste também confere:
 

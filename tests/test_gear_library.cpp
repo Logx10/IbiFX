@@ -1192,11 +1192,16 @@ void testPedalVoicingIsOptInForSavedPresets()
     struct Case { const char* id; std::size_t module; const char* key; float voice; double minimumDb; };
     for (const Case& item : {Case{"stomp.round-fuzz", 0, "voice", 2.0f, 9.9}, Case{"stomp.green-siberian", 0, "voice", 2.0f, 11.0},
                              Case{"stomp.bakersfield-fuzz", 0, "voice", 2.0f, 15.9}, Case{"stomp.gate", 0, "voice", 1.0f, -100.0},
-                             Case{"stomp.orange-turbo", 0, "taper", 1.0f, -100.0}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.orange-turbo", 0, "taper", 1.0f, -100.0}, Case{"stomp.ensemble-chorus", 0, "voice", 1.0f, -100.0}, Case{"stomp.blue-chorus", 0, "voice", 3.0f, -100.0}, Case{"stomp.rotovibe", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.orange-swirl", 0, "voice", 1.0f, -100.0}, Case{"stomp.silver-siren", 0, "voice", 1.0f, -100.0},
+                             Case{"rack.stereo-chorus", 0, "voice", 1.0f, -100.0}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.black-rodent", 1, "taper", 1.0f, -100.0}})
     {
         const std::string label = item.id;
         auto current = library.buildSignalChain({item.id}, "Voz");
+        const auto& controls = library.find(item.id)->controls;
+        check(std::none_of(controls.begin(), controls.end(), [&](const GearControl& c) { return c.parameterId == item.key; }),
+              label + ": a voz fica fora do painel");
         const auto run = [&](const Preset& preset) {
             const Preset saved = preset::deserialize(preset::serialize(preset));
             ModuleChain chain;

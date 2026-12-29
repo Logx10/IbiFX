@@ -28,11 +28,71 @@ constexpr double kBlockCap = 1e-6;
 constexpr double kLightRise = 0.010;
 constexpr double kLightFall = 0.050;
 
+// Voz 1, medida: corte dos quatro estágios com a lâmpada no brilho médio, e a
+// curva da lâmpada, em logaritmo natural do corte.
+constexpr double kMeasuredMinRate = 0.3;
+constexpr double kMeasuredMaxRate = 8.0;
+constexpr std::array<double, 4> kStageHz{8.3, 8.3, 148.8, 4502.6};
+constexpr double kLampRange = 2.666;
+constexpr double kLampDrive = 1.026;
+constexpr double kLampBias = 0.268;
+// Os estágios casam com o analógico nesta frequência, para qualquer corte: o
+// mais agudo passa de 20 kHz com a lâmpada acesa.
+constexpr double kStageMatchHz = 4000.0;
+
 }
 
-double Rotovibe::rateForPosition(float position)
+double Rotovibe::rateForPosition(float position, int voice)
 {
-    return kMinRate * std::pow(kMaxRate / kMinRate, static_cast<double>(std::clamp(position, 0.0f, 1.0f)));
+    const double at = static_cast<double>(std::clamp(position, 0.0f, 1.0f));
+    if (voice >= 1)
+        return kMeasuredMinRate + (kMeasuredMaxRate - kMeasuredMinRate) * at;
+    return kMinRate * std::pow(kMaxRate / kMinRate, at);
+}
+
+void Rotovibe::Tone::prepare(double level, double bellHz, double bellDb, double q, double shelfHz, double shelfDb,
+                             double sampleRate)
+{
+    bell.bell(bellHz, bellDb, q, 1.0 / sampleRate);
+    // (g·s + ω)/(s/g + ω): 0 dB no grave e shelfDb no agudo.
+    const double g = std::pow(10.0, shelfDb / 40.0);
+    const double t = std::tan(kPi * shelfHz / sampleRate);
+    const double scale = 1.0 / (t + 1.0 / g);
+    b0 = level * scale * (t + g);
+    b1 = level * scale * (t - g);
+    a1 = scale * (t - 1.0 / g);
+    state = 0.0;
+}
+
+void Rotovibe::Tone::reset()
+{
+    bell.reset();
+    state = 0.0;
+}
+
+float Rotovibe::Tone::process(float input)
+{
+    const double x = bell.process(input);
+    const double y = b0 * x + state;
+    state = b1 * x - a1 * y;
+    return static_cast<float>(y);
+}
+
+int Rotovibe::voice() const
+{
+    return static_cast<int>(std::lround(m_parameters[3].value()));
+}
+
+std::array<float, 4> Rotovibe::phaseCoefficients(double lfo) const
+{
+    const double lamp = std::exp(kLampRange * (std::tanh(kLampDrive * lfo + kLampBias) - std::tanh(kLampBias)));
+    std::array<float, 4> out{};
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        const double t = kStageHz[i] * lamp * m_stageWarp;
+        out[i] = static_cast<float>((t - 1.0) / (t + 1.0));
+    }
+    return out;
 }
 
 Rotovibe::Rotovibe()
@@ -40,6 +100,7 @@ Rotovibe::Rotovibe()
     m_parameters.emplace_back("position", "Treadle", 0.0f, 1.0f, 0.35f);
     m_parameters.emplace_back("intensity", "Intensity", 0.0f, 1.0f, 0.7f);
     m_parameters.emplace_back("mode", "Mode", 0.0f, 1.0f, 0.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o modelo de antes
 }
 
 const char* Rotovibe::name() const
@@ -72,9 +133,12 @@ void Rotovibe::targetCoefficients(double light, std::array<std::array<float, 3>,
 void Rotovibe::prepare(double sampleRate, int /*blockSize*/)
 {
     m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
-    m_rate.prepare(m_sampleRate, kDefaultRampSeconds, static_cast<float>(rateForPosition(m_parameters[0].value())));
+    m_rate.prepare(m_sampleRate, kDefaultRampSeconds, static_cast<float>(rateForPosition(m_parameters[0].value(), voice())));
     m_intensity.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[1].value());
     m_wetMix.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[2].value() >= 0.5f ? 1.0f : 0.5f);
+    m_stageWarp = std::tan(kPi * kStageMatchHz / m_sampleRate) / kStageMatchHz;
+    m_chorusTone.prepare(1.052, 1292.0, 8.31, 0.52, 134.0, 2.45, m_sampleRate);
+    m_vibratoTone.prepare(1.502, 1687.0, 3.18, 0.72, 149.0, 2.50, m_sampleRate);
     reset();
 }
 
@@ -82,7 +146,7 @@ void Rotovibe::reset()
 {
     m_phase = 0.0;
     m_samplesUntilUpdate = 0;
-    m_rate.snapTo(static_cast<float>(rateForPosition(m_parameters[0].value())));
+    m_rate.snapTo(static_cast<float>(rateForPosition(m_parameters[0].value(), voice())));
     m_intensity.snapTo(m_parameters[1].value());
     m_wetMix.snapTo(m_parameters[2].value() >= 0.5f ? 1.0f : 0.5f);
     // A lâmpada começa no brilho do LFO na fase inicial.
@@ -91,13 +155,63 @@ void Rotovibe::reset()
     targetCoefficients(m_light, target);
     for (std::size_t i = 0; i < 4; ++i)
         m_stages[i] = {0.0f, 0.0f, target[i][0], target[i][1], target[i][2], 0.0f, 0.0f, 0.0f};
+    const auto start = phaseCoefficients(0.0);
+    for (std::size_t i = 0; i < 4; ++i)
+        m_phaseStages[i] = {0.0f, 0.0f, start[i], 0.0f};
+    m_chorusTone.reset();
+    m_vibratoTone.reset();
+}
+
+void Rotovibe::processMeasured(std::vector<float>& buffer)
+{
+    for (float& sample : buffer)
+    {
+        const double rate = m_rate.nextValue();
+        const double intensity = m_intensity.nextValue();
+        if (m_samplesUntilUpdate == 0)
+        {
+            // O alvo já é o do fim do trecho: os coeficientes chegam na hora.
+            const auto target = phaseCoefficients(
+                intensity * std::sin(kTwoPi * (m_phase + kControlInterval * rate / m_sampleRate)));
+            for (std::size_t i = 0; i < 4; ++i)
+                m_phaseStages[i].step = (target[i] - m_phaseStages[i].coefficient) / kControlInterval;
+            m_samplesUntilUpdate = kControlInterval;
+        }
+
+        float turned = sample;
+        for (PhaseStage& stage : m_phaseStages)
+        {
+            stage.coefficient += stage.step;
+            const float output = stage.coefficient * (turned - stage.output) + stage.input;
+            stage.input = turned;
+            stage.output = output;
+            turned = output;
+        }
+
+        // Os dois filtros rodam sempre: trocar de modo não dá estalo.
+        const float vibrato = 2.0f * m_wetMix.nextValue() - 1.0f;
+        const float chorusOut = m_chorusTone.process(sample + turned);
+        const float vibratoOut = m_vibratoTone.process(turned);
+        sample = chorusOut + vibrato * (vibratoOut - chorusOut);
+
+        --m_samplesUntilUpdate;
+        m_phase += rate / m_sampleRate;
+        if (m_phase >= 1.0)
+            m_phase -= 1.0;
+    }
 }
 
 void Rotovibe::process(std::vector<float>& buffer)
 {
-    m_rate.setTarget(static_cast<float>(rateForPosition(m_parameters[0].value())));
+    m_rate.setTarget(static_cast<float>(rateForPosition(m_parameters[0].value(), voice())));
     m_intensity.setTarget(m_parameters[1].value());
     m_wetMix.setTarget(m_parameters[2].value() >= 0.5f ? 1.0f : 0.5f);
+
+    if (voice() >= 1)
+    {
+        processMeasured(buffer);
+        return;
+    }
 
     const double rise = 1.0 - std::exp(-1.0 / (kLightRise * m_sampleRate));
     const double fall = 1.0 - std::exp(-1.0 / (kLightFall * m_sampleRate));

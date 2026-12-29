@@ -174,7 +174,7 @@ suavização sem alterar nenhum dos testes já existentes.
 
 O catálogo inclui `stomp.rotovibe`, um efeito de vibe com quatro filtros de fase.
 No desktop, adicione o pedal pela categoria **Modulation**. A prancha vertical
-controla a velocidade (0,3 a 7 Hz), **Intensity** controla a varredura e a
+controla a velocidade (0,3 a 8 Hz), **Intensity** controla a varredura e a
 chave **Mode** alterna entre **Chorus** (sinal direto + filtrado) e **Vibrato**
 (somente filtrado). Os três controles são parâmetros do módulo e ficam salvos
 no preset; `position` pode receber um MIDI CC pelo mapeamento de parâmetros.

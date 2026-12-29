@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -38,6 +39,26 @@
 // abafa os agudos de um jeito que varia junto com a fração — o próprio
 // chorus ficaria "piscando" de brilho. Hermite usa quatro vizinhas e
 // preserva bem mais do agudo, a um custo pequeno.
+//
+// VOZ 1: O CE-1
+// O parâmetro interno voice escolhe o chip. Zero, o padrão, é o CE-2 descrito
+// acima. Um é o CE-1, com metade dos estágios: a cópia fica entre 1,27 e
+// 2,80 ms, em linha reta, e para um instante no atraso mais curto. Com esse
+// atraso, a soma cancela os médios, não as cordas graves. A cópia perde um
+// pouco de agudo, e a saída sobe 3,5 dB no meio do Mix para não cair de
+// volume ao ligar.
+//
+// VOZ 2: RACK DIGITAL
+// Usada por dentro do StereoChorus. A cópia fica em 12 ms e anda até 4 ms para
+// cada lado, em linha reta e sem filtro. Com o atraso longo, os cancelamentos
+// ficam estreitos e se espalham: o equilíbrio entre grave e agudo não muda.
+//
+// VOZ 3: O CE-2 COM OS FILTROS
+// O mesmo atraso da voz 0, mais o que o circuito põe no caminho da cópia: um
+// passa-baixa de terceira ordem antes do BBD e outro igual depois, que deixam
+// a cópia 5 dB mais baixa em 6,6 kHz, e dois passa-altas, em 48 e 14,6 Hz. A
+// ênfase de agudos do pedal se cancela na saída e fica de fora, como a
+// saturação do BBD. O volume segue a regra da voz 1.
 //
 // MONO, COMO TODO O RESTO
 // Um chorus de pedal estéreo manda a cópia para um lado e a original para
@@ -78,20 +99,44 @@ public:
 
     std::size_t bufferSize() const;
 
+    // 0 = CE-2 sem filtros, 1 = CE-1, 2 = rack digital, 3 = CE-2.
+    void setVoice(int voice);
+
     // Fase do LFO depois de prepare() e reset(), em ciclos. O StereoChorus
     // usa 0,5 no canal direito: quando um atraso cresce, o outro diminui.
     void setStartPhase(double cycles);
 
 private:
+    // Passa-baixa Sallen-Key de terceira ordem do CE-2, pela bilinear.
+    struct BbdLowPass
+    {
+        double b0 = 1.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+        std::array<double, 3> state{};
+
+        void prepare(double sampleRate);
+        double process(double input);
+    };
+
+    void clearFilters();
+
+    BbdLowPass m_antiAlias, m_reconstruction;
+    std::array<double, 2> m_bassState{};
+    std::array<double, 2> m_bassCoefficient{};
     double m_startPhase = 0.0;
     double m_sampleRate = 44100.0;
 
     std::vector<float> m_circular;
     std::size_t m_writePosition = 0;
+    // Trecho do buffer usado pelas vozes 0 e 1. A voz 2 usa ele inteiro.
+    std::size_t m_shortSize = 0;
 
     // Fase do LFO, em ciclos (0 a 1). double: somar um incremento minúsculo
     // em float, milhões de vezes, acumularia erro e o rate derivaria.
     double m_phase = 0.0;
+
+    // Passa-baixa da cópia, só na voz 1.
+    float m_wetState = 0.0f;
+    float m_wetCoefficient = 1.0f;
 
     SmoothedValue m_smoothedDepth;
     SmoothedValue m_smoothedMix;

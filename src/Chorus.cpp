@@ -18,6 +18,28 @@ constexpr double kCenterClock = 110000.0;
 constexpr double kClockSwing = 0.251;
 constexpr double kLongestDelay = kBbdStages / (2.0 * kCenterClock * (1.0 - kClockSwing));
 
+// Voz 1, medida em um CE-1: triângulo no próprio atraso, que para no limite
+// do chip antes de virar. O corte está um pouco acima do medido porque a
+// interpolação já tira parte do agudo.
+constexpr double kEnsembleCenter = 1.90e-3;
+constexpr double kEnsembleSwing = 0.90e-3;
+constexpr double kEnsembleShortest = 1.27e-3;
+constexpr double kEnsembleTrebleHz = 15000.0;
+
+// Voz 2, medida em um chorus de rack.
+constexpr double kRackCenter = 12.0e-3;
+constexpr double kRackSwing = 4.0e-3;
+
+// Voz 3: peças do esquema do CE-2. Três resistores de 10k em cada passa-baixa,
+// e os passa-altas de C5/R8, antes do BBD, e C10/R15, depois.
+constexpr double kPi = 3.141592653589793;
+constexpr double kFilterR = 10.0e3;
+constexpr double kFilterC1 = 3.3e-9;
+constexpr double kFilterC2 = 8.2e-9; // na realimentação
+constexpr double kFilterC3 = 470.0e-12;
+constexpr double kFilterMatchHz = 6600.0;
+constexpr std::array<double, 2> kBassCutHz{48.2, 14.6};
+
 // Triângulo de -1 a 1, começando em 0 e subindo.
 double triangle(double phase)
 {
@@ -30,11 +52,47 @@ double triangle(double phase)
 constexpr std::size_t kInterpolationMargin = 4;
 }
 
+void Chorus::BbdLowPass::prepare(double sampleRate)
+{
+    // H(s) = 1 / (1 + d1·s + d2·s² + d3·s³), com s = k·(1 − z⁻¹)/(1 + z⁻¹) e
+    // k ajustado para o corte cair no lugar em qualquer taxa.
+    const double omega = 2.0 * kPi * kFilterMatchHz;
+    const double k = omega / std::tan(0.5 * omega / sampleRate);
+    const double d1 = k * kFilterR * (kFilterC1 + 3.0 * kFilterC3);
+    const double d2 = k * k * 2.0 * kFilterR * kFilterR * kFilterC3 * (kFilterC1 + kFilterC2);
+    const double d3 = k * k * k * kFilterR * kFilterR * kFilterR * kFilterC1 * kFilterC2 * kFilterC3;
+    const double scale = 1.0 / (1.0 + d1 + d2 + d3);
+    b0 = scale;
+    a1 = scale * (3.0 + d1 - d2 - 3.0 * d3);
+    a2 = scale * (3.0 - d1 - d2 + 3.0 * d3);
+    a3 = scale * (1.0 - d1 + d2 - d3);
+}
+
+double Chorus::BbdLowPass::process(double input)
+{
+    // Forma direta II transposta; o numerador é b0·(1 + z⁻¹)³.
+    const double feed = b0 * input;
+    const double output = feed + state[0];
+    state[0] = 3.0 * feed - a1 * output + state[1];
+    state[1] = 3.0 * feed - a2 * output + state[2];
+    state[2] = feed - a3 * output;
+    return output;
+}
+
+void Chorus::clearFilters()
+{
+    m_wetState = 0.0f;
+    m_antiAlias.state = {};
+    m_reconstruction.state = {};
+    m_bassState = {};
+}
+
 Chorus::Chorus()
 {
     m_parameters.emplace_back("rate", "Rate", 0.1f, 5.0f, 0.8f);
     m_parameters.emplace_back("depth", "Depth", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 0.5f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 3.0f, 0.0f);  // ausente em presets antigos: o CE-2
 }
 
 const char* Chorus::name() const
@@ -46,12 +104,17 @@ void Chorus::prepare(double sampleRate, int /*blockSize*/)
 {
     m_sampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
 
-    const std::size_t samples =
-        static_cast<std::size_t>(std::ceil(kLongestDelay * m_sampleRate)) + kInterpolationMargin;
-
-    m_circular.assign(samples, 0.0f);
+    m_shortSize = static_cast<std::size_t>(std::ceil(kLongestDelay * m_sampleRate)) + kInterpolationMargin;
+    m_circular.assign(static_cast<std::size_t>(std::ceil((kRackCenter + kRackSwing) * m_sampleRate))
+                          + kInterpolationMargin, 0.0f);
     m_writePosition = 0;
     m_phase = m_startPhase;
+    clearFilters();
+    m_antiAlias.prepare(m_sampleRate);
+    m_reconstruction.prepare(m_sampleRate);
+    for (std::size_t i = 0; i < kBassCutHz.size(); ++i)
+        m_bassCoefficient[i] = 1.0 - std::exp(-2.0 * kPi * kBassCutHz[i] / m_sampleRate);
+    m_wetCoefficient = static_cast<float>(1.0 - std::exp(-6.283185307179586 * kEnsembleTrebleHz / m_sampleRate));
 
     m_smoothedDepth.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[1].value());
     m_smoothedMix.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[2].value());
@@ -62,6 +125,7 @@ void Chorus::reset()
     std::fill(m_circular.begin(), m_circular.end(), 0.0f);
     m_writePosition = 0;
     m_phase = m_startPhase;
+    clearFilters();
 
     m_smoothedDepth.snapTo(m_parameters[1].value());
     m_smoothedMix.snapTo(m_parameters[2].value());
@@ -78,7 +142,13 @@ void Chorus::process(std::vector<float>& buffer)
     m_smoothedMix.setTarget(m_parameters[2].value());
 
     const double phaseIncrement = static_cast<double>(m_parameters[0].value()) / m_sampleRate;
-    const std::size_t size = m_circular.size();
+    const int voice = static_cast<int>(std::lround(m_parameters[3].value()));
+    const bool ensemble = voice == 1;
+    const bool rack = voice == 2;
+    const bool filtered = voice == 3;
+    const std::size_t size = rack ? m_circular.size() : m_shortSize;
+    if (m_writePosition >= size)
+        m_writePosition = 0;
 
     for (float& sample : buffer)
     {
@@ -88,10 +158,13 @@ void Chorus::process(std::vector<float>& buffer)
         // Escreve ANTES de ler: o atraso mínimo (5 ms) é muito maior que as
         // duas amostras à frente que a interpolação lê, então a leitura
         // nunca alcança a posição recém-escrita.
-        m_circular[m_writePosition] = sample;
+        m_circular[m_writePosition] = filtered ? static_cast<float>(m_antiAlias.process(sample)) : sample;
 
-        const double clock = kCenterClock * (1.0 + kClockSwing * static_cast<double>(depthAmount) * triangle(m_phase));
-        const double delaySamples = kBbdStages / (2.0 * clock) * m_sampleRate;
+        const double sweep = static_cast<double>(depthAmount) * triangle(m_phase);
+        const double delaySamples = m_sampleRate
+            * (rack       ? kRackCenter + kRackSwing * sweep
+               : ensemble ? std::max(kEnsembleShortest, kEnsembleCenter + kEnsembleSwing * sweep)
+                          : kBbdStages / (2.0 * kCenterClock * (1.0 + kClockSwing * sweep)));
 
         // Posição de leitura com fração, recuada a partir da escrita.
         double readPosition = static_cast<double>(m_writePosition) - delaySamples;
@@ -106,9 +179,28 @@ void Chorus::process(std::vector<float>& buffer)
         const float y1 = m_circular[(base + 1) % size];
         const float y2 = m_circular[(base + 2) % size];
 
-        const float wet = hermite(ym1, y0, y1, y2, fraction);
+        float wet = hermite(ym1, y0, y1, y2, fraction);
+        float level = 1.0f;
+        if (ensemble)
+        {
+            m_wetState += m_wetCoefficient * (wet - m_wetState);
+            wet = m_wetState;
+        }
+        else if (filtered)
+        {
+            double copy = m_reconstruction.process(wet);
+            for (std::size_t i = 0; i < m_bassState.size(); ++i)
+            {
+                m_bassState[i] += m_bassCoefficient[i] * (copy - m_bassState[i]);
+                copy -= m_bassState[i];
+            }
+            wet = static_cast<float>(copy);
+        }
+        // 1 nas pontas do Mix, 1,5 no meio.
+        if (ensemble || filtered)
+            level += 2.0f * mixAmount * (1.0f - mixAmount);
 
-        sample = sample * (1.0f - mixAmount) + wet * mixAmount;
+        sample = level * (sample * (1.0f - mixAmount) + wet * mixAmount);
 
         m_writePosition = (m_writePosition + 1) % size;
 
@@ -151,6 +243,11 @@ float Chorus::mix() const
 std::size_t Chorus::bufferSize() const
 {
     return m_circular.size();
+}
+
+void Chorus::setVoice(int voice)
+{
+    m_parameters[3].setValue(static_cast<float>(voice));
 }
 
 void Chorus::setStartPhase(double cycles)

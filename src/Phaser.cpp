@@ -5,7 +5,6 @@
 namespace
 {
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kTwoPi = 2.0 * kPi;
 
 // Faixa da frequência de corte dos all-pass. O piso vem dos vales medidos
 // do Phase 90 (ver o header); o teto é uma estimativa — a ElectroSmash não
@@ -13,6 +12,18 @@ constexpr double kTwoPi = 2.0 * kPi;
 // chegar perto de 4 kHz, onde a guitarra ainda tem harmônicos audíveis.
 constexpr double kLowestHz = 141.0;
 constexpr double kHighestHz = 1600.0;
+
+// Voz 1, medida: extremos do corte e curvatura da subida e da descida.
+constexpr double kMeasuredLowHz = 696.0;
+constexpr double kMeasuredHighHz = 2077.0;
+constexpr double kRiseBend = 0.26;
+constexpr double kFallBend = 0.445;
+
+// Carga exponencial de 0 a 1.
+double charge(double at, double bend)
+{
+    return (1.0 - std::exp(-bend * at)) / (1.0 - std::exp(-bend));
+}
 
 // Coeficiente do all-pass de 1ª ordem pela transformada bilinear — a mesma
 // conta do Rotovibe:  y[n] = a·x[n] + x[n-1] - a·y[n-1].
@@ -27,6 +38,7 @@ Phaser::Phaser()
 {
     m_parameters.emplace_back("rate", "Speed", 0.1f, 8.0f, 0.5f);
     m_parameters.emplace_back("feedback", "Feedback", 0.0f, 0.7f, 0.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o modelo de antes
 }
 
 void Phaser::setRate(float hertz)
@@ -68,9 +80,50 @@ void Phaser::reset()
     m_smoothedFeedback.snapTo(m_parameters[1].value());
 }
 
+void Phaser::processMeasured(std::vector<float>& buffer)
+{
+    const double phaseIncrement = static_cast<double>(m_parameters[0].value()) / m_sampleRate;
+
+    for (float& sample : buffer)
+    {
+        // A fase 0 fica no meio da subida, como na voz 0.
+        const double turn = m_phase < 0.75 ? m_phase + 0.25 : m_phase - 0.75;
+        const double sweep = turn < 0.5 ? charge(2.0 * turn, kRiseBend) : 1.0 - charge(2.0 * turn - 1.0, kFallBend);
+        const double warped = kPi * (kMeasuredLowHz + (kMeasuredHighHz - kMeasuredLowHz) * sweep) / m_sampleRate;
+        const float a = static_cast<float>((warped - 1.0) / (warped + 1.0));
+        const float feedback = m_smoothedFeedback.nextValue();
+
+        const auto carry = [a](const Stage& stage) { return stage.previousInput - a * stage.previousOutput; };
+        const float c2 = carry(m_stages[1]);
+        const float c3 = carry(m_stages[2]);
+        const float c4 = carry(m_stages[3]);
+        const float y1 = a * sample + carry(m_stages[0]);
+        // Entrada do segundo: x2 = y1 + f·y4, com y4 = a³·x2 + a²·c2 + a·c3 + c4.
+        const float x2 = (y1 + feedback * (a * (a * c2 + c3) + c4)) / (1.0f - feedback * a * a * a);
+        const float y2 = a * x2 + c2;
+        const float y3 = a * y2 + c3;
+        const float y4 = a * y3 + c4;
+        m_stages[0] = {sample, y1};
+        m_stages[1] = {x2, y2};
+        m_stages[2] = {y2, y3};
+        m_stages[3] = {y3, y4};
+
+        sample += y4;
+
+        m_phase += phaseIncrement;
+        if (m_phase >= 1.0)
+            m_phase -= 1.0;
+    }
+}
+
 void Phaser::process(std::vector<float>& buffer)
 {
     m_smoothedFeedback.setTarget(m_parameters[1].value());
+    if (m_parameters[2].value() >= 0.5f)
+    {
+        processMeasured(buffer);
+        return;
+    }
 
     const double phaseIncrement = static_cast<double>(m_parameters[0].value()) / m_sampleRate;
 

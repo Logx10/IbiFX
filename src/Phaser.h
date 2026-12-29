@@ -45,6 +45,15 @@
 // essa condutância. Por isso o corte anda linear em Hz entre 141 Hz (JFET
 // cortado) e kHighestHz: o vale passa depressa pelo grave e demora mais no
 // agudo. A curvatura de carga RC do oscilador não foi modelada.
+//
+// A VOZ 1, MEDIDA
+// O parâmetro interno voice escolhe o modelo. Zero, o padrão, é o descrito
+// acima. Um segue uma referência medida: seco e cópia se somam sem perder
+// volume, a saída volta para a ENTRADA do segundo estágio (o laço passa por
+// três estágios, não dois) e o corte varre só de 696 a 2.077 Hz, com a curva
+// de carga do oscilador. Com três estágios no laço, a cópia sai mais forte no
+// grave, 1/(1 - f), que no agudo, 1/(1 + f): o som ganha corpo e os vales não
+// chegam a zerar.
 class Phaser : public AudioModule
 {
 public:
@@ -76,6 +85,8 @@ private:
         float previousOutput = 0.0f;
     };
     std::array<Stage, 4> m_stages{};
+
+    void processMeasured(std::vector<float>& buffer);
 
     SmoothedValue m_smoothedFeedback;
 };

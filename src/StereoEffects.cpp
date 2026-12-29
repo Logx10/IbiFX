@@ -24,6 +24,7 @@ StereoChorus::StereoChorus()
     m_parameters.emplace_back("depth", "Depth", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("width", "Width", 0.0f, 1.0f, 1.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: a cópia do CE-2
 
     // Os dois chorus internos entregam só o molhado; a mistura é daqui.
     m_left.setMix(1.0f);
@@ -64,10 +65,12 @@ void StereoChorus::reset()
 void StereoChorus::render(const float* inLeft, const float* inRight, float* outLeft, float* outRight,
                           std::size_t frames)
 {
+    const bool rack = m_parameters[4].value() >= 0.5f;
     for (Chorus* chorus : {&m_left, &m_right})
     {
         chorus->setRate(m_parameters[0].value());
         chorus->setDepth(m_parameters[1].value());
+        chorus->setVoice(rack ? 2 : 0);
     }
     m_mix.setTarget(m_parameters[2].value());
     m_width.setTarget(m_parameters[3].value());
@@ -87,8 +90,22 @@ void StereoChorus::render(const float* inLeft, const float* inRight, float* outL
         for (std::size_t i = 0; i < count; ++i)
         {
             const std::size_t n = start + i;
-            spread(inLeft[n], inRight[n], m_wetLeft[i], m_wetRight[i], m_mix.nextValue(), m_width.nextValue(),
-                   outLeft[n], outRight[n]);
+            const float mix = m_mix.nextValue();
+            const float width = m_width.nextValue();
+            if (rack)
+            {
+                const float dry = std::sqrt(1.0f - mix);
+                const float wet = std::sqrt(mix);
+                const float near = wet * 0.5f * (1.0f + width);
+                const float far = wet * 0.5f * (1.0f - width);
+                const float a = m_wetLeft[i], b = m_wetRight[i];
+                // No caminho mono, outLeft é o próprio inRight: lê antes de escrever.
+                const float dryRight = dry * inRight[n];
+                outLeft[n] = dry * inLeft[n] + a * near + b * far;
+                outRight[n] = dryRight + b * near + a * far;
+            }
+            else
+                spread(inLeft[n], inRight[n], m_wetLeft[i], m_wetRight[i], mix, width, outLeft[n], outRight[n]);
         }
         m_wetLeft.resize(chunk);
         m_wetRight.resize(chunk);

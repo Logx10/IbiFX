@@ -148,6 +148,8 @@ void testWideAndMonoSafe()
     std::cout << "canais separados, correlacao e soma mono\n";
     checkWide<StereoChorus>("chorus", {});
     checkWide<StereoChorus>("chorus so molhado", {{"mix", 1.0f}, {"depth", 1.0f}});
+    checkWide<StereoChorus>("chorus voz 1", {{"voice", 1.0f}});
+    checkWide<StereoChorus>("chorus voz 1 so molhado", {{"mix", 1.0f}, {"depth", 1.0f}, {"voice", 1.0f}});
     checkWide<PingPongDelay>("ping-pong", {});
     checkWide<PingPongDelay>("ping-pong so molhado", {{"mix", 1.0f}, {"feedback", 0.7f}});
     checkWide<StereoHall>("hall", {});
@@ -237,6 +239,7 @@ void testMonoPathMatchesStereo()
         check(worst < 1e-5f, std::string(label) + ": mono e a media de L e R");
     };
     checkAverage(prepared<StereoChorus>(), prepared<StereoChorus>(), "chorus");
+    checkAverage(prepared<StereoChorus>({{"voice", 1.0f}}), prepared<StereoChorus>({{"voice", 1.0f}}), "chorus voz 1");
     checkAverage(prepared<StereoHall>(), prepared<StereoHall>(), "hall");
 
     // No ping-pong os ecos não se sobrepõem: o mono soma os dois lados.
@@ -249,6 +252,45 @@ void testMonoPathMatchesStereo()
     for (std::size_t i = 0; i < input.size(); ++i)
         worst = std::max(worst, std::abs(single[i] - (left[i] + right[i] - input[i] * (1 - 0.35f))));
     check(worst < 1e-5f, "ping-pong: mono soma os ecos dos dois lados");
+}
+
+// Voz 1: uma cópia por lado, entre 8 e 16 ms, em sentidos opostos. O grave e o
+// volume ficam; a voz 0 cancela o lá grave.
+void testRackChorusVoice()
+{
+    std::cout << "chorus voz 1: atraso oposto, grave e volume\n";
+    auto wet = prepared<StereoChorus>({{"rate", 1.0f}, {"depth", 1.0f}, {"mix", 1.0f}, {"voice", 1.0f}});
+    const std::size_t spacing = 1200;
+    std::vector<float> left(spacing * 40, 0.0f);
+    for (std::size_t i = 0; i < left.size(); i += spacing) left[i] = 1.0f;
+    std::vector<float> right = left;
+    runStereo(wet, left, right);
+    double shortest = 1e9, longest = 0, worstSum = 0;
+    const auto delayMs = [&](const std::vector<float>& x, std::size_t start) {
+        const auto first = x.begin() + static_cast<std::ptrdiff_t>(start);
+        return double(std::max_element(first, first + static_cast<std::ptrdiff_t>(spacing)) - first) / kSampleRate * 1000.0;
+    };
+    for (std::size_t start = 0; start < left.size(); start += spacing)
+    {
+        const double l = delayMs(left, start), r = delayMs(right, start);
+        shortest = std::min({shortest, l, r});
+        longest = std::max({longest, l, r});
+        // O LFO anda um pouco entre as duas leituras: folga de 0,2 ms.
+        worstSum = std::max(worstSum, std::abs(l + r - 24.0));
+    }
+    check(shortest > 7.9 && shortest < 8.3 && longest > 15.7 && longest < 16.1, "a copia anda entre 8 e 16 ms");
+    check(worstSum < 0.2, "quando um lado cresce, o outro diminui");
+
+    const auto levelDb = [&](float voice, const std::vector<float>& input) {
+        auto chorus = prepared<StereoChorus>({{"rate", 1.0f}, {"voice", voice}});
+        std::vector<float> l = input, r = input;
+        runStereo(chorus, l, r);
+        return 10.0 * std::log10((energy(l, 4800) + energy(r, 4800)) / (2.0 * energy(input, 4800)));
+    };
+    std::vector<float> low(96000);
+    for (std::size_t i = 0; i < low.size(); ++i) low[i] = float(0.3 * std::sin(6.2832 * 110.0 * double(i) / kSampleRate));
+    check(levelDb(1.0f, low) > -2.0 && levelDb(0.0f, low) < -8.0, "o la grave passa na voz 1 e some na voz 0");
+    check(std::abs(levelDb(1.0f, noise(96000))) < 0.7, "o volume nao muda ao ligar");
 }
 
 void testPingPongAlternates()
@@ -406,6 +448,7 @@ int main()
     testWidthZeroIsMono();
     testMixZeroIsDry();
     testMonoPathMatchesStereo();
+    testRackChorusVoice();
     testPingPongAlternates();
     testResetSilences();
     testChainOpensStereo();

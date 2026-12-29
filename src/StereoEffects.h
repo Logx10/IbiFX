@@ -30,6 +30,11 @@
 // Chorus com o LFO do canal direito meia volta à frente: quando o atraso de
 // um lado cresce, o do outro diminui. Somados em mono, os dois desafinados
 // opostos se compensam e sobra um chorus suave, sem buraco.
+//
+// O parâmetro interno voice escolhe a cópia. Zero, o padrão, é a do CE-2, com
+// atraso curto, que tira corpo das cordas graves. Um é a de um rack digital:
+// 12 ms de atraso, e uma mistura que mantém o volume (seco e molhado pela raiz
+// da proporção).
 class StereoChorus : public AudioModule
 {
 public:
