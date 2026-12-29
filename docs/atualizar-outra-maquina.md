@@ -5,7 +5,19 @@ IbiFX que ainda não tem a revisão de 28 e 29/12/2026. A parte dos amps e das d
 já está na `main`. Modulação, wah, eco, oitava, Saturator, Bit Crusher e os reverbs Room,
 Hall e Stereo Hall, além dos ecos de rack e das caixas de fábrica novas, estão na branch `feat/pedais-restantes`, que contém tudo.
 
+**Ordem do trabalho no PC de casa:**
+
+1. Salvar num commit local o que só existe lá, incluindo o Studio no Windows (seção 1).
+2. Trazer a `feat/pedais-restantes` e juntar com esse trabalho (seção 2).
+3. Recompilar e rodar os testes (seção 3).
+4. Tocar com a guitarra, já no Studio do Windows (seção 5).
+5. PR para a `main`, versão estável e download (seção 7).
+6. Limpar as branches antigas do git, por último (seção 8).
+
 ## 1. Proteger o que só existe nessa máquina
+
+O IbiFX Studio já roda no Windows com a interface nova, mas esse código só existe no PC de
+casa. O `docs/studio.md` ainda diz que só o macOS foi validado: atualize junto com o envio.
 
 A cópia pode ter código que nunca foi para o git. Antes de qualquer coisa:
 
@@ -21,6 +33,9 @@ git branch -vv
   "limpar" a pasta.
 - Se houver trabalho local, combine com a pessoa um commit numa branch própria, sem
   enviar ao GitHub. O repositório é público: confira se não há chaves nem dados pessoais.
+  Nome sugerido: `feat/studio-windows`.
+- Mostre a lista antes do commit. Ferramentas pessoais que estiverem na pasta só entram se a
+  pessoa disser que podem ficar públicas.
 
 ## 2. Atualizar
 
@@ -46,6 +61,17 @@ git pull --ff-only
 Se o `--ff-only` recusar, há commits locais. Pare e mostre quais são, sem forçar.
 Para juntar o trabalho local, vá para a branch dele e faça o merge da versão
 atualizada. Resolva os conflitos com a pessoa.
+
+Com o trabalho salvo em `feat/studio-windows`:
+
+```sh
+git switch feat/studio-windows
+git merge origin/feat/pedais-restantes
+```
+
+Os conflitos mais prováveis são no `CMakeLists.txt`, em `apps/engine/` (as caixas de fábrica
+agora vêm de uma tabela em `RigAssembly.cpp`) e em `apps/web/src/`. Fique com os dois lados: o
+que faz o Studio rodar no Windows e as caixas novas.
 
 ## 3. Recompilar tudo
 
@@ -127,19 +153,51 @@ tire da cadeia e coloque de novo para ouvir a nova.
 
 A pessoa pretende divulgar o projeto em breve. A ordem combinada como sugestão:
 
-1. Teste com a guitarra (seção 5) e correções.
-2. PR de `feat/pedais-restantes` para a `main`. O merge publica o
-   [site](https://logx10.github.io/IbiFX/) e coloca o README novo na página do projeto.
-3. Versão nova para Windows. A 0.0.1, de 22/11/2026, não tem os amps e pedais revisados nem as
-   caixas novas. Suba a versão no `CMakeLists.txt`, gere o pacote e tire do README o aviso sobre
-   a versão antiga.
-4. Textos de divulgação, só depois disso.
+1. Juntar o Studio do Windows, testar com a guitarra (seção 5) e corrigir o que aparecer.
+2. PR para a `main`. O merge publica o [site](https://logx10.github.io/IbiFX/) e coloca o README
+   novo na página do projeto.
+3. Arte da Chime 2×12 e da Tweed 4×10, que ainda usam o desenho de outra caixa
+   ([Pendências dos amps](pendencias-amps.md#caixas-de-fábrica)).
+4. Versão estável. A 0.0.1, de 22/11/2026, não tem os amps e pedais revisados nem as caixas
+   novas. Suba a versão no `CMakeLists.txt` e tire do README o aviso sobre a versão antiga.
+5. Executáveis para download. A sugestão é distribuir o Studio, que tem a mesma tela do site:
+   - o workflow do GitHub e o `tools/package_windows.sh` hoje empacotam o `ibifx_desktop`, com a
+     interface antiga, e precisam passar a montar o Studio;
+   - falta o instalador do Windows e o `.dmg` do macOS;
+   - sem assinatura digital, o Windows mostra um aviso e o macOS bloqueia a abertura. Decidir com
+     a pessoa se vale pagar ou se a página explica como abrir.
+6. Landing page, que a pessoa vai fazer. Os botões apontam para os arquivos da página de versões
+   do GitHub. O link `releases/latest/download/<arquivo>` sempre baixa a versão mais nova, desde
+   que o nome do arquivo não mude. Incluir o botão para tocar no navegador.
+7. Textos de divulgação.
 
 Abrir PR, publicar versão e divulgar dependem de um pedido da pessoa.
 
 **Build web vermelha:** a de 29/12/2026 na `main` falhou porque o GitHub não tinha máquina macOS
 livre ("job was not acquired by Runner"), sem rodar nenhum teste. O site saiu normalmente. Nesse
 caso, basta rodar o job de novo.
+
+## 8. Limpar o git
+
+Só depois que tudo estiver na `main` e funcionando. Apagar branch no GitHub não tem botão de
+desfazer garantido: mostre a lista e espere a pessoa confirmar.
+
+```sh
+git fetch --prune
+git branch -r --merged origin/main
+```
+
+Em 29/12/2026, estas já estavam inteiras na `main` e podem sair: `Interface`, `amps`,
+`di-loop`, `ir`, `motor`, `pedais`, `performance`, `ui`, `feat/amp-sag-gain`,
+`feat/amp-tone-networks`, `feat/artificial-red-preset`, `feat/ironheart-complete`,
+`feat/ironheart-simple-panel`, `feat/nam-integration`, `feat/serie-03-3d` e
+`feat/serie-05-soundcraft`.
+
+- `feat/chorus` está inteira dentro da `feat/pedais-restantes`. As duas saem depois do merge.
+- Confira a lista de novo no dia: alguém pode ter enviado algo depois.
+- Nas cópias locais, use `git branch -d`, que recusa branch com commit fora da `main`. Não use
+  `-D`.
+- Não apague a `feat/studio-windows` nem arquivos fora do git antes de tudo estar na `main`.
 
 O histórico está em [Progresso](implementation-progress.md), e a arte que falta, em
 [Amps: pendências](pendencias-amps.md). As páginas de comparação e as medidas com o
