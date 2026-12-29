@@ -1025,3 +1025,14 @@ Validação: 79/79 no CTest, 97/97 testes Node, ASan+UBSan nos testes do equaliz
 - Números em [Revisão dos pedais](plano-revisao-pedais.md#saturator-bit-crusher-e-ring-modulator).
 
 Validação: 79/79 no CTest, 97/97 testes Node, ASan+UBSan nos testes dos efeitos harmônicos e do catálogo, e `tsc`. Os 18 presets do repositório saem idênticos, e a voz antiga dos dois pedais também. Falta a audição com guitarra.
+
+## 29/12/2026 · Reverbs Room, Hall e Stereo Hall
+
+- Motor novo `SpaceReverb`, estéreo, com reflexões iniciais e rede de 16 linhas. Room, Hall e Stereo Hall de fábrica passam a usá-lo.
+- A cauda perdeu o som metálico: a aspereza do espectro caiu de 12 a 15 dB para uns 6 dB, o valor da referência.
+- O Room agora tem cauda de sala, 1,6 s no ajuste de fábrica. Antes acabava em 0,2 s.
+- Presets salvos continuam no reverb antigo, com o mesmo som. Os de fábrica também.
+- Plate Reverb e Chapel Reverb já tinham cauda lisa. Ficaram como estavam.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#room-hall-e-stereo-hall).
+
+Validação: 80/80 no CTest, 97/97 testes Node, ASan+UBSan nos testes do motor novo, dos efeitos estéreo e do catálogo, e `tsc`. Os 18 presets do repositório e os 8 de fábrica gerados saem idênticos. Falta a audição com guitarra.

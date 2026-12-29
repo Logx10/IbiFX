@@ -8,9 +8,10 @@ Reverb::Reverb()
     // 0.5 dá uma cauda perceptível sem dominar o sinal seco — um ponto de
     // partida razoável, não "a sala certa". Não existe padrão universal
     // aqui, cada sala real soa diferente.
-    m_parameters.emplace_back("decay", "Decay", 0.0f, 0.98f, 0.5f);
+    m_parameters.emplace_back("decay", "Decay", 0.0f, kMaxDecay, 0.5f);
     m_parameters.emplace_back("damping", "Damping", 0.0f, 1.0f, 0.5f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 0.3f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 2.0f, 0.0f);  // ausente em presets antigos: os quatro combs
 }
 
 void Reverb::setDecay(float amount)
@@ -48,8 +49,19 @@ const char* Reverb::name() const
     return "Reverb";
 }
 
+SpaceReverb::Controls Reverb::spaceControls() const
+{
+    return {decay() / kMaxDecay, damping(), mix(), 1.0f};
+}
+
 void Reverb::prepare(double sampleRate, int /*blockSize*/)
 {
+    m_voice = static_cast<int>(std::lround(m_parameters[3].value()));
+    if (m_voice != 0)
+    {
+        m_space.prepare(m_voice == 1 ? SpaceReverb::Space::Room : SpaceReverb::Space::Hall, sampleRate, spaceControls());
+        return;
+    }
     const double rate = sampleRate > 0.0 ? sampleRate : 44100.0;
 
     // Os comprimentos de referência são para 44100 Hz. Rodando a 48000 Hz,
@@ -80,6 +92,11 @@ void Reverb::prepare(double sampleRate, int /*blockSize*/)
 
 void Reverb::reset()
 {
+    if (m_voice != 0)
+    {
+        m_space.reset(spaceControls());
+        return;
+    }
     for (Comb& comb : m_combs)
     {
         std::fill(comb.buffer.begin(), comb.buffer.end(), 0.0f);
@@ -143,8 +160,25 @@ float Reverb::processAllpass(Allpass& allpass, float input, float feedback)
     return output;
 }
 
+void Reverb::processStereo(std::vector<float>& left, std::vector<float>& right)
+{
+    if (m_voice != 0)
+    {
+        m_space.processStereo(spaceControls(), left, right);
+        return;
+    }
+    // Voz trocada sem prepare(): segue no mono de antes.
+    process(left);
+    std::copy(left.begin(), left.end(), right.begin());
+}
+
 void Reverb::process(std::vector<float>& buffer)
 {
+    if (m_voice != 0)
+    {
+        m_space.process(spaceControls(), buffer);
+        return;
+    }
     const float mixValue = m_parameters[2].value();
 
     for (float& sample : buffer)

@@ -1,7 +1,9 @@
-# Trazer a revisão de amps e pedais para outra máquina
+# Trazer a revisão de amps, pedais e reverbs para outra máquina
 
 Instruções para o Claude (ou outro assistente) que for atualizar uma cópia do
-IbiFX que ainda não tem a branch `feat/amp-sag-gain`. Escrito em 28/12/2026.
+IbiFX que ainda não tem a revisão de 28 e 29/12/2026. A parte dos amps e das distorções
+já está na `main`. Modulação, wah, eco, oitava, Saturator, Bit Crusher e os reverbs Room,
+Hall e Stereo Hall estão na branch `feat/pedais-restantes`, que contém tudo.
 
 ## 1. Proteger o que só existe nessa máquina
 
@@ -27,17 +29,17 @@ git fetch origin
 git log --oneline origin/main -5
 ```
 
-Se o PR já entrou na `main`:
+Para testar tudo, inclusive o que ainda não entrou na `main`:
 
 ```sh
-git switch main
+git switch feat/pedais-restantes
 git pull --ff-only
 ```
 
-Se ainda não entrou:
+Depois que a branch entrar na `main`:
 
 ```sh
-git switch feat/amp-sag-gain
+git switch main
 git pull --ff-only
 ```
 
@@ -64,7 +66,7 @@ npm run dev
 ```
 
 No Windows, veja as variações no [README](../README.md). A versão do Emscripten usada no
-CI está em `.github/workflows/build-web.yml`. No Mac de origem deram 79 testes no CTest e
+CI está em `.github/workflows/build-web.yml`. No Mac de origem deram 80 testes no CTest e
 97 no Node (com `IBIFX_NATIVE_ENGINE` definido; sem ele, alguns são pulados).
 
 ## 4. O que pode quebrar em código que conversa com o motor
@@ -83,6 +85,9 @@ Confira aqui qualquer ferramenta local que use ids, faixas ou presets.
   IbiFX não abre um preset salvo nesta.
 - **Noise Gate:** com `voice` = 1, `threshold` e `release` são posições do botão, não mais
   amplitude e segundos. Veja [Noise Gate](noise-gate.md).
+- **Room e Hall são estéreo** com `voice` diferente de 0: o que vem depois deles na cadeia
+  roda nos dois canais.
+- **Padrões novos:** Saturator (Drive 12), Bit Crusher (6 bits) e os três reverbs. Leia do catálogo.
 - **Parâmetros internos** (`voice`, `taper`, `load`): não aparecem no painel. Sem eles, vale
   o som antigo. Para o som novo, monte o pedal ou o amp pela receita do `GearLibrary`.
 
@@ -96,6 +101,10 @@ tire da cadeia e coloque de novo para ouvir a nova.
 2. Bakersfield Fuzz, que agora corta as notas fracas, e o Dist do Orange Turbo.
 3. Sag de 0 a 100% e Gain de ponta a ponta em cada amp.
 4. Os canais de cada amp.
+5. Room, Hall e Stereo Hall de fone: a cauda quando a guitarra para. Ela deve sumir lisa,
+   sem som metálico.
+6. Saturator: girar o Drive de ponta a ponta. O som satura e o volume quase não muda.
+7. Chrome Wah, Oitava Abaixo com acordes, Analog Echo e os pedais de modulação.
 
 O histórico está em [Progresso](implementation-progress.md), e a arte que falta, em
 [Amps: pendências](pendencias-amps.md). As páginas de comparação e as medidas com o

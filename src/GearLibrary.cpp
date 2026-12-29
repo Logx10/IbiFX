@@ -595,11 +595,17 @@ void addRack(std::vector<GearModel>& models)
 
     models.push_back(gear("rack.room", "Room Reverb", GearCategory::Rack, "Reverb",
         "Sala pequena: dá ar sem afastar a guitarra.",
-        {module("Reverb", {{"decay", 0.4f}, {"damping", 0.6f}, {"mix", 0.2f}})}));
+        {module("Reverb", {{"decay", 0.6f}, {"damping", 0.25f}, {"mix", 0.2f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Decay", 0, "decay", 0.0f, 0.98f),
+                              control("Damping", 0, "damping", 0.0f, 1.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     models.push_back(gear("rack.hall", "Hall Reverb", GearCategory::Rack, "Reverb",
         "Salão grande, cauda longa e brilhante.",
-        {module("Reverb", {{"decay", 0.85f}, {"damping", 0.3f}, {"mix", 0.35f}})}));
+        {module("Reverb", {{"decay", 0.65f}, {"damping", 0.25f}, {"mix", 0.25f}, {"voice", 2.0f}})}));
+    models.back().controls = {control("Decay", 0, "decay", 0.0f, 0.98f),
+                              control("Damping", 0, "damping", 0.0f, 1.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     // Efeitos estéreo (StereoEffects.h): abrem L e R diferentes. No fim da
     // cadeia, depois do gabinete, porque o que vem depois roda duas vezes.
@@ -617,7 +623,11 @@ void addRack(std::vector<GearModel>& models)
 
     models.push_back(gear("rack.stereo-hall", "Stereo Hall", GearCategory::Rack, "Reverb",
         "Salão grande com caudas diferentes em cada lado: abre o som sem afastar o centro.",
-        {module("StereoHall", {{"decay", 0.82f}, {"damping", 0.4f}, {"mix", 0.3f}, {"width", 1.0f}})}));
+        {module("StereoHall", {{"decay", 0.6f}, {"damping", 0.35f}, {"mix", 0.22f}, {"width", 1.0f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Decay", 0, "decay", 0.0f, 0.98f),
+                              control("Damping", 0, "damping", 0.0f, 1.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f),
+                              control("Width", 0, "width", 0.0f, 1.0f)};
 
     models.push_back(gear("rack.tape-finish", "Tape Finish", GearCategory::Rack, "Saturation",
         "Acabamento de fita: suaviza os picos, escurece o agudo e realça levemente o grave.",

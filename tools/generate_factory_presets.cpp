@@ -223,6 +223,8 @@ int main()
     set(numb, "rack.stereo-chorus", 0, "voice", 0.0f);  // afinado com a voz de antes
     set(numb, "rack.stereo-hall", 0, "decay", 0.80f);
     set(numb, "rack.stereo-hall", 0, "mix", 0.20f);
+    set(numb, "rack.stereo-hall", 0, "damping", 0.4f);
+    set(numb, "rack.stereo-hall", 0, "voice", 0.0f);  // afinado com a voz de antes
     eq(numb, "lowCut", 90.0f);
     eq(numb, "lowMidFreq", 400.0f);
     eq(numb, "lowMidGain", -2.0f);
@@ -255,6 +257,8 @@ int main()
     set(streets, "rack.ping-pong", 0, "mix", 0.15f);
     set(streets, "rack.stereo-hall", 0, "decay", 0.70f);
     set(streets, "rack.stereo-hall", 0, "mix", 0.14f);
+    set(streets, "rack.stereo-hall", 0, "damping", 0.4f);
+    set(streets, "rack.stereo-hall", 0, "voice", 0.0f);  // afinado com a voz de antes
     eq(streets, "lowCut", 110.0f);
     eq(streets, "lowMidFreq", 300.0f);
     eq(streets, "lowMidGain", -3.0f);
@@ -290,6 +294,8 @@ int main()
     set(brown, "amp.brit-plexi", 5, "sag", 0.56f);
     set(brown, "rack.room", 0, "decay", 0.55f);
     set(brown, "rack.room", 0, "mix", 0.15f);
+    set(brown, "rack.room", 0, "damping", 0.6f);
+    set(brown, "rack.room", 0, "voice", 0.0f);  // afinado com a voz de antes
     eq(brown, "lowCut", 85.0f);
     eq(brown, "lowMidFreq", 350.0f);
     eq(brown, "lowMidGain", -2.0f);
@@ -312,6 +318,9 @@ int main()
     set(puppets, "amp.modern-hi-gain", 3, "mid", 0.42f);
     set(puppets, "amp.modern-hi-gain", 3, "treble", 0.62f);
     set(puppets, "rack.room", 0, "mix", 0.05f);
+    set(puppets, "rack.room", 0, "decay", 0.4f);
+    set(puppets, "rack.room", 0, "damping", 0.6f);
+    set(puppets, "rack.room", 0, "voice", 0.0f);  // afinado com a voz de antes
     eq(puppets, "lowCut", 90.0f);
     eq(puppets, "lowGain", 1.5f);
     eq(puppets, "lowFreq", 110.0f);
@@ -345,6 +354,9 @@ int main()
     set(spirit, "amp.brit-200", 3, "mid", 0.50f);
     set(spirit, "amp.brit-200", 3, "treble", 0.55f);
     set(spirit, "rack.room", 0, "mix", 0.08f);
+    set(spirit, "rack.room", 0, "decay", 0.4f);
+    set(spirit, "rack.room", 0, "damping", 0.6f);
+    set(spirit, "rack.room", 0, "voice", 0.0f);  // afinado com a voz de antes
     eq(spirit, "lowCut", 80.0f);
     eq(spirit, "lowMidFreq", 500.0f);
     eq(spirit, "lowMidGain", -2.5f);
@@ -375,6 +387,9 @@ int main()
     set(sandman, "amp.brit-800", 3, "mid", 0.70f);
     set(sandman, "amp.brit-800", 3, "bass", 0.45f);
     set(sandman, "rack.room", 0, "mix", 0.06f);
+    set(sandman, "rack.room", 0, "decay", 0.4f);
+    set(sandman, "rack.room", 0, "damping", 0.6f);
+    set(sandman, "rack.room", 0, "voice", 0.0f);  // afinado com a voz de antes
     eq(sandman, "lowCut", 85.0f);
     eq(sandman, "lowMidFreq", 300.0f);
     eq(sandman, "lowMidGain", -3.0f);
@@ -405,6 +420,8 @@ int main()
     set(gravity, "stomp.spring-room", 0, "mix", 0.14f);
     set(gravity, "rack.hall", 0, "decay", 0.70f);
     set(gravity, "rack.hall", 0, "mix", 0.14f);
+    set(gravity, "rack.hall", 0, "damping", 0.3f);
+    set(gravity, "rack.hall", 0, "voice", 0.0f);  // afinado com a voz de antes
     eq(gravity, "lowCut", 90.0f);
     eq(gravity, "lowMidFreq", 220.0f);
     eq(gravity, "lowMidGain", -2.0f);

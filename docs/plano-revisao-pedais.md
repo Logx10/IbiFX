@@ -898,6 +898,25 @@ Falta a audição com guitarra.
 
 A saturação de fita da referência muda o volume em até 3 dB entre o mínimo e o máximo.
 
+### Room, Hall e Stereo Hall
+
+Os três racks ainda usavam o primeiro reverb do projeto, com quatro combs. Três defeitos apareceram na medição com um impulso:
+
+1. A cauda era metálica. O espectro dela varia de 12 a 15 dB em torno da média; numa sala de verdade, como em ruído puro, varia uns 6 dB.
+2. Nada soava nos primeiros 25 ms, e o Room acabava em 0,2 s.
+3. Room e Hall saíam iguais dos dois lados.
+
+O motor novo é o [`SpaceReverb`](../src/SpaceReverb.h): reflexões iniciais, difusão e uma rede de 16 linhas, em estéreo. A duração e o volume por faixa e a distribuição da energia no tempo seguem a sala e o salão da referência; os tempos das linhas e das reflexões são próprios. O Room usa `voice` = 1, o Hall `voice` = 2 e o Stereo Hall `voice` = 1. O Mix passa a ser de potência igual.
+
+| Impulso, só a cauda | Referência | Antes | Agora |
+| --- | ---: | ---: | ---: |
+| Hall, aspereza do espectro | 5,9 dB | 14,7 dB | 5,9 dB |
+| Room, aspereza do espectro | 6,9 dB | 11,9 dB | 6,6 dB |
+| Hall de fábrica, duração em 1 kHz | 4,3 s | 1,1 s | 4,0 s |
+| Room de fábrica, duração em 1 kHz | 2,2 s | 0,2 s | 1,6 s |
+
+Com a mesma duração da referência, a energia no tempo fica a até 1,5 dB dela e a duração por faixa a até 11%, entre 250 Hz e 4 kHz, nas três taxas testadas. O custo no motor nativo passa de 0,05% para 0,32% de um núcleo. Como os outros racks estéreo, Room e Hall abrem os dois canais: o que vem depois deles na cadeia roda duas vezes.
+
 ## Critério para concluir cada rodada
 
 - A medição mostra o efeito esperado dentro da faixa combinada para a revisão, e o A/B com nível ajustado confirma que a mudança ajuda no uso pretendido.

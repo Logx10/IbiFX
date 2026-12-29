@@ -83,7 +83,8 @@ private:
 
 // Reverb de sala grande com duas caudas: o canal direito usa combs e
 // allpasses 23 amostras mais longos (o stereospread do Freeverb), então as
-// reflexões dos dois lados não coincidem e o espaço se abre.
+// reflexões dos dois lados não coincidem e o espaço se abre. A voz 1 usa o
+// salão do SpaceReverb no lugar dos combs; a voz 0 é a dos presets salvos.
 class StereoHall : public AudioModule
 {
 public:
@@ -91,7 +92,7 @@ public:
 
     const char* name() const override;
     bool isStereo() const override { return true; }
-    double tailSilenceSeconds() const override { return 0.2; }
+    double tailSilenceSeconds() const override { return SpaceReverb::kSilenceSeconds; }
     void prepare(double sampleRate, int blockSize) override;
     void reset() override;
     void process(std::vector<float>& buffer) override;
@@ -99,6 +100,10 @@ public:
 
 private:
     void tick(float inLeft, float inRight, float& outLeft, float& outRight);
+    SpaceReverb::Controls spaceControls() const;
+
+    int m_voice = 0;
+    SpaceReverb m_space;
 
     Reverb m_left, m_right;
     SmoothedValue m_mix, m_width;

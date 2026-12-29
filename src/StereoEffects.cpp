@@ -231,6 +231,7 @@ StereoHall::StereoHall()
     m_parameters.emplace_back("damping", "Damping", 0.0f, 1.0f, 0.4f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 0.3f);
     m_parameters.emplace_back("width", "Width", 0.0f, 1.0f, 1.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: os combs
     m_right.setSpread(23);
 }
 
@@ -239,9 +240,20 @@ const char* StereoHall::name() const
     return "StereoHall";
 }
 
+SpaceReverb::Controls StereoHall::spaceControls() const
+{
+    return {m_parameters[0].value() / 0.98f, m_parameters[1].value(), m_parameters[2].value(), m_parameters[3].value()};
+}
+
 void StereoHall::prepare(double sampleRate, int blockSize)
 {
     AudioModule::prepare(sampleRate, blockSize);
+    m_voice = static_cast<int>(std::lround(m_parameters[4].value()));
+    if (m_voice != 0)
+    {
+        m_space.prepare(SpaceReverb::Space::Hall, sampleRate, spaceControls());
+        return;
+    }
     for (Reverb* reverb : {&m_left, &m_right})
     {
         reverb->setDecay(m_parameters[0].value());
@@ -254,6 +266,11 @@ void StereoHall::prepare(double sampleRate, int blockSize)
 
 void StereoHall::reset()
 {
+    if (m_voice != 0)
+    {
+        m_space.reset(spaceControls());
+        return;
+    }
     m_left.reset();
     m_right.reset();
     m_mix.snapTo(m_parameters[2].value());
@@ -272,6 +289,11 @@ void StereoHall::tick(float inLeft, float inRight, float& outLeft, float& outRig
 
 void StereoHall::processStereo(std::vector<float>& left, std::vector<float>& right)
 {
+    if (m_voice != 0)
+    {
+        m_space.processStereo(spaceControls(), left, right);
+        return;
+    }
     for (Reverb* reverb : {&m_left, &m_right})
     {
         reverb->setDecay(m_parameters[0].value());
@@ -285,6 +307,11 @@ void StereoHall::processStereo(std::vector<float>& left, std::vector<float>& rig
 
 void StereoHall::process(std::vector<float>& buffer)
 {
+    if (m_voice != 0)
+    {
+        m_space.process(spaceControls(), buffer);
+        return;
+    }
     for (Reverb* reverb : {&m_left, &m_right})
     {
         reverb->setDecay(m_parameters[0].value());

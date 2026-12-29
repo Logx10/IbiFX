@@ -185,6 +185,7 @@ add_library(ibifx_core STATIC
     src/ScreamerDrive.cpp
     src/ScreamerTone.cpp
     src/HallReverb.cpp
+    src/SpaceReverb.cpp
     src/SpringReverb.cpp
     src/RodentFilter.cpp
     src/RodentDrive.cpp

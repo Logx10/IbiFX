@@ -372,6 +372,12 @@ add_executable(test_plate_reverb
 target_compile_options(test_plate_reverb PRIVATE ${IBIFX_WARNINGS})
 target_link_libraries(test_plate_reverb PRIVATE ibifx_core)
 
+add_executable(test_space_reverb
+    test_space_reverb.cpp
+)
+target_compile_options(test_space_reverb PRIVATE ${IBIFX_WARNINGS})
+target_link_libraries(test_space_reverb PRIVATE ibifx_core)
+
 add_executable(test_harmonic_effects
     test_harmonic_effects.cpp
 )
@@ -606,6 +612,7 @@ add_test(NAME creative_effects COMMAND test_creative_effects)
 add_test(NAME channel_strip COMMAND test_channel_strip)
 add_test(NAME harmonic_effects COMMAND test_harmonic_effects)
 add_test(NAME plate_reverb COMMAND test_plate_reverb)
+add_test(NAME space_reverb COMMAND test_space_reverb)
 add_test(NAME fft COMMAND test_fft)
 add_test(NAME di_looper COMMAND test_di_looper)
 add_test(NAME parallel_routing COMMAND test_parallel_routing)

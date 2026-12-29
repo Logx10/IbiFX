@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "AudioModule.h"
+#include "SpaceReverb.h"
 
 // Reverb — simula o som de um espaço, não de um eco repetido.
 //
@@ -57,6 +58,13 @@
 // É o tamanho do desenho ORIGINAL de Schroeder (1962), antes do Freeverb
 // dobrar para estéreo denso. Metade do tamanho, mesma ideia, mais fácil de
 // acompanhar — e dá pra crescer depois se a densidade não for suficiente.
+//
+// AS VOZES
+// Quatro combs têm poucas ressonâncias: a cauda soa metálica. As vozes 1
+// (sala) e 2 (salão) trocam este desenho pelo SpaceReverb, estéreo, usado
+// pelo Room e pelo Hall novos. A voz 0, o padrão, é o som dos presets salvos,
+// do reverb do Ironheart e da voz antiga do Stereo Hall. A troca vale no
+// próximo prepare().
 class Reverb : public AudioModule
 {
 public:
@@ -79,11 +87,13 @@ public:
 
     const char* name() const override;
 
-    double tailSilenceSeconds() const override { return 0.2; }
+    bool isStereo() const override { return m_parameters[3].value() >= 0.5f; }
+    double tailSilenceSeconds() const override { return isStereo() ? SpaceReverb::kSilenceSeconds : 0.2; }
     void prepare(double sampleRate, int blockSize) override;
     void reset() override;
 
     void process(std::vector<float>& buffer) override;
+    void processStereo(std::vector<float>& left, std::vector<float>& right) override;
     // Saída somente molhada, para somadores paralelos de amplificadores.
     // Não aplica Mix; mantém o mesmo histórico usado por process().
     float processWetSample(float input) noexcept;
@@ -94,6 +104,11 @@ public:
     void setSpread(int samplesAt44100);
 
 private:
+    static constexpr float kMaxDecay = 0.98f;
+    SpaceReverb::Controls spaceControls() const;
+
+    int m_voice = 0;
+    SpaceReverb m_space;
     int m_spread = 0;
     static constexpr int kCombCount = 4;
     static constexpr int kAllpassCount = 2;

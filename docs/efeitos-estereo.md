@@ -7,7 +7,8 @@ o canal esquerdo diferente do direito, sem sumir quando alguém escuta em mono.
 |---|---|---|---|
 | Stereo Chorus (`rack.stereo-chorus`) | `StereoChorus` | Um chorus por lado, com os LFOs em oposição: quando um atraso cresce, o outro diminui. | Rate, Depth, Mix, Width |
 | Ping-Pong Delay (`rack.ping-pong`) | `PingPongDelay` | Ecos alternados: o primeiro à esquerda, o segundo à direita, e assim por diante. | Time, Feedback, Mix |
-| Stereo Hall (`rack.stereo-hall`) | `StereoHall` | Dois reverbs de sala com linhas 23 amostras mais longas no lado direito (o "spread" do Freeverb). | Decay, Damping, Mix, Width |
+| Stereo Hall (`rack.stereo-hall`) | `StereoHall` | Salão do `SpaceReverb`: reflexões e linhas diferentes em cada lado. Presets salvos antes usam os dois reverbs de combs, com linhas 23 amostras mais longas no lado direito. | Decay, Damping, Mix, Width |
+| Room e Hall (`rack.room`, `rack.hall`) | `Reverb`, vozes 1 e 2 | Sala e salão do `SpaceReverb`. Presets salvos antes continuam mono, na voz 0. | Decay, Damping, Mix |
 
 O código fica em `src/StereoEffects.h/.cpp`. A biblioteca mostra os três na
 aba Rack, com a etiqueta **L·R**.
