@@ -235,9 +235,9 @@ test('NAM inválido falha na preparação e a sessão seguinte continua funciona
   try { assert.ok(render(engine) > 0); } finally { core._ibifx_destroy(engine); }
 });
 
-test('Trails preserva a primeira repetição do Slapback no WASM e Smooth a remove', () => {
+test('Trails preserva a primeira repetição de um eco de 90 ms no WASM e Smooth a remove', () => {
   for (const mode of [0, 1, 2]) {
-    const engine = requireEngine([item('rack.slapback')]);
+    const engine = requireEngine([item('rack.digital-delay', 'eco', { '0:time': 0.09 })]);
     try {
       assert.equal(core._ibifx_set_bypass_policy(engine, 3, 8), 0);
       assert.equal(core._ibifx_set_bypass_policy(engine, mode, 31), 0);
@@ -429,7 +429,7 @@ test('pan, nível e mudo de cada caminho não vazam entre canais', () => {
 
 test('módulos depois do Merge têm estado próprio em cada canal', () => {
   const engine = requireEngine([item('route.split', 'a', { '0:pan': -1 }),
-    item('route.branch', 'b', { '0:pan': 1, '0:level': 0 }), item('route.merge', 'm'), item('rack.slapback')]);
+    item('route.branch', 'b', { '0:pan': 1, '0:level': 0 }), item('route.merge', 'm'), item('rack.digital-delay', 'eco', { '0:time': 0.09 })]);
   try {
     const { left, right } = renderStereo(engine, 40, (n) => n === 0 ? 0.2 : 0);
     // A primeira repetição de 90 ms está no frame 4.320, só em L.

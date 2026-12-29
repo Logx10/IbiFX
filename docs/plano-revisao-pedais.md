@@ -917,6 +917,22 @@ O motor novo é o [`SpaceReverb`](../src/SpaceReverb.h): reflexões iniciais, di
 
 Com a mesma duração da referência, a energia no tempo fica a até 1,5 dB dela e a duração por faixa a até 11%, entre 250 Hz e 4 kHz, nas três taxas testadas. O custo no motor nativo passa de 0,05% para 0,32% de um núcleo. Como os outros racks estéreo, Room e Hall abrem os dois canais: o que vem depois deles na cadeia roda duas vezes.
 
+### Slapback, Digital Delay e Long Echo
+
+Os três racks eram o mesmo eco com tempos diferentes: cópia exata e Mix linear, que baixava a guitarra ao ligar. Agora cada um tem a sua voz no módulo `Delay`:
+
+- Digital Delay, `voice` = 1: continua uma cópia exata, como na referência.
+- Slapback, `voice` = 2: eco de fita. Cada repetição perde grave e agudo, escurece a cada volta e oscila uns 7 cents.
+- Long Echo, `voice` = 3: um passa-baixas em 1830 Hz dentro da volta, o valor mais usado nos presets da referência. As repetições vão para trás do solo.
+
+Nas três, o Mix é de potência igual e girar o Time não estala mais: as vozes 1 e 3 cruzam do tempo antigo para o novo, e a fita desliza. O Mix de fábrica foi ajustado para o eco ficar no mesmo volume em relação à guitarra.
+
+| Medida | Referência | Antes | Agora |
+| --- | ---: | ---: | ---: |
+| Digital Delay, queda da guitarra com Mix em 20% | 0,4 dB | 1,9 dB | 0,4 dB |
+| Long Echo, corte em 4 kHz no segundo eco, contra 125 Hz | 25,8 dB | 0 dB | 25,7 dB |
+| Slapback, corte em 4 kHz no primeiro eco, contra 1 kHz | 9,2 dB | 0 dB | 9,0 dB |
+
 ## Critério para concluir cada rodada
 
 - A medição mostra o efeito esperado dentro da faixa combinada para a revisão, e o A/B com nível ajustado confirma que a mudança ajuda no uso pretendido.

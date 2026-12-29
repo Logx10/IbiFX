@@ -1196,6 +1196,7 @@ void testPedalVoicingIsOptInForSavedPresets()
                              Case{"stomp.orange-swirl", 0, "voice", 1.0f, -100.0}, Case{"stomp.silver-siren", 0, "voice", 1.0f, -100.0}, Case{"stomp.seven-band", 0, "voice", 1.0f, -100.0}, Case{"stomp.chrome-wah", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.analog-echo", 0, "voice", 1.0f, -100.0}, Case{"stomp.transpose", 0, "voice", 1.0f, -100.0}, Case{"stomp.octave-down", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.saturator", 0, "voice", 1.0f, -100.0}, Case{"stomp.bit-crusher", 0, "voice", 1.0f, -100.0},
+                             Case{"rack.slapback", 0, "voice", 2.0f, -100.0}, Case{"rack.digital-delay", 0, "voice", 1.0f, -100.0}, Case{"rack.long-echo", 0, "voice", 3.0f, -100.0},
                              Case{"rack.room", 0, "voice", 1.0f, -100.0}, Case{"rack.hall", 0, "voice", 2.0f, -100.0}, Case{"rack.stereo-hall", 0, "voice", 1.0f, -100.0},
                              Case{"rack.stereo-chorus", 0, "voice", 1.0f, -100.0}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.black-rodent", 1, "taper", 1.0f, -100.0}})

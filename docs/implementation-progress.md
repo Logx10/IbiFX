@@ -1036,3 +1036,12 @@ Validação: 79/79 no CTest, 97/97 testes Node, ASan+UBSan nos testes dos efeito
 - Números em [Revisão dos pedais](plano-revisao-pedais.md#room-hall-e-stereo-hall).
 
 Validação: 80/80 no CTest, 97/97 testes Node, ASan+UBSan nos testes do motor novo, dos efeitos estéreo e do catálogo, e `tsc`. Os 18 presets do repositório e os 8 de fábrica gerados saem idênticos. Falta a audição com guitarra.
+
+## 29/12/2026 · Ecos Slapback, Digital Delay e Long Echo
+
+- Os três racks tinham o mesmo som. O módulo `Delay` ganhou uma voz para cada: fita no Slapback, cópia exata no Digital Delay e repetições filtradas no Long Echo.
+- Ligar o eco quase não baixa mais a guitarra, e girar o Time não estala.
+- Presets salvos continuam no eco antigo, com o mesmo som. Os de fábrica também.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#slapback-digital-delay-e-long-echo).
+
+Validação: 80/80 no CTest, 97/97 testes Node, ASan+UBSan nos testes do delay e do catálogo, e `tsc`. Os 18 presets do repositório e os 8 de fábrica gerados saem idênticos. Falta a audição com guitarra.

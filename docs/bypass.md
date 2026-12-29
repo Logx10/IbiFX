@@ -17,8 +17,9 @@ O limite escolhido se aplica a cada nova cauda depois da rampa de entrada.
 Religar durante o decaimento reabre a entrada a partir do valor em curso.
 O tempo do eco continua avançando durante o bypass.
 
-Analog Echo, Slapback, Digital Delay e Long Echo usam Delay. Chapel Reverb,
-Spring Room, Room Reverb e Hall Reverb usam Reverb. O reverb interno de um
+Slapback, Digital Delay e Long Echo usam Delay, e o Analog Echo tem módulo
+próprio. Room Reverb e Hall Reverb usam Reverb; Chapel Reverb, Spring Room e
+Plate Reverb têm módulos próprios. O reverb interno de um
 amplificador faz parte da receita desse módulo e não tem cauda independente.
 O mute de uma via paralela continua imediato e limpa os ecos da via.
 

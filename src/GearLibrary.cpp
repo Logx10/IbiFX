@@ -582,16 +582,25 @@ void addAmps(std::vector<GearModel>& models)
 void addRack(std::vector<GearModel>& models)
 {
     models.push_back(gear("rack.slapback", "Slapback", GearCategory::Rack, "Delay",
-        "Uma repetição curta, estilo rockabilly.",
-        {module("Delay", {{"time", 0.09f}, {"feedback", 0.1f}, {"mix", 0.35f}})}));
+        "Uma repetição curta de fita, estilo rockabilly.",
+        {module("Delay", {{"time", 0.09f}, {"feedback", 0.1f}, {"mix", 0.3f}, {"voice", 2.0f}})}));
+    models.back().controls = {control("Time", 0, "time", 0.0f, 2.0f),
+                              control("Feedback", 0, "feedback", 0.0f, 0.95f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     models.push_back(gear("rack.digital-delay", "Digital Delay", GearCategory::Rack, "Delay",
         "Repetições limpas e definidas.",
-        {module("Delay", {{"time", 0.25f}, {"feedback", 0.3f}, {"mix", 0.25f}})}));
+        {module("Delay", {{"time", 0.25f}, {"feedback", 0.3f}, {"mix", 0.2f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Time", 0, "time", 0.0f, 2.0f),
+                              control("Feedback", 0, "feedback", 0.0f, 0.95f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     models.push_back(gear("rack.long-echo", "Long Echo", GearCategory::Rack, "Delay",
-        "Eco longo para solos, com muitas repetições.",
-        {module("Delay", {{"time", 0.45f}, {"feedback", 0.5f}, {"mix", 0.3f}})}));
+        "Eco longo para solos: cada repetição fica mais escura e abre espaço para a guitarra.",
+        {module("Delay", {{"time", 0.45f}, {"feedback", 0.5f}, {"mix", 0.25f}, {"voice", 3.0f}})}));
+    models.back().controls = {control("Time", 0, "time", 0.0f, 2.0f),
+                              control("Feedback", 0, "feedback", 0.0f, 0.95f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     models.push_back(gear("rack.room", "Room Reverb", GearCategory::Rack, "Reverb",
         "Sala pequena: dá ar sem afastar a guitarra.",

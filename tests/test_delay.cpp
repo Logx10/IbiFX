@@ -7,7 +7,13 @@
 //
 // A infra de verificação vive em test_helpers.h.
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <iostream>
+#include <limits>
+#include <numbers>
+#include <string>
 #include <vector>
 
 #include "Delay.h"
@@ -39,7 +45,8 @@ void testParameters()
 
     Delay delay;
 
-    check(delay.parameterCount() == 3, "tem 3 parametros");
+    check(delay.parameterCount() == 4, "tem 4 parametros");
+    check(delay.parameterAt(3).id() == "voice" && delay.parameterAt(3).value() == 0.0f, "a voz nasce na antiga");
     check(delay.parameterAt(0).id() == "time", "o primeiro e time");
     check(delay.parameterAt(1).id() == "feedback", "o segundo e feedback");
     check(delay.parameterAt(2).id() == "mix", "o terceiro e mix");
@@ -315,6 +322,178 @@ void testEmptyBufferDoesNotCrash()
     check(buffer.empty(), "buffer vazio continua vazio");
 }
 
+// As vozes 1 (digital), 2 (fita) e 3 (filtrada) dos racks. Os alvos por faixa
+// são ecos medidos numa referência com um clique, não a nossa saída.
+constexpr double kTwoPi = 2.0 * std::numbers::pi;
+
+Delay voiced(float voice, double rate, float time, float feedback, float mix)
+{
+    Delay delay;
+    delay.findParameter("voice")->setValue(voice);
+    delay.setTime(time);
+    delay.setFeedback(feedback);
+    delay.setMix(mix);
+    delay.prepare(rate, 128);
+    return delay;
+}
+
+std::vector<float> run(Delay& delay, std::vector<float> signal, std::size_t block = 128)
+{
+    for (std::size_t start = 0; start < signal.size(); start += block)
+    {
+        const auto a = signal.begin() + static_cast<std::ptrdiff_t>(start);
+        std::vector<float> part(a, signal.begin() + static_cast<std::ptrdiff_t>(std::min(signal.size(), start + block)));
+        delay.process(part);
+        std::copy(part.begin(), part.end(), a);
+    }
+    return signal;
+}
+
+// Módulo do espectro do trecho em volta do eco, em dB.
+double level(const std::vector<float>& x, double seconds, double hz, double rate)
+{
+    double re = 0.0, im = 0.0;
+    const auto from = static_cast<std::size_t>((seconds - 0.03) * rate), to = static_cast<std::size_t>((seconds + 0.19) * rate);
+    for (std::size_t i = from; i < std::min(to, x.size()); ++i)
+    {
+        re += x[i] * std::cos(kTwoPi * hz * double(i) / rate);
+        im += x[i] * std::sin(kTwoPi * hz * double(i) / rate);
+    }
+    return 10.0 * std::log10(re * re + im * im + 1e-20);
+}
+
+void testVoicesFollowTheReference()
+{
+    std::cout << "vozes digital, fita e filtrada\n";
+    for (const double rate : {44100.0, 48000.0, 96000.0})
+    {
+        const std::string at = " a " + std::to_string(static_cast<int>(rate)) + " Hz";
+        std::vector<float> click(static_cast<std::size_t>(1.3 * rate), 0.0f);
+        click[0] = 1.0f;
+        {
+            // Referência com Mix em 20 e 50: seco em -0,4 e -3,0 dB; eco em -10,2 e -3,0 dB.
+            for (const auto& [mix, dry, wet] : {std::array{0.2, -0.4, -10.2}, std::array{0.5, -3.0, -3.0}})
+            {
+                auto delay = voiced(1.0f, rate, 0.3f, 0.5f, static_cast<float>(mix));
+                const auto out = run(delay, click);
+                const auto echo = static_cast<std::size_t>(std::lround(0.3 * rate));
+                check(std::abs(20.0 * std::log10(out[0]) - dry) < 0.1 && std::abs(20.0 * std::log10(out[echo]) - wet) < 0.1
+                          && std::abs(out[2 * echo] - 0.5f * out[echo]) < 1e-6f && out[echo - 1] == 0.0f && out[echo + 1] == 0.0f,
+                      "digital: Mix de potencia igual e copia exata" + at);
+            }
+        }
+        const auto worst = [&](Delay& delay, const std::vector<double>& bands, const std::vector<std::vector<double>>& echoes) {
+            const auto out = run(delay, click);
+            double difference = 0.0;
+            for (std::size_t e = 0; e < echoes.size(); ++e)
+                for (std::size_t b = 0; b < bands.size(); ++b)
+                    difference = std::max(difference, std::abs(level(out, 0.3 * double(e + 1), bands[b], rate) - echoes[e][b]));
+            return difference;
+        };
+        {
+            // Rack digital com o filtro em 1830 Hz, Feedback 60 e Mix 50.
+            auto delay = voiced(3.0f, rate, 0.3f, 0.6f, 0.5f);
+            const double difference = worst(delay, {125.0, 500.0, 1000.0, 2000.0, 4000.0},
+                                            {{-3.0, -2.7, -2.0, -4.0, -16.1}, {-7.4, -6.8, -5.4, -9.3, -33.2}});
+            // A referência foi medida a 48 kHz; a 44,1 kHz o filtro cai um
+            // pouco antes perto de 4 kHz.
+            check(difference < 1.0, "filtrada: dois ecos a " + std::to_string(difference) + " dB da referencia" + at);
+        }
+        {
+            // Eco de fita, com o pico do primeiro eco em 0 dB.
+            auto delay = voiced(2.0f, rate, 0.3f, 0.0f, 1.0f);
+            const double difference = worst(delay, {125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0},
+                                            {{-12.4, -4.1, -0.6, 0.0, -2.0, -9.2}});
+            check(difference < 1.6, "fita: eco a " + std::to_string(difference) + " dB da referencia" + at);
+        }
+        {
+            // Cada volta da fita escurece: de 500 Hz a 4 kHz, 15 dB a mais por volta.
+            auto delay = voiced(2.0f, rate, 0.3f, 0.6f, 1.0f);
+            const auto out = run(delay, click);
+            const auto tilt = [&](double seconds) { return level(out, seconds, 500.0, rate) - level(out, seconds, 4000.0, rate); };
+            check(std::abs(tilt(0.6) - tilt(0.3) - 18.3) < 2.0, "fita: a segunda repeticao escurece como a medida" + at);
+        }
+        for (const float voice : {1.0f, 2.0f, 3.0f})
+        {
+            const std::string name = "voz " + std::to_string(static_cast<int>(voice)) + at;
+            std::vector<float> tone(static_cast<std::size_t>(0.6 * rate));
+            for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = 0.3f * static_cast<float>(std::sin(kTwoPi * 220.0 * double(i) / rate));
+            auto first = voiced(voice, rate, 0.11f, 0.5f, 0.4f), second = voiced(voice, rate, 0.11f, 0.5f, 0.4f);
+            const auto expected = run(first, tone);
+            check(expected == run(second, tone, 37), name + ": o tamanho do bloco nao muda o som");
+            first.reset();
+            check(run(first, tone) == expected, name + ": reset apaga o eco");
+            auto dry = voiced(voice, rate, 0.11f, 0.9f, 0.0f);
+            check(run(dry, tone) == tone, name + ": Mix 0 e o seco, amostra por amostra");
+        }
+    }
+}
+
+// Girar o Time durante o som não pode estalar, e Feedback no máximo não pode
+// crescer sem fim.
+void testVoicesStaySmoothAndStable()
+{
+    std::cout << "vozes: Time girando e Feedback no maximo\n";
+    constexpr double rate = 48000.0;
+    // Um estalo é uma quina: aparece na segunda diferença entre amostras. A
+    // inclinação sozinha não serve, porque a fita sobe a afinação ao deslizar.
+    const auto sharpest = [&](float voice) {
+        auto delay = voiced(voice, rate, 0.25f, 0.3f, 0.5f);
+        float worst = 0.0f, last = 0.0f, before = 0.0f;
+        for (int block = 0; block < 1500; ++block)
+        {
+            if (block > 300 && block % 60 == 0) delay.setTime(block % 120 == 0 ? 0.25f : 0.4137f);
+            std::vector<float> signal(128);
+            for (std::size_t i = 0; i < signal.size(); ++i)
+                signal[i] = 0.3f * static_cast<float>(std::sin(kTwoPi * 330.0 * (block * 128.0 + double(i)) / rate));
+            delay.process(signal);
+            for (const float x : signal)
+            {
+                if (block > 100) worst = std::max(worst, std::abs(x - 2.0f * last + before));
+                before = last;
+                last = x;
+            }
+        }
+        return worst;
+    };
+    // Uma senoide de 330 Hz não passa de 0,001; a de 742 Hz, que a fita
+    // produz em duas voltas de deslize, não passa de 0,003.
+    check(sharpest(0.0f) > 3.0f * 0.004f, "a voz antiga estala ao girar o Time (" + std::to_string(sharpest(0.0f)) + ")");
+    for (const float voice : {1.0f, 2.0f, 3.0f})
+    {
+        const float corner = sharpest(voice);
+        check(corner < 0.004f, "voz " + std::to_string(static_cast<int>(voice)) + ": Time girando nao estala (" + std::to_string(corner) + ")");
+        // Trinta segundos depois de um ruído, o eco no máximo já caiu.
+        auto delay = voiced(voice, rate, 0.05f, 0.95f, 1.0f);
+        std::vector<float> signal(static_cast<std::size_t>(30.0 * rate), 0.0f);
+        unsigned random = 5;
+        for (std::size_t i = 0; i < 48000; ++i)
+        {
+            random = random * 1664525u + 1013904223u;
+            signal[i] = 0.4f * (static_cast<float>(random >> 8) / 8388608.0f - 1.0f);
+        }
+        signal[7] = std::numeric_limits<float>::quiet_NaN();
+        signal[9] = std::numeric_limits<float>::infinity();
+        const auto out = run(delay, signal, 512);
+        float peak = 0.0f, end = 0.0f;
+        for (std::size_t i = 0; i < out.size(); ++i)
+        {
+            peak = std::isfinite(out[i]) ? std::max(peak, std::abs(out[i])) : 1e9f;
+            if (i > out.size() - 48000) end = std::max(end, std::abs(out[i]));
+        }
+        check(peak < 8.0f && end < 0.01f, "voz " + std::to_string(static_cast<int>(voice)) + ": Feedback no maximo morre (pico "
+                                              + std::to_string(peak) + ", fim " + std::to_string(end) + ")");
+        // Tempo nos extremos: sem estouro de índice.
+        for (const float time : {0.0f, 2.0f})
+        {
+            auto edge = voiced(voice, rate, time, 0.5f, 0.5f);
+            const auto short_ = run(edge, std::vector<float>(120000, 0.1f));
+            check(std::all_of(short_.begin(), short_.end(), [](float x) { return std::isfinite(x) && std::abs(x) < 1.0f; }),
+                  "voz " + std::to_string(static_cast<int>(voice)) + ": Time em " + std::to_string(time) + " s fica finito");
+        }
+    }
+}
+
 int main()
 {
     std::cout << "\n=== testes do Delay ===\n\n";
@@ -327,6 +506,8 @@ int main()
     testImpulseReappearsAfterDelay();
     testZeroFeedbackGivesSingleRepeat();
     testFeedbackProducesDecayingEchoes();
+    testVoicesFollowTheReference();
+    testVoicesStaySmoothAndStable();
     testStateSurvivesAcrossBlocks();
     testWorksWithVaryingBlockSizes();
     testResetSilencesPendingEcho();

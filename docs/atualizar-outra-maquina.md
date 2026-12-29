@@ -3,7 +3,7 @@
 Instruções para o Claude (ou outro assistente) que for atualizar uma cópia do
 IbiFX que ainda não tem a revisão de 28 e 29/12/2026. A parte dos amps e das distorções
 já está na `main`. Modulação, wah, eco, oitava, Saturator, Bit Crusher e os reverbs Room,
-Hall e Stereo Hall estão na branch `feat/pedais-restantes`, que contém tudo.
+Hall e Stereo Hall, além dos ecos de rack, estão na branch `feat/pedais-restantes`, que contém tudo.
 
 ## 1. Proteger o que só existe nessa máquina
 
@@ -104,7 +104,8 @@ tire da cadeia e coloque de novo para ouvir a nova.
 5. Room, Hall e Stereo Hall de fone: a cauda quando a guitarra para. Ela deve sumir lisa,
    sem som metálico.
 6. Saturator: girar o Drive de ponta a ponta. O som satura e o volume quase não muda.
-7. Chrome Wah, Oitava Abaixo com acordes, Analog Echo e os pedais de modulação.
+7. Slapback, Digital Delay e Long Echo: agora cada um tem um som. Girar o Time tocando.
+8. Chrome Wah, Oitava Abaixo com acordes, Analog Echo e os pedais de modulação.
 
 O histórico está em [Progresso](implementation-progress.md), e a arte que falta, em
 [Amps: pendências](pendencias-amps.md). As páginas de comparação e as medidas com o

@@ -217,6 +217,7 @@ int main()
     set(numb, "rack.digital-delay", 0, "time", 0.48f);
     set(numb, "rack.digital-delay", 0, "feedback", 0.42f);
     set(numb, "rack.digital-delay", 0, "mix", 0.24f);
+    set(numb, "rack.digital-delay", 0, "voice", 0.0f);  // afinado com a voz de antes
     set(numb, "rack.stereo-chorus", 0, "rate", 0.35f);
     set(numb, "rack.stereo-chorus", 0, "depth", 0.30f);
     set(numb, "rack.stereo-chorus", 0, "mix", 0.18f);
@@ -252,6 +253,7 @@ int main()
     set(streets, "rack.digital-delay", 0, "time", 0.36f);
     set(streets, "rack.digital-delay", 0, "feedback", 0.38f);
     set(streets, "rack.digital-delay", 0, "mix", 0.38f);
+    set(streets, "rack.digital-delay", 0, "voice", 0.0f);  // afinado com a voz de antes
     set(streets, "rack.ping-pong", 0, "time", 0.48f);
     set(streets, "rack.ping-pong", 0, "feedback", 0.25f);
     set(streets, "rack.ping-pong", 0, "mix", 0.15f);

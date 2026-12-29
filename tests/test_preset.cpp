@@ -87,7 +87,7 @@ void testCaptureReadsChainState()
     check(p.modules[1].bypassed, "modulo 1 esta em bypass");
 
     check(p.modules[2].type == "Delay", "modulo 2 e Delay");
-    check(p.modules[2].parameters.size() == 3, "Delay tem 3 parametros");
+    check(p.modules[2].parameters.size() == 4, "Delay tem 4 parametros, com a voz");
 }
 
 // apply() reconstrói a cadeia inteira a partir do preset — tipo, ordem,
