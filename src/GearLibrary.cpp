@@ -165,9 +165,10 @@ void addStomps(std::vector<GearModel>& models)
     // unitário para manter a definição da palhetada.
     models.push_back(gear("stomp.iron-clamp", "Iron Clamp", GearCategory::Stomp, "Dynamics",
         "Compressor de metal: ataque rápido e ratio alto para riffs tight, com Blend para manter a palhetada.",
-        {module("IronClamp", {{"sensitivity", IronClamp::kDefaultSensitivity},
+        {module("IronClamp", {{"sensitivity", IronClamp::kWideSensitivity},
                               {"blend", IronClamp::kDefaultBlend},
-                              {"output", IronClamp::kDefaultOutput}})}));
+                              {"output", IronClamp::kDefaultOutput},
+                              {"taper", 1.0f}})}));
     models.back().controls = {control("Sensitivity", 0, "sensitivity", 0.0f, 1.0f),
                               control("Blend", 0, "blend", 0.0f, 1.0f),
                               control("Output", 0, "output", 0.0f, 1.0f)};
@@ -628,7 +629,9 @@ void addRack(std::vector<GearModel>& models)
 
     models.push_back(gear("rack.ping-pong", "Ping-Pong Delay", GearCategory::Rack, "Delay",
         "Ecos que alternam entre a esquerda e a direita.",
-        {module("PingPongDelay", {{"time", 0.32f}, {"feedback", 0.45f}, {"mix", 0.35f}})}));
+        {module("PingPongDelay", {{"time", 0.32f}, {"feedback", 0.45f}, {"mix", 0.31f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Time", 0, "time", 0.02f, 1.0f), control("Feedback", 0, "feedback", 0.0f, 0.9f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     models.push_back(gear("rack.stereo-hall", "Stereo Hall", GearCategory::Rack, "Reverb",
         "Salão grande com caudas diferentes em cada lado: abre o som sem afastar o centro.",
@@ -650,7 +653,7 @@ void addRack(std::vector<GearModel>& models)
     // maximizador que fecha a cadeia com teto de pico.
     models.push_back(gear("rack.studio-compressor", "Studio Compressor", GearCategory::Rack, "Dynamics",
         "Compressor de mixagem com detecção estéreo ligada: segura a dinâmica sem mexer na imagem. Mix faz compressão paralela.",
-        {module("StudioCompressor")}));
+        {module("StudioCompressor", {{"makeup", 1.5f}})}));  // devolve o que o Threshold de fábrica tira
 
     models.push_back(gear("rack.maximizer", "Maximizer", GearCategory::Rack, "Dynamics",
         "Limitador de masterização com antecipação: deixa o som mais alto e cheio sem passar do teto.",
@@ -668,7 +671,7 @@ void addRack(std::vector<GearModel>& models)
 
     models.push_back(gear("rack.frequency-shifter", "Frequency Shifter", GearCategory::Rack, "Pitch",
         "Desloca todas as frequências pelo mesmo número de Hz: de um batimento lento a sons metálicos.",
-        {module("FrequencyShifter", {{"frequency", 3.0f}, {"mode", 3.0f}, {"mix", 0.5f}})}));
+        {module("FrequencyShifter", {{"frequency", 3.0f}, {"mode", 3.0f}, {"mix", 0.5f}, {"voice", 1.0f}})}));
 
     models.push_back(gear("rack.channel-strip", "Channel Strip", GearCategory::Rack, "Mixing",
         "Canal de mesa de som num módulo só: gate, compressor, EQ de quatro bandas e volume.",
@@ -766,6 +769,8 @@ void nameChoices(std::vector<GearModel>& models)
                 return c.parameterId == "trigger" || c.parameterId == "retrigger" || c.parameterId == "threshold"
                     || c.parameterId == "attack" || c.parameterId == "release";
             });
+        if (model.id == "rack.frequency-shifter")
+            std::erase_if(model.controls, [](const GearControl& c) { return c.parameterId == "voice"; });
         for (const auto& [id, parameter, names] : choices)
             if (model.id == id)
                 for (GearControl& c : model.controls)

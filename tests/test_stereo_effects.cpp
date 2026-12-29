@@ -252,6 +252,17 @@ void testMonoPathMatchesStereo()
     for (std::size_t i = 0; i < input.size(); ++i)
         worst = std::max(worst, std::abs(single[i] - (left[i] + right[i] - input[i] * (1 - 0.35f))));
     check(worst < 1e-5f, "ping-pong: mono soma os ecos dos dois lados");
+
+    auto stereoVoice = prepared<PingPongDelay>({{"voice", 1.0f}});
+    auto monoVoice = prepared<PingPongDelay>({{"voice", 1.0f}});
+    left = right = single = input;
+    runStereo(stereoVoice, left, right);
+    runMono(monoVoice, single);
+    worst = 0;
+    const float dry = std::cos(0.5f * 3.14159265f * 0.35f);
+    for (std::size_t i = 0; i < input.size(); ++i)
+        worst = std::max(worst, std::abs(single[i] - (left[i] + right[i] - input[i] * dry)));
+    check(worst < 1e-5f, "ping-pong voz 1: mono soma os ecos dos dois lados");
 }
 
 // Voz 1: uma cópia por lado, entre 8 e 16 ms, em sentidos opostos. O grave e o
@@ -310,6 +321,68 @@ void testPingPongAlternates()
     for (std::size_t i = 1; i < left.size(); ++i)
         if (i % t != 0) stray = std::max({stray, std::abs(left[i]), std::abs(right[i])});
     check(stray == 0.0f, "nenhum som fora dos ecos");
+}
+
+// Voz 1: Mix de potência igual, como no eco alternado da referência, e Time que
+// cruza em vez de saltar.
+void testPingPongVoice()
+{
+    std::cout << "ping-pong voz 1: niveis medidos na referencia e Time sem estalo\n";
+    struct Level { float mix; double dryDb, echoDb; };
+    for (const double rate : {44100.0, 48000.0, 96000.0})
+        for (const Level& level : {Level{0.2f, -0.4, -10.2}, Level{0.5f, -3.0, -3.0}})
+        {
+            PingPongDelay delay;
+            for (const auto& [id, value] : {std::pair{"time", 0.3f}, {"feedback", 0.5f}, {"mix", level.mix}, {"voice", 1.0f}})
+                delay.findParameter(id)->setValue(value);
+            delay.prepare(rate, kBlock);
+            const auto t = static_cast<std::size_t>(std::lround(0.3 * rate));
+            std::vector<float> left(4 * t, 0.0f), right(4 * t, 0.0f);
+            left[0] = right[0] = 1.0f;
+            runStereo(delay, left, right);
+            const auto db = [](float x) { return 20.0 * std::log10(std::abs(x) + 1e-9); };
+            check(std::abs(db(left[0]) - level.dryDb) < 0.15 && left[0] == right[0], "guitarra no nivel medido");
+            check(std::abs(db(left[t]) - level.echoDb) < 0.15 && right[t] == 0.0f, "primeiro eco a esquerda, no nivel medido");
+            check(std::abs(db(right[2 * t]) - level.echoDb + 6.02) < 0.15 && left[2 * t] == 0.0f, "segundo eco a direita");
+        }
+
+    // Um estalo é uma quina: aparece na segunda diferença entre amostras.
+    const auto sharpest = [](float voice) {
+        auto delay = prepared<PingPongDelay>({{"time", 0.25f}, {"feedback", 0.3f}, {"mix", 0.5f}, {"voice", voice}});
+        float worst = 0.0f, last = 0.0f, before = 0.0f;
+        for (int block = 0; block < 1500; ++block)
+        {
+            if (block > 600 && block % 60 == 0) delay.findParameter("time")->setValue(block % 120 == 0 ? 0.25f : 0.4137f);
+            std::vector<float> left(kBlock), right;
+            for (std::size_t i = 0; i < left.size(); ++i)
+                left[i] = 0.3f * static_cast<float>(std::sin(6.283185307 * 330.0 * (block * double(kBlock) + double(i)) / kSampleRate));
+            right = left;
+            delay.processStereo(left, right);
+            for (const float x : left)
+            {
+                if (block > 500) worst = std::max(worst, std::abs(x - 2.0f * last + before));
+                before = last;
+                last = x;
+            }
+        }
+        return worst;
+    };
+    check(sharpest(0.0f) > 0.012f, "a voz antiga estala ao girar o Time");
+    check(sharpest(1.0f) < 0.002f, "a voz 1 nao estala");
+
+    // O tamanho do bloco e um reset não mudam a saída.
+    const std::vector<float> input = noise(48000);
+    auto whole = prepared<PingPongDelay>({{"voice", 1.0f}});
+    std::vector<float> l = input, r = input;
+    whole.processStereo(l, r);
+    auto cut = prepared<PingPongDelay>({{"voice", 1.0f}});
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        std::vector<float> a = input, b = input;
+        runStereo(cut, a, b);
+        check(a == l && b == r, pass == 0 ? "mesmo som em qualquer bloco" : "reset volta ao inicio");
+        cut.reset();
+    }
 }
 
 void testResetSilences()
@@ -450,6 +523,7 @@ int main()
     testMonoPathMatchesStereo();
     testRackChorusVoice();
     testPingPongAlternates();
+    testPingPongVoice();
     testResetSilences();
     testChainOpensStereo();
     testBypassedEffectKeepsDry();

@@ -933,6 +933,37 @@ Nas três, o Mix é de potência igual e girar o Time não estala mais: as vozes
 | Long Echo, corte em 4 kHz no segundo eco, contra 125 Hz | 25,8 dB | 0 dB | 25,7 dB |
 | Slapback, corte em 4 kHz no primeiro eco, contra 1 kHz | 9,2 dB | 0 dB | 9,0 dB |
 
+## Ping-Pong, compressores, racks e EQs
+
+Última parte da lista. Comparação com a referência quando ela tem um equivalente, e com o que o botão promete quando não tem.
+
+**Mudou:**
+
+- Ping-Pong Delay, `voice` = 1: Mix de potência igual e Time que cruza em 30 ms, como os outros ecos. O Mix de fábrica foi de 0,35 para 0,31, para o eco ficar no mesmo volume em relação à guitarra.
+- Frequency Shifter, `voice` = 1: Mix de potência igual. O linear do projeto de origem baixava o som em 3 dB no ajuste de fábrica.
+- Iron Clamp, `taper` = 1: o Sensitivity move o limiar de −8 a −44 dBFS. Antes ia de −28 a −44, abaixo de qualquer nota tocada, e girar o botão não mudava nada. O som de fábrica é o mesmo, agora em 0,78.
+- Studio Compressor: Makeup de fábrica em 1,5 dB. Sem ele, ligar o rack baixava a guitarra em 1,3 dB.
+
+| Medida | Referência | Antes | Agora |
+| --- | ---: | ---: | ---: |
+| Ping-Pong, queda da guitarra com Mix em 20% | 0,4 dB | 1,9 dB | 0,4 dB |
+| Ping-Pong, queda da guitarra com Mix em 50% | 3,0 dB | 6,0 dB | 3,0 dB |
+| Frequency Shifter de fábrica, volume ao ligar | — | −2,9 dB | +0,1 dB |
+
+Diferença entre os trechos fortes e fracos de uma frase de guitarra (11,6 dB sem pedal) conforme o Sensitivity do Iron Clamp, no Blend de fábrica:
+
+| Sensitivity | 0 | 0,2 | 0,3 | 0,4 | 0,5 | 1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Antes | 5,6 dB | 5,6 dB | 5,6 dB | 5,6 dB | 5,6 dB | 5,6 dB |
+| Agora | 11,6 dB | 10,5 dB | 8,7 dB | 6,7 dB | 5,7 dB | 5,6 dB |
+
+**Conferido e sem mudança:**
+
+- Auto Pan: a mesma lei da referência, com potência constante e até 3 dB a menos em mono.
+- Tape Finish: volume estável e distorção parecida com a do rack de fita da referência.
+- Channel Strip, Maximizer e Output Limiter: fazem o que o botão diz. De fábrica quase não mexem no som, porque são peças de fim de cadeia.
+- Studio EQ, 3-Band Tone Stack, High Pass e o EQ do Channel Strip: ganho e frequência medidos batem com o painel.
+
 ## Critério para concluir cada rodada
 
 - A medição mostra o efeito esperado dentro da faixa combinada para a revisão, e o A/B com nível ajustado confirma que a mudança ajuda no uso pretendido.

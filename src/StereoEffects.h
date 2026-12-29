@@ -58,6 +58,11 @@ private:
 // Delay pingue-pongue: o primeiro eco sai à esquerda, o segundo à direita,
 // e assim por diante, cada volta multiplicada pelo feedback. Em mono, os ecos
 // se intercalam numa linha só, nenhum some.
+//
+// A voz 0 é a dos presets salvos: Mix linear, que baixa a guitarra ao ligar, e
+// Time que salta. A voz 1 usa o Mix de potência igual e cruza do tempo antigo
+// para o novo em 30 ms, como os outros ecos (ver Delay.h). A troca de voz vale
+// no próximo prepare().
 class PingPongDelay : public AudioModule
 {
 public:
@@ -72,13 +77,17 @@ public:
     void processStereo(std::vector<float>& left, std::vector<float>& right) override;
 
 private:
+    void updateTargets();
     void tick(float inLeft, float inRight, float& outLeft, float& outRight);
 
     double m_sampleRate = 48000.0;
     std::vector<float> m_left, m_right;
     std::size_t m_write = 0;
-    std::size_t m_delay = 1;
+    std::size_t m_delay = 1, m_next = 1, m_wanted = 1;
     SmoothedValue m_feedback, m_mix;
+    bool m_equalPower = false;
+    int m_fadeLength = 1, m_fadeLeft = 0;
+    float m_appliedMix = -1.0f, m_dryGain = 1.0f, m_wetGain = 0.0f;
 };
 
 // Reverb de sala grande com duas caudas: o canal direito usa combs e

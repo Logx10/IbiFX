@@ -112,6 +112,7 @@ void master(Preset& preset, const Bus& bus)
     set(preset, "rack.studio-compressor", 0, "attack", bus.attack);
     set(preset, "rack.studio-compressor", 0, "release", bus.release);
     set(preset, "rack.studio-compressor", 0, "mix", bus.mix);
+    set(preset, "rack.studio-compressor", 0, "makeup", 0.0f);  // afinado sem ele
     set(preset, "rack.maximizer", 0, "threshold", -bus.drive);
     set(preset, "rack.maximizer", 0, "ceiling", -1.0f);
 }
@@ -257,6 +258,7 @@ int main()
     set(streets, "rack.ping-pong", 0, "time", 0.48f);
     set(streets, "rack.ping-pong", 0, "feedback", 0.25f);
     set(streets, "rack.ping-pong", 0, "mix", 0.15f);
+    set(streets, "rack.ping-pong", 0, "voice", 0.0f);  // afinado com a voz de antes
     set(streets, "rack.stereo-hall", 0, "decay", 0.70f);
     set(streets, "rack.stereo-hall", 0, "mix", 0.14f);
     set(streets, "rack.stereo-hall", 0, "damping", 0.4f);

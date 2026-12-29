@@ -12,7 +12,7 @@ constexpr double kQuadratureLowHz = 20.0;
 // Nível, relativo à entrada, em que a cauda da rede é dada por encerrada (−80 dB).
 constexpr double kTailFloor = 1.0e-4;
 
-enum Param : std::size_t { Frequency, Mode, Feedback, Mix };
+enum Param : std::size_t { Frequency, Mode, Feedback, Mix, Voice };
 enum ModeChoice : int { Up, Down, Both, Stereo };
 
 // Média aritmético-geométrica de a e b (positivos).
@@ -65,6 +65,7 @@ FrequencyShifter::FrequencyShifter()
     m_parameters.emplace_back("mode", "Mode", 0.0f, 3.0f, 0.0f);
     m_parameters.emplace_back("feedback", "Feedback", 0.0f, 0.7f, 0.0f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 1.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o Mix linear
     design();
     reset();
 }
@@ -145,6 +146,7 @@ void FrequencyShifter::prepare(double sampleRate, int blockSize)
     m_feedback.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[Feedback].value());
     m_mix.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[Mix].value());
     for (SmoothedValue& side : m_side) side.prepare(m_sampleRate, kDefaultRampSeconds, 1.0f);
+    m_equalPower = m_parameters[Voice].value() >= 0.5f;
     reset();
 }
 
@@ -152,6 +154,7 @@ void FrequencyShifter::reset()
 {
     m_channels.fill(Channel{});
     m_phase = 0.0;
+    m_appliedMix = -1.0f;
     m_frequency.snapTo(m_parameters[Frequency].value());
     m_feedback.snapTo(m_parameters[Feedback].value());
     m_mix.snapTo(m_parameters[Mix].value());
@@ -181,6 +184,13 @@ void FrequencyShifter::run(float* left, float* right, std::size_t frames)
         m_phase -= std::floor(m_phase);
         const double fb = m_feedback.nextValue();
         const float mix = m_mix.nextValue();
+        if (mix != m_appliedMix)
+        {
+            m_appliedMix = mix;
+            const double turn = 0.25 * kTwoPi * mix;
+            m_dryGain = !m_equalPower ? 1.0f - mix : mix >= 1.0f ? 0.0f : static_cast<float>(std::cos(turn));
+            m_wetGain = m_equalPower ? static_cast<float>(std::sin(turn)) : mix;
+        }
         for (int c = 0; c < channels; ++c)
         {
             Channel& state = m_channels[static_cast<std::size_t>(c)];
@@ -194,7 +204,7 @@ void FrequencyShifter::run(float* left, float* right, std::size_t frames)
             state.delayed = input;
             const double side = m_side[static_cast<std::size_t>(c)].nextValue();
             state.last = flush(i * cosine - side * q * sine);
-            sample = dry * (1.0f - mix) + static_cast<float>(state.last) * mix;
+            sample = dry * m_dryGain + static_cast<float>(state.last) * m_wetGain;
         }
     }
 }

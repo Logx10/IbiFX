@@ -41,6 +41,11 @@
 // deslocamento, feedback vezes mais baixa. Limitado a 0,7 (< 1/√2), o laço é
 // estável para qualquer entrada. Frequência, feedback, mix e a troca de modo
 // andam em rampa de 20 ms; a portadora segue girando, sem clique.
+//
+// O parâmetro interno voice separa o Mix: 0, o do original e dos presets salvos,
+// é linear e baixa o som em 3 dB no meio do curso, porque o sinal deslocado não
+// soma em fase com o seco; 1 é de potência igual, como nos ecos (ver Delay.h). A
+// troca vale no próximo prepare().
 class FrequencyShifter : public AudioModule
 {
 public:
@@ -81,5 +86,7 @@ private:
     std::array<Channel, 2> m_channels{};
     double m_phase = 0.0;
     SmoothedValue m_frequency, m_feedback, m_mix;
+    bool m_equalPower = false;
+    float m_appliedMix = -1.0f, m_dryGain = 0.0f, m_wetGain = 1.0f;
     std::array<SmoothedValue, 2> m_side;
 };

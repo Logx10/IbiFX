@@ -1197,6 +1197,8 @@ void testPedalVoicingIsOptInForSavedPresets()
                              Case{"stomp.analog-echo", 0, "voice", 1.0f, -100.0}, Case{"stomp.transpose", 0, "voice", 1.0f, -100.0}, Case{"stomp.octave-down", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.saturator", 0, "voice", 1.0f, -100.0}, Case{"stomp.bit-crusher", 0, "voice", 1.0f, -100.0},
                              Case{"rack.slapback", 0, "voice", 2.0f, -100.0}, Case{"rack.digital-delay", 0, "voice", 1.0f, -100.0}, Case{"rack.long-echo", 0, "voice", 3.0f, -100.0},
+                             Case{"rack.ping-pong", 0, "voice", 1.0f, -100.0}, Case{"rack.frequency-shifter", 0, "voice", 1.0f, -100.0},
+                             Case{"stomp.iron-clamp", 0, "taper", 1.0f, -100.0},
                              Case{"rack.room", 0, "voice", 1.0f, -100.0}, Case{"rack.hall", 0, "voice", 2.0f, -100.0}, Case{"rack.stereo-hall", 0, "voice", 1.0f, -100.0},
                              Case{"rack.stereo-chorus", 0, "voice", 1.0f, -100.0}, Case{"stomp.black-rodent", 0, "voice", 1.0f, -100.0},
                              Case{"stomp.black-rodent", 1, "taper", 1.0f, -100.0}})
@@ -1813,20 +1815,33 @@ void testIronClampDetectorBlendAndPresetMigration()
         // O hold cobre um ciclo inteiro do grave: a redução não ondula.
         for (double hz : {55.0, 82.41})
         {
-            const auto out = render(rate, 128, 0.5f, 1.0f, hz, {{0.251, 1.0}});
+            const auto out = render(rate, 128, IronClamp::kWideSensitivity, 1.0f, hz, {{0.251, 1.0}});
             const double fundamental = harmonic(out, rate, hz);
             check(harmonic(out, rate, 2.0 * hz) < 1e-3 * fundamental && harmonic(out, rate, 3.0 * hz) < 1e-3 * fundamental,
                   "grave sustentado sai com harmonicos abaixo de -60 dBc");
         }
         const std::vector<std::pair<double, double>> steps{{0.0316, 0.5}, {0.251, 0.5}, {0.0316, 0.5}};
-        const auto middle = render(rate, 128, 0.5f, 1.0f, 220.0, steps);
-        check(middle == render(rate, 64, 0.5f, 1.0f, 220.0, steps), "resposta independe do tamanho do bloco");
+        const auto middle = render(rate, 128, IronClamp::kWideSensitivity, 1.0f, 220.0, steps);
+        check(middle == render(rate, 64, IronClamp::kWideSensitivity, 1.0f, 220.0, steps), "resposta independe do tamanho do bloco");
         const double quiet = levelAt(middle, rate, 220.0, 1.45);
         const double loud = levelAt(middle, rate, 220.0, 0.95);
         check(loud - quiet < 3.0, "18 dB de diferenca na entrada viram menos de 3 dB com Blend 1");
         check(levelAt(middle, rate, 220.0, 1.03) < quiet - 3.0, "logo depois da nota forte o ganho ainda esta reduzido");
         check(std::abs(levelAt(middle, rate, 220.0, 1.15) - quiet) < 1.0, "e se recupera em menos de 150 ms");
     }
+
+    // Sensitivity age em toda a faixa de tocar: quanto de 14 dB de diferença
+    // entre duas notas (-10 e -24 dBFS) sobra na saída, com Blend 1.
+    const auto spread = [&](float sensitivity) {
+        const auto out = render(48000.0, 128, sensitivity, 1.0f, 220.0, {{0.316, 0.6}, {0.0631, 0.6}});
+        return levelAt(out, 48000.0, 220.0, 0.55) - levelAt(out, 48000.0, 220.0, 1.15);
+    };
+    check(spread(0.0f) > 13.0, "Sensitivity em 0 quase nao comprime (" + std::to_string(spread(0.0f)) + " dB)");
+    check(spread(0.25f) > 5.0 && spread(0.25f) < 11.0, "em 0,25 comprime em parte (" + std::to_string(spread(0.25f)) + " dB)");
+    check(spread(0.5f) < 3.0, "no meio segura as duas (" + std::to_string(spread(0.5f)) + " dB)");
+    for (float position : {0.0f, 0.3f, 0.7f})
+        check(IronClamp::thresholdDb(position, true) > IronClamp::thresholdDb(position + 0.3f, true) + 1.0f, "o limiar desce em todo o curso");
+    check(std::abs(IronClamp::thresholdDb(IronClamp::kWideSensitivity, true) - IronClamp::thresholdDb(IronClamp::kDefaultSensitivity)) < 0.01f, "o ajuste de fabrica e o mesmo nos dois cursos");
 
     // Automação e rajadas fortes: saída finita.
     preset::apply(recipe, chain);

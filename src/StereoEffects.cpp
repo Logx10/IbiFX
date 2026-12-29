@@ -2,9 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace
 {
+// Cruzamento do tempo antigo para o novo no Ping-Pong, voz 1.
+constexpr double kPingPongFadeSeconds = 0.03;
+
 // Mistura dos dois lados com o width descrito em StereoEffects.h.
 inline void spread(float dryLeft, float dryRight, float a, float b, float mix, float width,
                    float& outLeft, float& outRight)
@@ -141,6 +145,7 @@ PingPongDelay::PingPongDelay()
     m_parameters.emplace_back("time", "Time", 0.02f, 1.0f, 0.32f);
     m_parameters.emplace_back("feedback", "Feedback", 0.0f, 0.9f, 0.45f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 0.35f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o eco de antes
 }
 
 const char* PingPongDelay::name() const
@@ -165,6 +170,12 @@ void PingPongDelay::prepare(double sampleRate, int blockSize)
     m_write = 0;
     m_feedback.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[1].value());
     m_mix.prepare(m_sampleRate, kDefaultRampSeconds, m_parameters[2].value());
+    m_equalPower = m_parameters[3].value() >= 0.5f;
+    m_fadeLength = std::max(1, static_cast<int>(std::lround(kPingPongFadeSeconds * m_sampleRate)));
+    updateTargets();
+    m_delay = m_wanted;
+    m_fadeLeft = 0;
+    m_appliedMix = -1.0f;
 }
 
 void PingPongDelay::reset()
@@ -174,14 +185,45 @@ void PingPongDelay::reset()
     m_write = 0;
     m_feedback.snapTo(m_parameters[1].value());
     m_mix.snapTo(m_parameters[2].value());
+    m_fadeLeft = 0;
+    m_appliedMix = -1.0f;
+    if (m_left.empty()) return;
+    updateTargets();
+    m_delay = m_wanted;
+}
+
+void PingPongDelay::updateTargets()
+{
+    m_wanted = std::clamp<std::size_t>(
+        static_cast<std::size_t>(std::lround(m_parameters[0].value() * m_sampleRate)), 1, m_left.size() - 1);
+    if (!m_equalPower) m_delay = m_wanted;
+    m_feedback.setTarget(m_parameters[1].value());
+    m_mix.setTarget(m_parameters[2].value());
 }
 
 void PingPongDelay::tick(float inLeft, float inRight, float& outLeft, float& outRight)
 {
     const std::size_t size = m_left.size();
     const std::size_t read = (m_write + size - m_delay) % size;
-    const float echoLeft = m_left[read];
-    const float echoRight = m_right[read];
+    float echoLeft = m_left[read];
+    float echoRight = m_right[read];
+    if (m_equalPower)
+    {
+        // Um giro que chega no meio de um cruzamento espera ele terminar.
+        if (m_fadeLeft == 0 && m_wanted != m_delay)
+        {
+            m_next = m_wanted;
+            m_fadeLeft = m_fadeLength;
+        }
+        if (m_fadeLeft > 0)
+        {
+            const std::size_t other = (m_write + size - m_next) % size;
+            const float done = 1.0f - static_cast<float>(m_fadeLeft) / static_cast<float>(m_fadeLength);
+            echoLeft += (m_left[other] - echoLeft) * done;
+            echoRight += (m_right[other] - echoRight) * done;
+            if (--m_fadeLeft == 0) m_delay = m_next;
+        }
+    }
     const float feedback = m_feedback.nextValue();
     const float mix = m_mix.nextValue();
 
@@ -191,17 +233,21 @@ void PingPongDelay::tick(float inLeft, float inRight, float& outLeft, float& out
     m_right[m_write] = echoLeft * feedback;
     m_write = (m_write + 1) % size;
 
-    outLeft = inLeft * (1.0f - mix) + echoLeft * mix;
-    outRight = inRight * (1.0f - mix) + echoRight * mix;
+    if (mix != m_appliedMix)
+    {
+        m_appliedMix = mix;
+        const float angle = 0.5f * std::numbers::pi_v<float> * mix;
+        m_dryGain = !m_equalPower ? 1.0f - mix : mix >= 1.0f ? 0.0f : std::cos(angle);
+        m_wetGain = m_equalPower ? std::sin(angle) : mix;
+    }
+    outLeft = inLeft * m_dryGain + echoLeft * m_wetGain;
+    outRight = inRight * m_dryGain + echoRight * m_wetGain;
 }
 
 void PingPongDelay::processStereo(std::vector<float>& left, std::vector<float>& right)
 {
     if (m_left.empty()) return;
-    m_delay = std::clamp<std::size_t>(
-        static_cast<std::size_t>(std::lround(m_parameters[0].value() * m_sampleRate)), 1, m_left.size() - 1);
-    m_feedback.setTarget(m_parameters[1].value());
-    m_mix.setTarget(m_parameters[2].value());
+    updateTargets();
     const std::size_t frames = std::min(left.size(), right.size());
     for (std::size_t i = 0; i < frames; ++i) tick(left[i], right[i], left[i], right[i]);
 }
@@ -211,15 +257,12 @@ void PingPongDelay::process(std::vector<float>& buffer)
     // Em mono os ecos não se sobrepõem no tempo: somar os dois lados devolve
     // um delay comum, com cada eco no volume cheio.
     if (m_left.empty()) return;
-    m_delay = std::clamp<std::size_t>(
-        static_cast<std::size_t>(std::lround(m_parameters[0].value() * m_sampleRate)), 1, m_left.size() - 1);
-    m_feedback.setTarget(m_parameters[1].value());
-    m_mix.setTarget(m_parameters[2].value());
+    updateTargets();
     for (float& sample : buffer)
     {
         float outLeft = 0, outRight = 0;
         tick(sample, sample, outLeft, outRight);
-        sample = outLeft + outRight - sample * (1.0f - m_mix.current());
+        sample = outLeft + outRight - sample * m_dryGain;
     }
 }
 

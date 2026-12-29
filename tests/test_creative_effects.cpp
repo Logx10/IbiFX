@@ -308,6 +308,41 @@ void testFrequencyShifter()
         check(y == dry, "mix 0 devolve o seco");
     }
     {
+        // Mix de potência igual (voz 1): no meio do curso o volume não muda. O
+        // linear, dos presets salvos, tira 3 dB.
+        const auto change = [](float voice, float mode) {
+            FrequencyShifter shifter;
+            set(shifter, "frequency", 3.0f);
+            set(shifter, "mode", mode);
+            set(shifter, "mix", 0.5f);
+            set(shifter, "voice", voice);
+            shifter.prepare(kSampleRate, 256);
+            const auto input = noise(kSecond * 2, 0.5f);
+            auto l = input, r = input;
+            renderStereo(shifter, l, r);
+            double in = 0.0, out = 0.0;
+            for (std::size_t i = 4800; i < input.size(); ++i)
+            {
+                in += 2.0 * input[i] * input[i];
+                out += static_cast<double>(l[i]) * l[i] + static_cast<double>(r[i]) * r[i];
+            }
+            return 0.5 * db(out / in);
+        };
+        for (const float mode : {0.0f, 1.0f, 3.0f})
+        {
+            check(std::abs(change(1.0f, mode)) < 0.3, "voz 1: Mix no meio nao baixa o volume" + num(change(1.0f, mode)));
+            check(std::abs(change(0.0f, mode) + 3.0) < 0.3, "voz 0: Mix linear de antes" + num(change(0.0f, mode)));
+        }
+        FrequencyShifter dry;
+        set(dry, "voice", 1.0f);
+        set(dry, "mix", 0.0f);
+        dry.prepare(kSampleRate, 256);
+        const auto input = noise(9600, 0.5f);
+        auto y = input;
+        render(dry, y);
+        check(y == input, "voz 1: mix 0 devolve o seco");
+    }
+    {
         // Feedback: aparece o segundo deslocamento (1200 Hz) a feedback vezes o primeiro.
         FrequencyShifter shifter;
         set(shifter, "feedback", 0.5f);

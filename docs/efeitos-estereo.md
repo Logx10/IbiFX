@@ -51,7 +51,7 @@ isso indicaria cancelamento.
 | Efeito | Correlação L/R | Soma mono | Só molhado: correlação | Só molhado: soma mono |
 |---|---|---|---|---|
 | Chorus | 0,55 | −1,1 dB | 0,04 | −2,8 dB |
-| Ping-pong | 0,85 | −0,4 dB | −0,02 | −3,1 dB |
+| Ping-pong, `voice` 0 | 0,85 | −0,4 dB | −0,02 | −3,1 dB |
 | Hall | 0,79 | −0,5 dB | 0,07 | −2,7 dB |
 
 O limite do teste é −3,5 dB. Com um acorde parado (sol, si, ré), nos ajustes

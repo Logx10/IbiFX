@@ -13,6 +13,9 @@ constexpr double kReleaseSeconds = 0.030;
 // Centrado no limiar efetivo da receita anterior: -30 dB depois de 2x de ganho.
 constexpr double kThresholdTop = -28.020599913279624;
 constexpr double kThresholdSpan = 16.0;
+// Curso do taper 1. IronClamp::kWideSensitivity é onde ele passa pelo limiar de
+// fábrica, o do meio do taper 0.
+constexpr double kWideTop = -8.0, kWideSpan = 36.0;
 constexpr double kOutputFloorDb = -24.0;
 constexpr double kOutputSpanDb = 36.0;
 
@@ -33,6 +36,7 @@ IronClamp::IronClamp()
     m_parameters.emplace_back("sensitivity", "Sensitivity", 0.0f, 1.0f, kDefaultSensitivity);
     m_parameters.emplace_back("blend", "Blend", 0.0f, 1.0f, kDefaultBlend);
     m_parameters.emplace_back("output", "Output", 0.0f, 1.0f, kDefaultOutput);
+    m_parameters.emplace_back("taper", "Taper", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o curso de antes
     prepare(48000.0, 0);
 }
 
@@ -41,9 +45,10 @@ const char* IronClamp::name() const
     return "IronClamp";
 }
 
-float IronClamp::thresholdDb(float sensitivity)
+float IronClamp::thresholdDb(float sensitivity, bool wide)
 {
     const double p = std::clamp(std::isfinite(sensitivity) ? static_cast<double>(sensitivity) : 0.5, 0.0, 1.0);
+    if (wide) return static_cast<float>(kWideTop - kWideSpan * p);
     return static_cast<float>(kThresholdTop - kThresholdSpan * p);
 }
 
@@ -96,6 +101,7 @@ void IronClamp::prepare(double sampleRate, int /*blockSize*/)
     m_sensitivity.prepare(rate, kDefaultRampSeconds, m_parameters[0].defaultValue());
     m_blend.prepare(rate, kDefaultRampSeconds, m_parameters[1].defaultValue());
     m_output.prepare(rate, kDefaultRampSeconds, m_parameters[2].defaultValue());
+    m_wide = m_parameters[3].value() >= 0.5f;
     reset();
 }
 
@@ -117,7 +123,7 @@ void IronClamp::reset()
 
 void IronClamp::updateThreshold(float position)
 {
-    m_threshold = thresholdDb(position);
+    m_threshold = thresholdDb(position, m_wide);
     m_makeup = reductionDb(kReferenceDb, m_threshold);
 }
 
