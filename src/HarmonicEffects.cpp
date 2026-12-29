@@ -11,6 +11,10 @@ constexpr float kToneMax = 20000.0f;
 // Nos últimos 1000 Hz do Tone o filtro some aos poucos, para que chegar ao
 // máximo (desligado) não dê degrau.
 constexpr float kToneFade = 1000.0f;
+// voice 1 do Saturator: amplitude em que o Drive não muda o volume.
+constexpr float kGuitarLevel = 0.10f;
+// voice 1 do BitCrusher: quanto os degraus encolhem.
+constexpr float kGuitarSteps = 4.0f;
 
 inline float flush(float x)
 {
@@ -33,8 +37,8 @@ double saneRate(double sampleRate)
     return sampleRate > 0.0 && std::isfinite(sampleRate) ? sampleRate : 48000.0;
 }
 
-enum SaturatorParam : std::size_t { Drive, Asymmetry, Tone, SatMix, Output };
-enum CrusherParam : std::size_t { Bits, Rate, Noise, CrushMix };
+enum SaturatorParam : std::size_t { Drive, Asymmetry, Tone, SatMix, Output, SatVoice };
+enum CrusherParam : std::size_t { Bits, Rate, Noise, CrushMix, CrushVoice };
 } // namespace
 
 // ---------------------------------------------------------------- Saturator
@@ -46,6 +50,7 @@ Saturator::Saturator()
     m_parameters.emplace_back("tone", "Tone", 1000.0f, kToneMax, kToneMax);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 1.0f);
     m_parameters.emplace_back("output", "Output", -24.0f, 12.0f, 0.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o modelo de antes
     m_dcCoefficient = static_cast<float>(std::exp(-kTwoPi * 10.0 / m_sampleRate));
     snapSmoothers();
 }
@@ -53,6 +58,11 @@ Saturator::Saturator()
 const char* Saturator::name() const
 {
     return "Saturator";
+}
+
+std::size_t Saturator::latencySamples() const
+{
+    return m_voice == 1 ? m_oversampler.latencySamples() : 0;
 }
 
 void Saturator::prepare(double sampleRate, int blockSize)
@@ -65,12 +75,16 @@ void Saturator::prepare(double sampleRate, int blockSize)
     m_tone.prepare(m_sampleRate, kDefaultRampSeconds, kToneMax);
     m_mix.prepare(m_sampleRate, kDefaultRampSeconds, 1.0f);
     m_output.prepare(m_sampleRate, kDefaultRampSeconds, 1.0f);
+    m_voice = static_cast<int>(std::lround(m_parameters[SatVoice].value()));
     reset();
 }
 
 void Saturator::reset()
 {
     m_dcX = m_dcY = m_lowpass = 0;
+    m_oversampler.reset();
+    m_dryLine.fill(0.0f);
+    m_dryWrite = 0;
     snapSmoothers();
 }
 
@@ -96,6 +110,7 @@ void Saturator::setTargets()
 void Saturator::process(std::vector<float>& buffer)
 {
     setTargets();
+    const std::size_t delay = m_voice == 1 ? m_oversampler.latencySamples() : 0;
     for (float& sample : buffer)
     {
         const float g = m_drive.nextValue();
@@ -105,9 +120,13 @@ void Saturator::process(std::vector<float>& buffer)
         const float tone = m_tone.nextValue();
         if (g != m_appliedDrive || b != m_appliedBias)
         {
-            // Normaliza para que a entrada 1,0 saia em 1,0.
             m_biasTanh = std::tanh(b);
-            m_norm = 1.0f / std::max(std::tanh(g + b) - m_biasTanh, 1e-3f);
+            // Normaliza para que a entrada 1,0 saia em 1,0; em voice 1, para
+            // que o nível da guitarra saia no nível da guitarra (média dos
+            // dois semiciclos, que o viés deixa diferentes).
+            m_norm = m_voice == 1
+                ? 2.0f * kGuitarLevel / std::max(std::tanh(g * kGuitarLevel + b) + std::tanh(g * kGuitarLevel - b), 1e-3f)
+                : 1.0f / std::max(std::tanh(g + b) - m_biasTanh, 1e-3f);
             m_appliedDrive = g;
             m_appliedBias = b;
         }
@@ -118,8 +137,17 @@ void Saturator::process(std::vector<float>& buffer)
             m_appliedTone = tone;
         }
 
-        const float dry = clean(sample);
-        float y = (std::tanh(g * dry + b) - m_biasTanh) * m_norm;
+        float dry = clean(sample);
+        float y;
+        if (m_voice == 1)
+        {
+            y = m_oversampler.process(dry, [&](float x) { return (std::tanh(g * x + b) - m_biasTanh) * m_norm; });
+            m_dryLine[m_dryWrite] = dry;
+            dry = m_dryLine[(m_dryWrite - delay) & (m_dryLine.size() - 1)];
+            m_dryWrite = (m_dryWrite + 1) & (m_dryLine.size() - 1);
+        }
+        else
+            y = (std::tanh(g * dry + b) - m_biasTanh) * m_norm;
         // O bloqueador de DC roda sempre; entra em cena junto com o viés.
         const float blocked = y - m_dcX + m_dcCoefficient * m_dcY;
         m_dcX = y;
@@ -138,6 +166,7 @@ BitCrusher::BitCrusher()
     m_parameters.emplace_back("rate", "Sample Rate", 500.0f, 48000.0f, 11025.0f);
     m_parameters.emplace_back("noise", "Noise", 0.0f, 1.0f, 0.0f);
     m_parameters.emplace_back("mix", "Mix", 0.0f, 1.0f, 1.0f);
+    m_parameters.emplace_back("voice", "Voice", 0.0f, 1.0f, 0.0f);  // ausente em presets antigos: o modelo de antes
     snapSmoothers();
 }
 
@@ -198,12 +227,18 @@ float BitCrusher::noise()
 void BitCrusher::process(std::vector<float>& buffer)
 {
     setTargets();
+    const float fullScale = std::lround(m_parameters[CrushVoice].value()) == 1 ? 1.0f / kGuitarSteps : 1.0f;
+    if (fullScale != m_fullScale)
+    {
+        m_fullScale = fullScale;
+        m_appliedBits = -1;
+    }
     for (float& sample : buffer)
     {
         const float bits = m_bits.nextValue();
         if (bits != m_appliedBits)
         {
-            m_step = std::exp2(1.0f - bits);
+            m_step = std::exp2(1.0f - bits) * m_fullScale;
             m_appliedBits = bits;
         }
         const double increment = std::min(1.0, m_rate.nextValue() / m_sampleRate);

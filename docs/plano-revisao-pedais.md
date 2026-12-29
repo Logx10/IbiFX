@@ -884,6 +884,20 @@ A voz 1 (`voice` = 1) segura o pico por 25 ms, abre no Threshold, fecha 4 dB aba
 
 Falta a audição com guitarra.
 
+### Saturator, Bit Crusher e Ring Modulator
+
+- Saturator: o Drive era quase só volume. A curva preservava o fundo de escala, e uma guitarra direta fica bem abaixo dele. A voz 1 mantém o volume no nível da guitarra e roda a curva sobreamostrada, com o seco do Mix atrasado junto. Drive de fábrica: de 6 para 12. A latência passa a ser a dos outros drives, 31 amostras.
+- Bit Crusher: com 1 a 3 bits a guitarra quase não chegava ao primeiro degrau, e o som sumia. A voz 1 mede os bits a partir do nível da guitarra, com degraus 4 vezes menores. O ajuste de fábrica passa de 8 para 6 bits e soa igual ao de antes. O pedal equivalente da referência não tem botão de bits: é ganho, corte, redução de taxa e filtro.
+- Ring Modulator: a referência faz a mesma conta, com o mesmo cruzamento entre limpo e efeito (−4,7 dB nos dois com 60% de efeito). Ficou como estava.
+
+| Guitarra direta, pedal sozinho | Antes | Agora |
+| --- | ---: | ---: |
+| Saturator, volume com Drive 12, 24 e 36 | +11,4, +19,7 e +23,6 dB | −0,2, +0,5 e +3,6 dB |
+| Saturator, aliasing numa nota de 4 kHz com Drive 24 (Green Screamer: −46 dB) | −20 dB | abaixo de −48 dB |
+| Bit Crusher, volume com 2 bits | −13,0 dB | +0,6 dB |
+
+A saturação de fita da referência muda o volume em até 3 dB entre o mínimo e o máximo.
+
 ## Critério para concluir cada rodada
 
 - A medição mostra o efeito esperado dentro da faixa combinada para a revisão, e o A/B com nível ajustado confirma que a mudança ajuda no uso pretendido.

@@ -45,7 +45,7 @@ Família Saturação. Pedal compacto de cor quente.
 
 | Controle | id | faixa · padrão |
 |---|---|---|
-| Drive | `drive` | 0–36 dB · 6 |
+| Drive | `drive` | 0–36 dB · 12 |
 | Asymmetry | `asymmetry` | 0–1 · 0 |
 | Tone | `tone` | 1–20 kHz · 20000 (desligado no máximo) |
 | Mix | `mix` | 0–1 · 1 |
@@ -56,7 +56,7 @@ Família Lo-Fi. A cara pode lembrar um videogame antigo, com pixels e verde de t
 
 | Controle | id | faixa · padrão |
 |---|---|---|
-| Bit Depth | `bits` | 1–24 · 8 |
+| Bit Depth | `bits` | 1–24 · 6 |
 | Sample Rate | `rate` | 500–48000 Hz · 11025 |
 | Noise | `noise` | 0–1 · 0 |
 | Mix | `mix` | 0–1 · 1 |

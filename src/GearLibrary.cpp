@@ -363,11 +363,20 @@ void addStomps(std::vector<GearModel>& models)
     // ModulationEffects.h).
     models.push_back(gear("stomp.saturator", "Saturator", GearCategory::Stomp, "Saturation",
         "Saturação suave de válvula: engorda e comprime sem virar distorção. Asymmetry põe o segundo harmônico.",
-        {module("Saturator")}));
+        {module("Saturator", {{"drive", 12.0f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Drive", 0, "drive", 0.0f, 36.0f),
+                              control("Asymmetry", 0, "asymmetry", 0.0f, 1.0f),
+                              control("Tone", 0, "tone", 1000.0f, 20000.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f),
+                              control("Output", 0, "output", -24.0f, 12.0f)};
 
     models.push_back(gear("stomp.bit-crusher", "Bit Crusher", GearCategory::Stomp, "Lo-Fi",
         "Menos bits e menos amostras: som de videogame antigo ou de rádio ruim.",
-        {module("BitCrusher")}));
+        {module("BitCrusher", {{"bits", 6.0f}, {"voice", 1.0f}})}));
+    models.back().controls = {control("Bit Depth", 0, "bits", 1.0f, 24.0f),
+                              control("Sample Rate", 0, "rate", 500.0f, 48000.0f),
+                              control("Noise", 0, "noise", 0.0f, 1.0f),
+                              control("Mix", 0, "mix", 0.0f, 1.0f)};
 
     models.push_back(gear("stomp.ring-modulator", "Ring Modulator", GearCategory::Stomp, "Modulation",
         "Multiplica a guitarra por um oscilador: sinos, robôs e sons metálicos fora de afinação.",

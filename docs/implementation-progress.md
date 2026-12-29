@@ -1015,3 +1015,13 @@ Validação: 79/79 no CTest, 97/97 testes Node (com a paridade entre WASM e nati
 - Números em [Revisão dos pedais](plano-revisao-pedais.md#seven-band-pela-referência-medida).
 
 Validação: 79/79 no CTest, 97/97 testes Node, ASan+UBSan nos testes do equalizador, do wah, da afinação e do catálogo, e `tsc`. Os 18 presets do repositório e os de fábrica saem idênticos. Falta a audição com guitarra.
+
+## 29/12/2026 · Saturator e Bit Crusher
+
+- Saturator: a voz 1 mantém o volume ao girar o Drive (antes, +20 dB com Drive 24) e não faz mais aliasing nas notas agudas.
+- Bit Crusher: a voz 1 mede os bits a partir do nível da guitarra. Os ajustes de 1 a 3 bits, que quase emudeciam o som, passam a tocar.
+- Ring Modulator: já fazia a mesma conta da referência. Ficou como estava.
+- Presets salvos continuam iguais.
+- Números em [Revisão dos pedais](plano-revisao-pedais.md#saturator-bit-crusher-e-ring-modulator).
+
+Validação: 79/79 no CTest, 97/97 testes Node, ASan+UBSan nos testes dos efeitos harmônicos e do catálogo, e `tsc`. Os 18 presets do repositório saem idênticos, e a voz antiga dos dois pedais também. Falta a audição com guitarra.
