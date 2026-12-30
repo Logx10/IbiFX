@@ -1068,3 +1068,13 @@ Validação: 80/80 no CTest, 97/97 testes Node, ASan+UBSan nos testes dos efeito
 - Como são feitas e as medidas: [Caixas de fábrica](caixas-de-fabrica.md).
 
 Validação: 80/80 no CTest, 98/98 testes Node e `tsc`. Os 18 presets do repositório e os 8 de fábrica gerados saem idênticos. Falta a audição com guitarra.
+
+## 30/12/2026 · Arte das caixas (Série 06A)
+
+- Chime 2×12, Tweed 4×10, Brit 4×12 Closed e Open 1×12 American têm o desenho e o modelo 3D delas. As duas "Sua IR" ganharam placa própria.
+- No 3D, o amp apoia na tampa da caixa. Antes ele flutuava na altura da alça, também na Open 1×12 antiga.
+- A Série 02 ganhou `thumb.png`. A biblioteca usava a imagem inteira de cada amp como miniatura, 14 MB ao todo.
+- O pacote do site ficou com 95,3 MB, para um limite de 96 MB no `verify:dist`. A Parte B da Série 06 vai precisar de imagens mais leves ou de um limite maior.
+- O som não mudou.
+
+Validação: 84/84 no CTest e o contrato entre a web e o motor, 110/110 testes Node, `tsc` e `verify:dist`.

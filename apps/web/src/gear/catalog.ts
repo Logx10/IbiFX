@@ -3,6 +3,7 @@ import amplifiers from '../../../../assets/gear/serie-02/catalogo.json';
 import studio from '../../../../assets/gear/serie-03/catalogo.json';
 import mixing from '../../../../assets/gear/serie-04/catalogo.json';
 import series05 from '../../../../assets/gear/serie-05/catalogo.json';
+import series06a from '../../../../assets/gear/serie-06a/catalogo.json';
 import engineCatalog from '../../public/audio/gear-catalog.json';
 import type { RigItem } from '../audio/rig';
 import type { LoopRules } from '../audio/routes';
@@ -33,7 +34,7 @@ export type GearAsset = {
   id: string;
   name: string;
   family: string;
-  series: 'serie-01' | 'serie-02' | 'serie-03' | 'serie-04' | 'serie-05';
+  series: 'serie-01' | 'serie-02' | 'serie-03' | 'serie-04' | 'serie-05' | 'serie-06a';
   stereo?: boolean;
   meter?: number[];
   probe?: { index: number; parameters: string[] };
@@ -96,27 +97,25 @@ if (screamer && engineCatalog.some((model) => model.id === oldScreamer)) {
 
 // Caixas de fábrica com som próprio. As duas antigas ficam só para os presets
 // que já as usam: fora da biblioteca, com o som e a arte de sempre. Os lugares
-// "visual." são para a IR do usuário. Chime e Tweed usam arte emprestada até
-// terem a delas (docs/caixas-de-fabrica.md).
+// "visual." são para a IR do usuário. A arte é da Série 06A; a V30 e a Studio
+// ficam com a da Série 02, que já traz o nome delas na placa.
 const oldCabinets: Record<string, string> = {
   'cab.factory.brit-4x12': 'cab.factory.brit-4x12-closed', 'cab.factory.open-1x12': 'cab.factory.open-1x12-american',
 };
-const factoryCabinets: [string, string, string][] = [
-  ['cab.factory.brit-4x12-closed', 'Brit 4×12 Closed', 'cab.factory.brit-4x12'],
-  ['cab.factory.v30-4x12', 'V30 4×12', 'visual.v30-4x12'],
-  ['cab.factory.studio-2x12', 'Studio 2×12', 'visual.studio-2x12'],
-  ['cab.factory.open-1x12-american', 'Open 1×12 American', 'cab.factory.open-1x12'],
-  ['cab.factory.chime-2x12', 'Chime 2×12', 'visual.studio-2x12'],
-  ['cab.factory.tweed-4x10', 'Tweed 4×10', 'cab.factory.brit-4x12'],
+const factoryCabinets: { id: string; artOf?: string }[] = [
+  { id: 'cab.factory.brit-4x12-closed' }, { id: 'cab.factory.v30-4x12', artOf: 'visual.v30-4x12' },
+  { id: 'cab.factory.studio-2x12', artOf: 'visual.studio-2x12' }, { id: 'cab.factory.open-1x12-american' },
+  { id: 'cab.factory.chime-2x12' }, { id: 'cab.factory.tweed-4x10' },
 ];
 const cabinetArt = new Map(visualCatalog.filter((gear) => gear.category === 'Gabinetes').map((gear) => [gear.id, { ...gear }]));
+const newArt = new Map(series06a.map((gear): [string, GearAsset] => [gear.id,
+  { ...gear, series: 'serie-06a', category: 'Gabinetes', unlitLeds: [] }]));
 const firstCabinet = visualCatalog.findIndex((gear) => gear.category === 'Gabinetes');
-visualCatalog.splice(firstCabinet, 0, ...factoryCabinets.map(([id, name, art]): GearAsset =>
-  ({ ...cabinetArt.get(art)!, id, name, family: 'Caixa de fábrica', artOf: art })));
+visualCatalog.splice(firstCabinet, 0, ...factoryCabinets.map(({ id, artOf }): GearAsset =>
+  ({ ...(artOf ? cabinetArt.get(artOf)! : newArt.get(id)!), id, family: 'Caixa de fábrica', ...(artOf ? { artOf } : {}) })));
 for (const gear of visualCatalog) {
   if (oldCabinets[gear.id]) Object.assign(gear, { name: `${gear.name} (antiga)`, legacyOf: oldCabinets[gear.id], artOf: gear.id });
-  if (gear.id === 'visual.v30-4x12') Object.assign(gear, { name: 'Sua IR 4×12', family: 'Sua IR' });
-  if (gear.id === 'visual.studio-2x12') Object.assign(gear, { name: 'Sua IR 2×12', family: 'Sua IR' });
+  if (gear.id.startsWith('visual.')) Object.assign(gear, newArt.get(gear.id), { family: 'Sua IR' });
 }
 
 // A arte fornece geometria. Receita, faixas e valores vêm do mesmo WASM usado
@@ -214,9 +213,10 @@ export function createRigItem(gearId: string, instanceId: string = crypto.random
 export const gearCategories = ['Todos', 'Amplificadores', 'Gabinetes', 'Pedais', 'Rack'] as const;
 
 // PNGs entram no bundle. Os GLBs vão comprimidos para models/ (vite.config.ts) e a cena Blender fica fora.
-// O preview.png só serve de miniatura na Série 02; nas outras séries fica fora do pacote.
+// A tela usa thumb, body e open. O preview e a vista de trás (rear) são só do
+// pacote de arte e ficam fora do site.
 const images = import.meta.glob<string>(['../../../../assets/gear/serie-*/*.*/**/*.png',
-  '!../../../../assets/gear/serie-0[13456789]/*.*/preview.png'], {
+  '!../../../../assets/gear/serie-*/*.*/{preview,rear}.png'], {
   eager: true, query: '?url', import: 'default',
 });
 const sharedImages = import.meta.glob<string>('../../../../assets/gear/serie-*/_shared/*.png', {
@@ -228,13 +228,14 @@ export function gearImage(gear: GearAsset, name: string, shared = false) {
   return (shared ? sharedImages : images)[path];
 }
 
-// Modelo 3D comprimido, servido ao lado da página (veja vite.config.ts).
+// Modelo 3D comprimido, servido ao lado da página (veja vite.config.ts). A
+// série entra no caminho: as caixas "visual." têm um modelo em duas delas.
 export function gearModelUrl(gear: GearAsset) {
-  return `models/${gear.artOf ?? gear.legacyOf ?? gear.id}.glb.gz`;
+  return `models/${gear.series}/${gear.artOf ?? gear.legacyOf ?? gear.id}.glb.gz`;
 }
 
 export function gearThumbnail(gear: GearAsset) {
-  return gearImage(gear, gear.series === 'serie-02' ? 'preview' : 'thumb');
+  return gearImage(gear, 'thumb');
 }
 
 export function parameterKey(control: GearParameter) {

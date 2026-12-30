@@ -126,23 +126,25 @@ const models = join(dist, 'models');
 let total = 0, engineBytes = 0, modelBytes = 0;
 for (const path of files) {
   const { size } = await stat(path);
-  if (dirname(path) === models) { modelBytes += size; continue; }
+  if (path.startsWith(models + sep)) { modelBytes += size; continue; }
   total += size;
   if (dirname(path) === audio) engineBytes += size;
 }
 if (modelBytes > budgets.models) fail(`modelos 3D com ${megabytes(modelBytes)}, acima de ${megabytes(budgets.models)}`);
 
-// 7. Cada equipamento com arte tem seu GLB comprimido, legível.
+// 7. Cada equipamento com arte tem seu GLB comprimido, legível, na pasta da
+// série: o mesmo ID pode ter arte em duas.
 const gear = join(root, 'assets', 'gear');
 for (const series of (await readdir(gear)).filter((name) => name.startsWith('serie-'))) {
   const list = JSON.parse(await readFile(join(gear, series, 'catalogo.json'), 'utf8'));
   for (const { id } of list) {
-    const packed = await readFile(join(models, `${id}.glb.gz`)).catch(() => null);
-    if (!packed) { fail(`models/${id}.glb.gz ausente`); continue; }
+    const name = `models/${series}/${id}.glb.gz`;
+    const packed = await readFile(join(dist, name)).catch(() => null);
+    if (!packed) { fail(`${name} ausente`); continue; }
     try {
       const bytes = gunzipSync(packed);
-      if (bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(8) !== bytes.length) fail(`models/${id}.glb.gz não é um GLB inteiro`);
-    } catch { fail(`models/${id}.glb.gz não descomprime`); }
+      if (bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(8) !== bytes.length) fail(`${name} não é um GLB inteiro`);
+    } catch { fail(`${name} não descomprime`); }
   }
 }
 if (total > budgets.total) fail(`pacote com ${megabytes(total)}, acima de ${megabytes(budgets.total)}`);

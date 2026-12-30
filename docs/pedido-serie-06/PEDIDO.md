@@ -3,6 +3,8 @@
 O ibiFX é um simulador de guitarra com interface em React (painéis 2D e palco 3D). O som de tudo
 o que está neste pedido já existe e funciona. Falta a arte.
 
+> **Parte A entregue e integrada em 30/12/2026**, em `assets/gear/serie-06a/`. Falta a Parte B.
+
 São duas partes independentes, que podem ser entregues separadas:
 
 - **Parte A, caixas:** 2 caixas novas e 4 caixas atuais com outra placa de nome.

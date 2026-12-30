@@ -1,0 +1,364 @@
+[
+  {
+    "id": "cab.factory.chime-2x12",
+    "key": "chime-2x12",
+    "name": "Chime 2×12",
+    "index": 0,
+    "kind": "cab",
+    "w": 700,
+    "h": 520,
+    "d": 260,
+    "W": 736,
+    "H": 595,
+    "skin": "vinyl-brown",
+    "cloth": "diamond",
+    "cap": "gold",
+    "face": "d79c59",
+    "reference": "Caixa britânica aberta com dois falantes de 12″",
+    "comparison": "Vinil marrom, tecido em losangos e ímãs azul-acinzentados. Conjunto do Chime 30.",
+    "url": "",
+    "family": "Caixa de fábrica",
+    "controls": [
+      {
+        "key": "0/mix",
+        "label": "Mix",
+        "module": 0,
+        "id": "mix",
+        "min": 0,
+        "max": 1,
+        "value": 1,
+        "choices": null,
+        "type": "mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -160,
+        0
+      ],
+      [
+        160,
+        0
+      ]
+    ],
+    "frame": {
+      "width": 736,
+      "height": 595,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX",
+    "stereo": false
+  },
+  {
+    "id": "cab.factory.tweed-4x10",
+    "key": "tweed-4x10",
+    "name": "Tweed 4×10",
+    "index": 1,
+    "kind": "cab",
+    "w": 600,
+    "h": 580,
+    "d": 270,
+    "W": 636,
+    "H": 655,
+    "skin": "tweed",
+    "cloth": "brown",
+    "cap": "ivory",
+    "face": "dfbe81",
+    "reference": "Caixa americana aberta com quatro falantes de 10″",
+    "comparison": "Tweed mostarda e tecido do Tweed ’59. A distância livre entre aros adjacentes é de 26 mm.",
+    "url": "",
+    "family": "Caixa de fábrica",
+    "controls": [
+      {
+        "key": "0/mix",
+        "label": "Mix",
+        "module": 0,
+        "id": "mix",
+        "min": 0,
+        "max": 1,
+        "value": 1,
+        "choices": null,
+        "type": "mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -140,
+        140
+      ],
+      [
+        140,
+        140
+      ],
+      [
+        -140,
+        -140
+      ],
+      [
+        140,
+        -140
+      ]
+    ],
+    "frame": {
+      "width": 636,
+      "height": 655,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX",
+    "stereo": false
+  },
+  {
+    "id": "cab.factory.brit-4x12-closed",
+    "key": "brit-4x12-closed",
+    "name": "Brit 4×12 Closed",
+    "index": 2,
+    "kind": "cab",
+    "w": 760,
+    "h": 748,
+    "d": 353,
+    "W": 856,
+    "H": 804,
+    "skin": "vinyl",
+    "cloth": "grille",
+    "cap": "gold",
+    "face": "d7bd88",
+    "reference": "Caixa britânica fechada de 4×12",
+    "comparison": "Quatro falantes e painel traseiro fechado.",
+    "url": "",
+    "family": "Caixa de fábrica",
+    "controls": [
+      {
+        "key": "0/mix",
+        "label": "Mix",
+        "module": 0,
+        "id": "mix",
+        "min": 0,
+        "max": 1,
+        "value": 1,
+        "choices": null,
+        "type": "mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -169,
+        170
+      ],
+      [
+        169,
+        170
+      ],
+      [
+        -169,
+        -170
+      ],
+      [
+        169,
+        -170
+      ]
+    ],
+    "frame": {
+      "width": 856,
+      "height": 804,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "IbiFX",
+    "stereo": false
+  },
+  {
+    "id": "cab.factory.open-1x12-american",
+    "key": "open-1x12-american",
+    "name": "Open 1×12 American",
+    "index": 3,
+    "kind": "cab",
+    "w": 580,
+    "h": 478,
+    "d": 267,
+    "W": 616,
+    "H": 553,
+    "skin": "green",
+    "cloth": "silver",
+    "cap": "ivory",
+    "face": "dfd6c1",
+    "reference": "Caixa americana aberta de 1×12",
+    "comparison": "Um falante com cesto e ímã à vista pela traseira.",
+    "url": "",
+    "family": "Caixa de fábrica",
+    "controls": [
+      {
+        "key": "0/mix",
+        "label": "Mix",
+        "module": 0,
+        "id": "mix",
+        "min": 0,
+        "max": 1,
+        "value": 1,
+        "choices": null,
+        "type": "mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        0,
+        0
+      ]
+    ],
+    "frame": {
+      "width": 616,
+      "height": 553,
+      "unit": "mm",
+      "centerY": 8
+    },
+    "source": "IbiFX",
+    "stereo": false
+  },
+  {
+    "id": "visual.v30-4x12",
+    "key": "v30-4x12",
+    "name": "Sua IR 4×12",
+    "index": 4,
+    "kind": "cab",
+    "w": 777,
+    "h": 761,
+    "d": 361,
+    "W": 873,
+    "H": 817,
+    "skin": "dark",
+    "cloth": "cloth",
+    "cap": "nickel",
+    "face": "bfbeb6",
+    "reference": "Caixa de 4×12 para IR do usuário",
+    "comparison": "Modelo visual de quatro falantes para uma resposta de impulso importada.",
+    "url": "",
+    "family": "Caixa extra",
+    "controls": [
+      {
+        "key": "0/mix",
+        "label": "Mix",
+        "module": 0,
+        "id": "mix",
+        "min": 0,
+        "max": 1,
+        "value": 1,
+        "choices": null,
+        "type": "mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -171,
+        171
+      ],
+      [
+        171,
+        171
+      ],
+      [
+        -171,
+        -171
+      ],
+      [
+        171,
+        -171
+      ]
+    ],
+    "frame": {
+      "width": 873,
+      "height": 817,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "extra",
+    "stereo": false
+  },
+  {
+    "id": "visual.studio-2x12",
+    "key": "studio-2x12",
+    "name": "Sua IR 2×12",
+    "index": 5,
+    "kind": "cab",
+    "w": 724,
+    "h": 501,
+    "d": 300,
+    "W": 820,
+    "H": 557,
+    "skin": "ox",
+    "cloth": "wine",
+    "cap": "ivory",
+    "face": "c49c58",
+    "reference": "Caixa de 2×12 para IR do usuário",
+    "comparison": "Modelo visual de dois falantes, tecido vinho e losangos para uma resposta de impulso importada.",
+    "url": "",
+    "family": "Caixa extra",
+    "controls": [
+      {
+        "key": "0/mix",
+        "label": "Mix",
+        "module": 0,
+        "id": "mix",
+        "min": 0,
+        "max": 1,
+        "value": 1,
+        "choices": null,
+        "type": "mix"
+      }
+    ],
+    "mounts": [],
+    "places": [],
+    "status": null,
+    "pw": 0,
+    "ph": 0,
+    "cy": 0,
+    "speakers": [
+      [
+        -161,
+        -40
+      ],
+      [
+        161,
+        -40
+      ]
+    ],
+    "frame": {
+      "width": 820,
+      "height": 557,
+      "unit": "mm",
+      "centerY": -4
+    },
+    "source": "extra",
+    "stereo": false
+  }
+]

@@ -73,18 +73,10 @@ Ironheart não tem equivalente lá para medir.
 
 ## Caixas de fábrica
 
-As seis caixas novas já têm som próprio: ver [Caixas de fábrica](caixas-de-fabrica.md). Falta a
-arte. Por enquanto elas usam a de outra caixa, com o nome dela na placa:
-
-| Caixa | Arte usada hoje | O que gerar |
-|---|---|---|
-| Chime 2×12 | Studio 2×12 | Caixa aberta com dois falantes de 12", marrom com losangos dourados, par do Chime 30 |
-| Tweed 4×10 | Brit 4×12 | Caixa aberta com quatro falantes de 10", tweed com tecido marrom listrado, par do Tweed '59 |
-| Brit 4×12 Closed | Brit 4×12 | Só a placa com o nome novo |
-| Open 1×12 American | Open 1×12 | Só a placa com o nome novo |
-
-As placas dos lugares "Sua IR" também entram no [pedido](pedido-serie-06/PEDIDO.md). Quando a arte
-chegar, ela vai para `assets/gear/serie-06/`; depois tire o empréstimo em `factoryCabinets`, no `apps/web/src/gear/catalog.ts`. Sem marcas de fabricantes.
+As seis caixas novas têm som próprio ([Caixas de fábrica](caixas-de-fabrica.md)) e, desde
+30/12/2026, a arte delas: a Parte A do pedido chegou e está em `assets/gear/serie-06a/`. Não
+falta nada aqui. A V30 4×12 e a Studio 2×12 usam de propósito o desenho da Série 02, que já traz
+o nome delas na placa.
 
 As antigas ficam como estão: trocar os arquivos delas mudaria os presets salvos.
 

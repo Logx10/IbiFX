@@ -55,3 +55,31 @@ test('cada controle do motor gira um pivô do GLB', async () => {
     }
   }
 });
+
+// O modo 2D troca body por open ao tirar a grade; a biblioteca usa thumb.
+test('cada caixa da Série 06A traz as vistas que a tela usa', async () => {
+  const folder = `${gear}serie-06a/`;
+  const list = JSON.parse(await readFile(`${folder}catalogo.json`, 'utf8'));
+  assert.equal(list.length, 6);
+  for (const { id, W, H } of list) {
+    for (const view of ['body', 'open', 'thumb']) {
+      const png = await readFile(`${folder}${id}/${view}.png`);
+      assert.equal(png.toString('latin1', 1, 4), 'PNG', `${id}/${view}`);
+      const width = png.readUInt32BE(16), height = png.readUInt32BE(20);
+      assert.ok(Math.abs(width / height - W / H) < 0.01, `${id}/${view}: ${width}×${height} não é o quadro ${W}×${H}`);
+    }
+    // Um grupo só para o tecido, a placa e a assinatura (README do pacote).
+    const nodesOf = await nodes(`${folder}models/${id}.glb`);
+    assert.equal(nodesOf.filter((node) => node.extras?.isGrille).length, 1, `${id}: grade`);
+  }
+});
+
+// A biblioteca e a cadeia mostram a thumb; sem ela o card fica vazio.
+test('todo equipamento com arte tem miniatura leve', async () => {
+  for (const series of (await readdir(gear)).filter((name) => name.startsWith('serie-'))) {
+    for (const { id } of JSON.parse(await readFile(`${gear}${series}/catalogo.json`, 'utf8'))) {
+      const png = await readFile(`${gear}${series}/${id}/thumb.png`);
+      assert.ok(png.readUInt32BE(16) <= 520, `${series}/${id}: miniatura com ${png.readUInt32BE(16)} px`);
+    }
+  }
+});

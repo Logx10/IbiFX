@@ -66,6 +66,8 @@ type Record3D = {
   rocker?: THREE.Object3D; plunger?: THREE.Object3D; marker: THREE.Mesh; pedal: boolean;
   // Caixa do modelo no espaço do próprio equipamento, medida antes de entrar na cena.
   bounds: THREE.Box3;
+  // Só nas caixas: a alça de cima e a altura da tampa sem ela.
+  straps: THREE.Object3D[]; lid: number;
   // Telas e ponteiro ligados ao motor (Série 04).
   displays?: Displays;
 };
@@ -256,15 +258,26 @@ export class Stage {
     root.add(model);
     root.userData.unit = unit.id;
     const record: Record3D = { unit, root, model, nodes: new Map(), levers: new Map(), rest: new Map(), lights: [], owned: [],
-      marker: new THREE.Mesh(this.markerGeometry, this.materials.marker), pedal: isPedal(unit.gear), bounds: new THREE.Box3() };
+      marker: new THREE.Mesh(this.markerGeometry, this.materials.marker), pedal: isPedal(unit.gear), bounds: new THREE.Box3(), straps: [], lid: -Infinity };
+    const cabinet = unit.gear.category === 'Gabinetes';
     root.updateMatrixWorld(true);
     // O microfone fica na frente da caixa: fora da medida, senão o amp
     // alinha pela ponta dele e sai da caixa.
     model.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
-      for (let parent: THREE.Object3D | null = object; parent; parent = parent.parent) if (parent.userData.isMicrophone) return;
+      let strap: THREE.Object3D | undefined;
+      for (let parent: THREE.Object3D | null = object; parent; parent = parent.parent) {
+        if (parent.userData.isMicrophone) return;
+        // Alça de cima; as embutidas nas laterais não atrapalham o amp. O
+        // GLTFLoader troca os espaços do nome por "_".
+        if (cabinet && /^(Handle|Carry_strap)/.test(parent.name)) strap = parent;
+        else if (parent.name.startsWith('Recessed_handle')) strap = undefined;
+      }
       if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
-      record.bounds.union(object.geometry.boundingBox!.clone().applyMatrix4(object.matrixWorld));
+      const box = object.geometry.boundingBox!.clone().applyMatrix4(object.matrixWorld);
+      record.bounds.union(box);
+      if (!strap) record.lid = Math.max(record.lid, box.max.y);
+      else if (!record.straps.includes(strap)) record.straps.push(strap);
     });
     model.traverse((object) => {
       const data = object.userData;
@@ -338,7 +351,11 @@ export class Stage {
         if (!record) continue;
         const box = bounds(record);
         record.root.position.set(center - (box.min.x + box.max.x) / 2, y - box.min.y + 0.002, front - box.max.z);
-        y += box.max.y - box.min.y + 0.004;
+        // Com o amp em cima, ele apoia na tampa e a alça da caixa fica dobrada
+        // embaixo dele; sem isso o cabeçote flutuava na altura da alça.
+        const covered = record === column.cab && !!(column.amp || column.racks.length);
+        for (const strap of record.straps) strap.visible = !covered;
+        y += (covered ? record.lid : box.max.y) - box.min.y + 0.004;
         const size = box.getSize(V());
         record.marker.scale.set(size.x * 0.6, 0.003, 0.004);
         record.marker.position.set((box.min.x + box.max.x) / 2, box.min.y + 0.0015, box.max.z + 0.006);

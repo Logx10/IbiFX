@@ -17,7 +17,8 @@ barra do editor. A escolha fica salva no navegador.
 ## 3D: o rig inteiro
 
 - Pedais numa pedaleira na frente, na ordem da cadeia, ligados por cabos.
-  Amps em cima da caixa que os segue. Racks empilhados numa coluna própria.
+  Amps em cima da caixa que os segue, apoiados na tampa: a alça da caixa some
+  embaixo deles. Racks empilhados numa coluna própria.
   Uma prévia da biblioteca aparece sozinha.
 - Vistas: **Conjunto**, **Pedaleira** (de cima), **Amp e caixa** (de frente)
   e **Foco** (só o equipamento selecionado).
@@ -37,7 +38,7 @@ que trazem `parameterId` e `moduleOffset` (ou `controlKey`). O 3D gira esses
 pivôs: knob no eixo Y local, `−(−135° + 270° × fração)`; alavancas no eixo
 original delas; faders deslocam em Z; o wah inclina em X.
 
-O build gera `models/<id>.glb.gz` com gzip (de 105 MB para cerca de 35 MB) e
+O build gera `models/<série>/<id>.glb.gz` com gzip e
 o navegador descomprime com `DecompressionStream`. three.js e os modelos só
 baixam quando alguém abre o 3D. `verify:dist` confere um GLB inteiro por
 equipamento e tem orçamento próprio para eles; `tests/web-models.test.mjs`

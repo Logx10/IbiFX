@@ -50,7 +50,14 @@ para elas. Na web, saem da biblioteca e aparecem como "(antiga)" nos rigs que j�
 Os lugares para carregar uma IR própria na web se chamam **Sua IR 4×12** e **Sua IR 2×12**.
 São os antigos "V30 4×12" e "Studio 2×12", com os mesmos IDs `visual.*`.
 
-## Arte pendente
+## Arte
 
-As novas usam a arte que já existia, com o nome antigo impresso na placa. A lista do que falta
-está em [Pendências dos amps](pendencias-amps.md#caixas-de-fábrica).
+| Caixa | Desenho |
+|---|---|
+| Chime 2×12, Tweed 4×10, Brit 4×12 Closed, Open 1×12 American | Série 06A |
+| V30 4×12, Studio 2×12 | Série 02, que já traz o nome delas na placa |
+| Sua IR 4×12, Sua IR 2×12 | Série 06A |
+| As duas "(antiga)" | Série 02 |
+
+As duas "Sua IR" têm arte nas duas séries, com o mesmo ID. Por isso o endereço do modelo 3D no
+site inclui a série: `models/<série>/<id>.glb.gz`.

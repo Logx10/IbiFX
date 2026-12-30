@@ -107,7 +107,7 @@ npm run dev
 
 No Windows, veja as variações no [README](../README.md). A versão do Emscripten usada no
 CI está em `.github/workflows/build-web.yml`. No Mac de origem deram 85 testes no CTest e
-108 no Node, com `IBIFX_NATIVE_ENGINE` e `IBIFX_CLAP_HOST` (o caminho do `test_clap_plugin`)
+110 no Node, com `IBIFX_NATIVE_ENGINE` e `IBIFX_CLAP_HOST` (o caminho do `test_clap_plugin`)
 definidos; sem eles, alguns são pulados.
 
 ## 4. O que pode quebrar em código que conversa com o motor
@@ -190,9 +190,10 @@ A pessoa pretende divulgar o projeto em breve. A ordem combinada como sugestão:
 1. Juntar o Studio do Windows, testar com a guitarra (seção 5) e corrigir o que aparecer.
 2. PR para a `main`. O merge publica o [site](https://logx10.github.io/IbiFX/) e coloca o README
    novo na página do projeto.
-3. Arte da Chime 2×12 e da Tweed 4×10, que ainda usam o desenho de outra caixa
-   ([Pendências dos amps](pendencias-amps.md#caixas-de-fábrica)). Os prompts estão em
-   [Prompts da Série 06](pedido-serie-06/PROMPTS.md).
+3. Arte dos sete amps com chave de canal (Parte B da Série 06,
+   [Pendências dos amps](pendencias-amps.md#assets-a-gerar)). Os prompts estão em
+   [Prompts da Série 06](pedido-serie-06/PROMPTS.md). A das caixas já entrou. Não impede a
+   divulgação: os controles funcionam no painel lateral.
 4. Versão estável. A 0.0.1, de 22/11/2026, não tem os amps e pedais revisados nem as caixas
    novas. Suba a versão no `CMakeLists.txt` e tire do README o aviso sobre a versão antiga.
 5. Executáveis para download. A sugestão é distribuir o Studio, que tem a mesma tela do site:
