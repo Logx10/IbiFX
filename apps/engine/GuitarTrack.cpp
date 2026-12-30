@@ -598,6 +598,7 @@ void GuitarTrack::startExport(const Json& rig, bool music, const fs::path& base)
     auto engine = std::make_shared<LiveEngine>();
     { const RigBindings bindings(engine->chain(), rig); }
     engine->setPickupMode(m_live.pickupMode());
+    engine->setPickupTrim(m_live.pickupToneDb(), m_live.pickupLevelDb());
     if (!engine->prepareOffline(m_rate, kBlock)) throw std::runtime_error(engine->lastError());
     auto scene = scene::capture(m_live.chain());
     scene.transitionMs = 0;

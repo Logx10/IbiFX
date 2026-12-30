@@ -1078,3 +1078,12 @@ Validação: 80/80 no CTest, 98/98 testes Node e `tsc`. Os 18 presets do reposit
 - O som não mudou.
 
 Validação: 84/84 no CTest e o contrato entre a web e o motor, 110/110 testes Node, `tsc` e `verify:dist`.
+
+## 30/12/2026 · Humbucker da ponte e do braço
+
+- Dois modos novos no Captador, para tocar com uma Strat e soar mais perto de uma Les Paul. Eles somam à conversão antiga o efeito médio da posição e das duas bobinas.
+- Ajustes de Brilho e Volume no Studio, que também valem na exportação da guitarra gravada.
+- Os modos antigos continuam com o mesmo som.
+- Como é calculado, com as medidas e os limites: [Simulação de captadores](simulacao-de-captadores.md#posição-e-duas-bobinas).
+
+Validação: 84/84 no CTest e o contrato entre a web e o motor, 110/110 testes Node, ASan+UBSan no teste do captador, `tsc` e `verify:dist`. Falta a audição com guitarra.

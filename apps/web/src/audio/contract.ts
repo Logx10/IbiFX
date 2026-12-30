@@ -75,7 +75,10 @@ export type PracticeState = {
   recording: { take: boolean; session: boolean; seconds: number; folder: string; files: string[] };
   guitar?: GuitarState;
   diLoop: DiLoopState;
+  // Conversão de captador e o ajuste dela, em dB (−6 a 6).
   pickup: number;
+  pickupTone?: number;
+  pickupLevel?: number;
   profiling: boolean;
 };
 // Desenho da faixa aberta: pico e nível médio, de 0 a 255, a cada 10 ms da
@@ -83,7 +86,7 @@ export type PracticeState = {
 export type Wave = { peaks: number[]; levels: number[] };
 export type ToolCommand =
   | { action: 'tuner'; enabled: boolean; muted: boolean }
-  | { action: 'pickup'; mode: number }
+  | { action: 'pickup'; mode: number; tone?: number; level?: number }
   | { action: 'profile'; enabled: boolean }
   | { action: 'load'; path: string; name: string }
   | { action: 'play' } | { action: 'pause' }

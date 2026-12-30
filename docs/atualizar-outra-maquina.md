@@ -156,6 +156,10 @@ tire da cadeia e coloque de novo para ouvir a nova.
 10. Aba Prática: gravar a guitarra por cima de uma música (R), cortar (C), desfazer (Ctrl+Z) e
     ouvir se ela ficou no tempo. O "Adiantar" acerta o que sobrar, e depende da interface. Os atalhos
     estão no [Plano da aba Prática](plano-pratica.md#atalhos).
+11. Captador, na aba Prática: com uma Strat, só o captador da ponte e "Single → humbucker da ponte";
+    depois o mesmo no braço. Ouvir limpo e com ganho, e ver se ficou abafado ou alto demais. O
+    Brilho e o Volume corrigem; anote os valores para virarem o padrão. Veja
+    [Simulação de captadores](simulacao-de-captadores.md).
 
 ### Plugin CLAP
 

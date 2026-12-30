@@ -10,13 +10,18 @@ entrada de áudio, antes dos pedais e amplificadores virtuais.
 
 ## Como usar
 
-Na interface desktop, localize **Captador** ao lado dos medidores **IN** e
-**OUT** e escolha um dos modos:
+No Studio, abra a aba **Prática** e procure **Captador**. Para soar como uma guitarra de
+humbuckers com uma Strat, use só o captador da ponte ou só o do braço, com o tone aberto, e
+escolha o modo do mesmo lado. **Brilho** e **Volume** fazem o ajuste fino. As posições que
+misturam dois singles não têm conversão própria.
+
+Na interface desktop antiga, ele fica ao lado dos medidores **IN** e **OUT**, sem o ajuste fino:
 
 | Modo | Use quando | Resultado esperado |
 | --- | --- | --- |
 | Original | Quiser ouvir a guitarra sem conversão | Sinal de entrada preservado |
-| Single → Humbucker | Estiver usando um single coil, de preferência o da ponte | Mais nível e menos brilho relativo |
+| Single → humbucker da ponte ou do braço | Estiver usando o single do mesmo lado | O mais próximo de uma guitarra de humbuckers |
+| Single → Humbucker | Estiver usando outro single coil | Mais nível e menos brilho relativo |
 | Humbucker → Single | Estiver usando um humbucker | Menos nível e mais brilho relativo |
 
 O modo é global e não ocupa espaço na cadeia de efeitos. Ao mudar de preset,

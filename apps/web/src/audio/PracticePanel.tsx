@@ -5,7 +5,10 @@ import { practiceAction, practiceHelp, type PracticeAction } from './practiceKey
 import { TrackWave, type ZoomControl } from './TrackWave';
 import { snapToBeat } from './waveView';
 
-const pickups = ['Original', 'Single → humbucker', 'Humbucker → single'];
+// O número é o modo do motor (src/PickupSimulator.h).
+const pickups: [number, string][] = [[0, 'Original'], [3, 'Single → humbucker da ponte'], [4, 'Single → humbucker do braço'],
+  [1, 'Single → humbucker (simples)'], [2, 'Humbucker → single']];
+const decibels = (value: number) => `${value > 0 ? '+' : ''}${value.toLocaleString('pt-BR')} dB`;
 const speeds = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 
 // Prática: faixa de apoio com trecho A–B, metrônomo, loop de DI, gravação da
@@ -261,9 +264,22 @@ export function PracticePanel({ studio, onClose }: { studio: Studio; onClose: ()
         <p className="practice-note">Grava o que você ouve: guitarra, faixa e clique.</p>
         <label className="practice-select">Captador
           <select value={practice.pickup} onChange={(event) => void run({ action: 'pickup', mode: Number(event.target.value) })}>
-            {pickups.map((name, index) => <option key={name} value={index}>{name}</option>)}
+            {pickups.map(([mode, name]) => <option key={mode} value={mode}>{name}</option>)}
           </select>
         </label>
+        {practice.pickup > 0 && practice.pickupTone !== undefined && practice.pickupLevel !== undefined && <>
+          <label className="practice-volume">Brilho
+            <input type="range" min={-6} max={6} step={0.5} value={practice.pickupTone} aria-label="Brilho do captador"
+              onChange={(event) => void run({ action: 'pickup', mode: practice.pickup, tone: Number(event.target.value) })} />
+            <output>{decibels(practice.pickupTone)}</output>
+          </label>
+          <label className="practice-volume">Volume
+            <input type="range" min={-6} max={6} step={0.5} value={practice.pickupLevel} aria-label="Volume do captador"
+              onChange={(event) => void run({ action: 'pickup', mode: practice.pickup, level: Number(event.target.value) })} />
+            <output>{decibels(practice.pickupLevel)}</output>
+          </label>
+          {practice.pickup >= 3 && <p className="practice-note">Na guitarra, use só o captador {practice.pickup === 3 ? 'da ponte' : 'do braço'}, com o tone aberto.</p>}
+        </>}
       </section>
     </div>
   </section>;

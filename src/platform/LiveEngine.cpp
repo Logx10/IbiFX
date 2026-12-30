@@ -177,6 +177,14 @@ PickupSimulator::Mode LiveEngine::pickupMode() const
     return m_pickupSimulator.mode();
 }
 
+void LiveEngine::setPickupTrim(double toneDb, double levelDb)
+{
+    m_pickupSimulator.setTrim(toneDb, levelDb);
+}
+
+double LiveEngine::pickupToneDb() const { return m_pickupSimulator.toneDb(); }
+double LiveEngine::pickupLevelDb() const { return m_pickupSimulator.levelDb(); }
+
 ReampRecorder& LiveEngine::reampRecorder()
 {
     return m_reampRecorder;

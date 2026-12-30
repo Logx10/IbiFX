@@ -177,6 +177,10 @@ public:
     // ligado; a thread de audio suaviza a troca. Nao altera o sinal seco.
     void setPickupMode(PickupSimulator::Mode mode);
     PickupSimulator::Mode pickupMode() const;
+    // Brilho e volume da conversao, em dB.
+    void setPickupTrim(double toneDb, double levelDb);
+    double pickupToneDb() const;
+    double pickupLevelDb() const;
 
 private:
     // Prepara cadeia, gravador, prática e afinador numa taxa. Só com o

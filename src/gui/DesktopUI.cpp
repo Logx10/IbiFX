@@ -3923,7 +3923,8 @@ void DesktopUI::drawWorkspaceHeader()
         int pickupMode = static_cast<int>(m_engine.pickupMode());
         ImGui::SetNextItemWidth(std::max(120.0f, ImGui::GetContentRegionAvail().x));
         if (ImGui::Combo("##pickup", &pickupMode,
-                         "Captador: original\0Single -> Humbucker\0Humbucker -> Single\0"))
+                         "Captador: original\0Single -> Humbucker\0Humbucker -> Single\0"
+                         "Single -> Humbucker da ponte\0Single -> Humbucker do braco\0"))
             m_engine.setPickupMode(static_cast<PickupSimulator::Mode>(pickupMode));
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Simulacao de captador, global, antes dos efeitos.\n"

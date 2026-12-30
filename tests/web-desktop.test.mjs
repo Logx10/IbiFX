@@ -135,6 +135,13 @@ test('o motor nativo toca pela ponte do Studio, com afinador, prática, gravaç�
       await assert.rejects(tools.run({ action: 'bpm', bpm: 900 }), /bpm/);
       await assert.rejects(tools.run({ action: 'loop', start: 2, end: 1, enabled: true }), /fim do trecho/);
       await tools.run({ action: 'metronome', enabled: true, volume: 0.3 });
+      // O ajuste que não vem no comando fica como estava.
+      await tools.run({ action: 'pickup', mode: 3, tone: 2, level: -1.5 });
+      await tools.run({ action: 'pickup', mode: 4, tone: -3 });
+      await assert.rejects(tools.run({ action: 'pickup', mode: 5 }), /Valor inválido/);
+      const { pickup, pickupTone, pickupLevel } = await tools.practice();
+      assert.deepEqual({ pickup, pickupTone, pickupLevel }, { pickup: 4, pickupTone: -3, pickupLevel: -1.5 });
+      await tools.run({ action: 'pickup', mode: 0, tone: 0, level: 0 });
 
       await tools.run({ action: 'record', kind: 'take', on: true });
       assert.equal((await tools.practice()).recording.take, true);

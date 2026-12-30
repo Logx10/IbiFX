@@ -278,7 +278,8 @@ struct NativeHost::Session
                 {"diLoop", {{"state", diState(looper.state())}, {"take", looper.takeSeconds()},
                             {"recorded", looper.recordedSeconds()}, {"playhead", looper.playheadSeconds()},
                             {"loop", looper.loop()}}},
-                {"pickup", static_cast<int>(live.pickupMode())}, {"profiling", live.moduleProfiling()}};
+                {"pickup", static_cast<int>(live.pickupMode())},
+                {"pickupTone", live.pickupToneDb()}, {"pickupLevel", live.pickupLevelDb()}, {"profiling", live.moduleProfiling()}};
     }
 
     static Json drumStyles()
@@ -458,7 +459,14 @@ struct NativeHost::Session
             live.setTunerMuted(request.at("muted").get<bool>());
         }
         else if (action == "pickup")
-            live.setPickupMode(static_cast<PickupSimulator::Mode>(static_cast<int>(number(request, "mode", 0, 2))));
+        {
+            constexpr double trim = PickupSimulator::kTrimDb;
+            const int mode = static_cast<int>(number(request, "mode", 0, PickupSimulator::kModes - 1));
+            const double tone = request.contains("tone") ? number(request, "tone", -trim, trim) : live.pickupToneDb();
+            const double level = request.contains("level") ? number(request, "level", -trim, trim) : live.pickupLevelDb();
+            live.setPickupMode(static_cast<PickupSimulator::Mode>(mode));
+            live.setPickupTrim(tone, level);
+        }
         else if (action == "profile") live.setModuleProfiling(request.at("enabled").get<bool>());
         else if (action == "load") loadTrack(request);
         else if (action == "speed") changeSpeed(number(request, "speed", 0.5, 1.25));
