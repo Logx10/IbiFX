@@ -1,0 +1,250 @@
+preset Under Bridge Dual Amp
+format 5
+item stomp.orange-turbo 1
+item stomp.green-siberian 1
+item stomp.clean-boost 1
+item stomp.chrome-wah 1
+item stomp.ensemble-chorus 1
+item route.split 1
+item amp.brit-200 7
+item cab.factory.brit-4x12-closed 1
+item route.branch 1
+item amp.brit-silver 8
+item cab.factory.brit-4x12-closed 1
+item route.merge 1
+item stomp.spring-room 1
+item stomp.analog-echo 1
+item eq.studio 1
+item rack.maximizer 1
+module OrangeTurbo 1
+param distortion 0.550000012
+param tone 0.400000006
+param level 0.300000012
+param mode 1
+param taper 1
+module GreenSiberian 1
+param sustain 0.649999976
+param voice 2
+param tone 0.5
+param volume 0.5
+module CleanBoost 1
+param gain 0.449999988
+module Wah 1
+param position 0.5
+param depth 9
+param range 0
+param voice 1
+module Chorus 1
+param rate 0.800000012
+param depth 0.699999988
+param mix 0.449999988
+param voice 1
+module Split 0
+param pan -0.5
+param level 1
+module HighPass 0
+param frequency 30
+module Gain 0
+param gain 2
+module BritPreamp 0
+param gain 0.300000012
+param circuit 2
+param voice 2
+module ToneStack 0
+param bass 0.449999988
+param mid 0.600000024
+param treble 0.449999988
+param circuit 3
+module Gain 0
+param gain 4
+module PowerAmp 0
+param drive 0.800000012
+param presence 0.400000006
+param sag 0.189999998
+param sagLoad 2.5
+param sagTime 30
+param coupling 5
+module Gain 0
+param gain 0.329849988
+module Cabinet 0
+ir irs/Factory/Brit 4x12 Closed.wav
+param mix 1
+module Branch 0
+param pan 0.5
+param level 1.5
+module Gain 0
+param gain 1
+module Gain 0
+param gain 1
+module JubileePreamp 0
+param gain 0.300000012
+param channel 1
+param lead 0.5
+module Gain 0
+param gain 1
+module ToneStack 0
+param bass 0.449999988
+param mid 0.649999976
+param treble 0.400000006
+param circuit 4
+module Gain 0
+param gain 2
+module PowerAmp 0
+param drive 1.5
+param presence 0.5
+param sag 0.330000013
+param sagLoad 4
+param sagTime 50
+module Gain 0
+param gain 1.1128
+module Cabinet 0
+ir irs/Factory/Brit 4x12 Closed.wav
+param mix 1
+module Merge 0
+module SpringReverb 0
+param decay 0.449999988
+param damping 0.720000029
+param mix 0.159999996
+module AnalogEcho 1
+param time 0.319999993
+param feedback 0.200000003
+param mix 0
+param voice 1
+module StudioEQ 0
+param lowCut 80
+param lowMidFreq 300
+param midFreq 900
+param midQ 0.699999988
+param highMidFreq 3000
+param highCut 10000
+param lowMidGain 0
+param midGain 0
+param highMidGain -2.5
+param level -4.33199978
+module Maximizer 0
+param threshold -0
+param ceiling -1
+scene 0 5814677 20 0 0 "Limpo"
+slot OrangeTurbo 1 0 distortion 0.550000012 tone 0.400000006 level 0.300000012 mode 1 taper 1
+slot GreenSiberian 1 0 sustain 0.649999976 tone 0.5 volume 0.5 voice 2
+slot CleanBoost 1 0 gain 0.449999988
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot Chorus 1 0 rate 0.800000012 depth 0.699999988 mix 0.449999988 voice 1
+slot Split 0 0 level 1 invert 0 pan -0.5
+slot HighPass 0 0 frequency 30
+slot Gain 0 0 gain 2
+slot BritPreamp 0 0 gain 0.300000012 circuit 2 channel 0 voice 2
+slot ToneStack 0 0 bass 0.449999988 mid 0.600000024 treble 0.449999988 circuit 3
+slot Gain 0 0 gain 4
+slot PowerAmp 0 0 drive 0.800000012 sag 0.189999998 presence 0.400000006 coupling 5 sagLoad 2.5 sagTime 30 load 0
+slot Gain 0 0 gain 0.329849988
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 1.5 invert 0 pan 0.5
+slot Gain 0 0 gain 1
+slot Gain 0 0 gain 1
+slot JubileePreamp 0 0 gain 0.300000012 channel 1 lead 0.5
+slot Gain 0 0 gain 1
+slot ToneStack 0 0 bass 0.449999988 mid 0.649999976 treble 0.400000006 circuit 4
+slot Gain 0 0 gain 2
+slot PowerAmp 0 0 drive 1.5 sag 0.330000013 presence 0.5 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 0 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot SpringReverb 0 0 decay 0.449999988 damping 0.720000029 mix 0.159999996
+slot AnalogEcho 1 0 time 0.319999993 feedback 0.200000003 mix 0 voice 1
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 0 lowMidQ 1 midFreq 900 midGain 0 midQ 0.699999988 highMidFreq 3000 highMidGain -2.5 highMidQ 1 highFreq 8000 highGain 0 highCut 10000 level -4.33199978
+slot Maximizer 0 0 threshold -0 ceiling -1 release 50
+endScene
+scene 1 14066250 20 1 0 "Crunch"
+slot OrangeTurbo 1 0 distortion 0.550000012 tone 0.400000006 level 0.300000012 mode 1 taper 1
+slot GreenSiberian 1 0 sustain 0.649999976 tone 0.5 volume 0.5 voice 2
+slot CleanBoost 0 0 gain 0.449999988
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot Chorus 1 0 rate 0.800000012 depth 0.699999988 mix 0.449999988 voice 1
+slot Split 0 0 level 0.899999976 invert 0 pan -0.5
+slot HighPass 0 0 frequency 30
+slot Gain 0 0 gain 2
+slot BritPreamp 0 0 gain 0.349999994 circuit 2 channel 0 voice 2
+slot ToneStack 0 0 bass 0.449999988 mid 0.600000024 treble 0.449999988 circuit 3
+slot Gain 0 0 gain 4
+slot PowerAmp 0 0 drive 0.800000012 sag 0.189999998 presence 0.400000006 coupling 5 sagLoad 2.5 sagTime 30 load 0
+slot Gain 0 0 gain 0.329849988
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 1 invert 0 pan 0.5
+slot Gain 0 0 gain 1
+slot Gain 0 0 gain 1
+slot JubileePreamp 0 0 gain 0.600000024 channel 2 lead 0.5
+slot Gain 0 0 gain 1
+slot ToneStack 0 0 bass 0.449999988 mid 0.649999976 treble 0.419999987 circuit 4
+slot Gain 0 0 gain 2
+slot PowerAmp 0 0 drive 1.5 sag 0.330000013 presence 0.5 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 0 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot SpringReverb 0 0 decay 0.449999988 damping 0.720000029 mix 0.100000001
+slot AnalogEcho 1 0 time 0.319999993 feedback 0.200000003 mix 0 voice 1
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 0 lowMidQ 1 midFreq 900 midGain 0 midQ 0.699999988 highMidFreq 3000 highMidGain -2 highMidQ 1 highFreq 8000 highGain 0 highCut 10000 level -7.38600016
+slot Maximizer 0 0 threshold -1 ceiling -1 release 50
+endScene
+scene 2 13593150 20 2 0 "Solo"
+slot OrangeTurbo 0 0 distortion 0.550000012 tone 0.400000006 level 0.300000012 mode 1 taper 1
+slot GreenSiberian 1 0 sustain 0.649999976 tone 0.5 volume 0.5 voice 2
+slot CleanBoost 1 0 gain 0.449999988
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot Chorus 1 0 rate 0.800000012 depth 0.699999988 mix 0.449999988 voice 1
+slot Split 0 0 level 1 invert 0 pan -0.5
+slot HighPass 0 0 frequency 30
+slot Gain 0 0 gain 2
+slot BritPreamp 0 0 gain 0.319999993 circuit 2 channel 0 voice 2
+slot ToneStack 0 0 bass 0.449999988 mid 0.600000024 treble 0.550000012 circuit 3
+slot Gain 0 0 gain 4
+slot PowerAmp 0 0 drive 0.800000012 sag 0.189999998 presence 0.400000006 coupling 5 sagLoad 2.5 sagTime 30 load 0
+slot Gain 0 0 gain 0.329849988
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 0.899999976 invert 0 pan 0.5
+slot Gain 0 0 gain 1
+slot Gain 0 0 gain 1
+slot JubileePreamp 0 0 gain 0.400000006 channel 1 lead 0.5
+slot Gain 0 0 gain 1
+slot ToneStack 0 0 bass 0.449999988 mid 0.649999976 treble 0.5 circuit 4
+slot Gain 0 0 gain 2
+slot PowerAmp 0 0 drive 1.5 sag 0.330000013 presence 0.5 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 0 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot SpringReverb 0 0 decay 0.449999988 damping 0.720000029 mix 0.159999996
+slot AnalogEcho 0 0 time 0.360000014 feedback 0.25 mix 0.140000001 voice 1
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 5 lowMidQ 1 midFreq 900 midGain -7 midQ 0.699999988 highMidFreq 3000 highMidGain 1 highMidQ 1 highFreq 8000 highGain 0 highCut 10000 level -6.65199995
+slot Maximizer 0 0 threshold -1.5 ceiling -1 release 50
+endScene
+scene 3 9280075 20 3 0 "Fuzz"
+slot OrangeTurbo 1 0 distortion 0.550000012 tone 0.400000006 level 0.300000012 mode 1 taper 1
+slot GreenSiberian 0 0 sustain 0.649999976 tone 0.5 volume 0.5 voice 2
+slot CleanBoost 1 0 gain 0.449999988
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot Chorus 1 0 rate 0.800000012 depth 0.699999988 mix 0.449999988 voice 1
+slot Split 0 0 level 1.10000002 invert 0 pan -0.5
+slot HighPass 0 0 frequency 30
+slot Gain 0 0 gain 2
+slot BritPreamp 0 0 gain 0.319999993 circuit 2 channel 0 voice 2
+slot ToneStack 0 0 bass 0.449999988 mid 0.600000024 treble 0.5 circuit 3
+slot Gain 0 0 gain 4
+slot PowerAmp 0 0 drive 0.800000012 sag 0.189999998 presence 0.400000006 coupling 5 sagLoad 2.5 sagTime 30 load 0
+slot Gain 0 0 gain 0.329849988
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 0.899999976 invert 0 pan 0.5
+slot Gain 0 0 gain 1
+slot Gain 0 0 gain 1
+slot JubileePreamp 0 0 gain 0.400000006 channel 1 lead 0.5
+slot Gain 0 0 gain 1
+slot ToneStack 0 0 bass 0.449999988 mid 0.649999976 treble 0.419999987 circuit 4
+slot Gain 0 0 gain 2
+slot PowerAmp 0 0 drive 1.5 sag 0.330000013 presence 0.5 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 0 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot SpringReverb 0 0 decay 0.449999988 damping 0.720000029 mix 0.200000003
+slot AnalogEcho 0 0 time 0.419999987 feedback 0.319999993 mix 0.200000003 voice 1
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 1 lowMidQ 1 midFreq 900 midGain 1 midQ 0.699999988 highMidFreq 3000 highMidGain -1.5 highMidQ 1 highFreq 8000 highGain 0 highCut 10000 level -8.26000023
+slot Maximizer 0 0 threshold -1.5 ceiling -1 release 50
+endScene

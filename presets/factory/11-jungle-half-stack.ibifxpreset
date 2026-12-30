@@ -1,0 +1,247 @@
+preset Jungle Half Stack
+format 5
+item stomp.gate 1
+item stomp.chrome-wah 1
+item stomp.clean-boost 1
+item stomp.blue-chorus 1
+item route.split 1
+item amp.brit-800 7
+item cab.factory.v30-4x12 1
+item route.branch 1
+item amp.brit-silver 8
+item cab.factory.v30-4x12 1
+item route.merge 1
+item rack.digital-delay 1
+item rack.plate-reverb 1
+item eq.studio 1
+item rack.studio-compressor 1
+item rack.maximizer 1
+module NoiseGate 1
+param threshold 0.0120000001
+param release 0.405999988
+param voice 1
+module Wah 1
+param position 0.5
+param depth 9
+param range 0
+param voice 1
+module CleanBoost 1
+param gain 0.449999988
+module Chorus 0
+param rate 0.800000012
+param depth 0.600000024
+param mix 0.400000006
+param voice 3
+module Split 0
+param level 0
+module HighPass 1
+param frequency 30
+module Gain 1
+param gain 2
+module BritPreamp 1
+param gain 0.550000012
+param circuit 1
+module ToneStack 1
+param bass 0.5
+param mid 0.850000024
+param treble 0.699999988
+param circuit 1
+module Gain 1
+param gain 0.200000003
+module PowerAmp 1
+param drive 2.20000005
+param presence 0.800000012
+param sag 0.330000013
+param sagLoad 1.60000002
+param sagTime 50
+param coupling 5
+module Gain 1
+param gain 0.365999997
+module Cabinet 0
+ir irs/Factory/V30 4x12.wav
+param mix 1
+module Branch 0
+param level 1
+module Gain 0
+param gain 1
+module Gain 0
+param gain 1
+module JubileePreamp 0
+param gain 0.400000006
+param channel 1
+param lead 0
+module Gain 0
+param gain 1
+module ToneStack 0
+param bass 0.899999976
+param mid 0.300000012
+param treble 0.550000012
+param circuit 4
+module Gain 0
+param gain 4
+module PowerAmp 0
+param drive 1.5
+param presence 0
+param sag 0.330000013
+param sagLoad 4
+param sagTime 50
+module Gain 0
+param gain 1.1128
+module Cabinet 0
+ir irs/Factory/V30 4x12.wav
+param mix 1
+module Merge 0
+module Delay 1
+param time 0.317999989
+param feedback 0.200000003
+param mix 0
+param voice 1
+module PlateReverb 0
+param mix 0.140000001
+param decay 1.79999995
+param lowcut 250
+module StudioEQ 0
+param lowCut 80
+param lowMidFreq 300
+param midFreq 900
+param midQ 0.699999988
+param highMidFreq 3000
+param highCut 9000
+param lowMidGain 0
+param midGain 0
+param highMidGain 0
+param level -5.625
+module StudioCompressor 0
+param makeup 0
+param threshold -18
+param ratio 2
+param attack 25
+param release 120
+param mix 0.5
+module Maximizer 0
+param threshold -0
+param ceiling -1
+scene 0 5814677 20 0 0 "Limpo"
+slot NoiseGate 1 0 threshold 0.0120000001 release 0.405999988 voice 1
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot CleanBoost 1 0 gain 0.449999988
+slot Chorus 0 0 rate 0.800000012 depth 0.600000024 mix 0.400000006 voice 3
+slot Split 0 0 level 0 invert 0 pan 0
+slot HighPass 1 0 frequency 30
+slot Gain 1 0 gain 2
+slot BritPreamp 1 0 gain 0.550000012 circuit 1 channel 0 voice 0
+slot ToneStack 1 0 bass 0.5 mid 0.850000024 treble 0.699999988 circuit 1
+slot Gain 1 0 gain 0.200000003
+slot PowerAmp 1 0 drive 2.20000005 sag 0.330000013 presence 0.800000012 coupling 5 sagLoad 1.60000002 sagTime 50 load 0
+slot Gain 1 0 gain 0.365999997
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 1 invert 0 pan 0
+slot Gain 0 0 gain 1
+slot Gain 0 0 gain 1
+slot JubileePreamp 0 0 gain 0.400000006 channel 1 lead 0
+slot Gain 0 0 gain 1
+slot ToneStack 0 0 bass 0.899999976 mid 0.300000012 treble 0.550000012 circuit 4
+slot Gain 0 0 gain 4
+slot PowerAmp 0 0 drive 1.5 sag 0.330000013 presence 0 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 0 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot Delay 1 0 time 0.317999989 feedback 0.200000003 mix 0 voice 1
+slot PlateReverb 0 0 mix 0.140000001 predelay 20 decay 1.79999995 size 0.5 damping 10000 diffusion 0.850000024 width 1 lowcut 250
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 0 lowMidQ 1 midFreq 900 midGain 0 midQ 0.699999988 highMidFreq 3000 highMidGain 0 highMidQ 1 highFreq 8000 highGain 0 highCut 9000 level -5.625
+slot StudioCompressor 0 0 threshold -18 ratio 2 attack 25 release 120 knee 6 makeup 0 detectorHp 80 mix 0.5
+slot Maximizer 0 0 threshold -0 ceiling -1 release 50
+endScene
+scene 1 14066250 20 1 0 "Base"
+slot NoiseGate 0 0 threshold 0.0120000001 release 0.405999988 voice 1
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot CleanBoost 1 0 gain 0.449999988
+slot Chorus 1 0 rate 0.800000012 depth 0.600000024 mix 0.400000006 voice 3
+slot Split 0 0 level 1 invert 0 pan 0
+slot HighPass 0 0 frequency 30
+slot Gain 0 0 gain 2
+slot BritPreamp 0 0 gain 0.550000012 circuit 1 channel 0 voice 0
+slot ToneStack 0 0 bass 0.5 mid 0.850000024 treble 0.699999988 circuit 1
+slot Gain 0 0 gain 0.200000003
+slot PowerAmp 0 0 drive 2.20000005 sag 0.330000013 presence 0.800000012 coupling 5 sagLoad 1.60000002 sagTime 50 load 0
+slot Gain 0 0 gain 0.365999997
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 0 invert 0 pan 0
+slot Gain 1 0 gain 1
+slot Gain 1 0 gain 1
+slot JubileePreamp 1 0 gain 0.649999976 channel 0 lead 1
+slot Gain 1 0 gain 1
+slot ToneStack 1 0 bass 0.699999988 mid 0.699999988 treble 0.449999988 circuit 4
+slot Gain 1 0 gain 2.4000001
+slot PowerAmp 1 0 drive 1.5 sag 0.330000013 presence 0.800000012 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 1 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot Delay 1 0 time 0.317999989 feedback 0.200000003 mix 0 voice 1
+slot PlateReverb 0 0 mix 0.0500000007 predelay 20 decay 1.79999995 size 0.5 damping 10000 diffusion 0.850000024 width 1 lowcut 250
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 2 lowMidQ 1 midFreq 900 midGain 2 midQ 0.699999988 highMidFreq 3000 highMidGain -6 highMidQ 1 highFreq 8000 highGain 0 highCut 9000 level -1.94400001
+slot StudioCompressor 0 0 threshold -18 ratio 2 attack 25 release 120 knee 6 makeup 0 detectorHp 80 mix 0.5
+slot Maximizer 0 0 threshold -1 ceiling -1 release 50
+endScene
+scene 2 13593150 20 2 0 "Solo"
+slot NoiseGate 0 0 threshold 0.0120000001 release 0.405999988 voice 1
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot CleanBoost 0 0 gain 0.449999988
+slot Chorus 1 0 rate 0.800000012 depth 0.600000024 mix 0.400000006 voice 3
+slot Split 0 0 level 1 invert 0 pan 0
+slot HighPass 0 0 frequency 30
+slot Gain 0 0 gain 2
+slot BritPreamp 0 0 gain 0.550000012 circuit 1 channel 0 voice 0
+slot ToneStack 0 0 bass 0.5 mid 0.850000024 treble 0.699999988 circuit 1
+slot Gain 0 0 gain 0.200000003
+slot PowerAmp 0 0 drive 2.20000005 sag 0.330000013 presence 0.800000012 coupling 5 sagLoad 1.60000002 sagTime 50 load 0
+slot Gain 0 0 gain 0.365999997
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 0 invert 0 pan 0
+slot Gain 1 0 gain 1
+slot Gain 1 0 gain 1
+slot JubileePreamp 1 0 gain 0.649999976 channel 0 lead 1
+slot Gain 1 0 gain 1
+slot ToneStack 1 0 bass 0.699999988 mid 0.699999988 treble 0.449999988 circuit 4
+slot Gain 1 0 gain 2.4000001
+slot PowerAmp 1 0 drive 1.5 sag 0.330000013 presence 0.800000012 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 1 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot Delay 0 0 time 0.317999989 feedback 0.300000012 mix 0.119999997 voice 1
+slot PlateReverb 0 0 mix 0.119999997 predelay 20 decay 1.79999995 size 0.5 damping 10000 diffusion 0.850000024 width 1 lowcut 250
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 5 lowMidQ 1 midFreq 900 midGain 5 midQ 0.699999988 highMidFreq 3000 highMidGain -8 highMidQ 1 highFreq 8000 highGain 0 highCut 9000 level -2.94199991
+slot StudioCompressor 0 0 threshold -18 ratio 2 attack 25 release 120 knee 6 makeup 0 detectorHp 80 mix 0.5
+slot Maximizer 0 0 threshold -1.5 ceiling -1 release 50
+endScene
+scene 3 8351684 20 3 0 "Balada"
+slot NoiseGate 0 0 threshold 0.0120000001 release 0.405999988 voice 1
+slot Wah 1 0 position 0.5 depth 9 range 0 voice 1
+slot CleanBoost 1 0 gain 0.449999988
+slot Chorus 1 0 rate 0.800000012 depth 0.600000024 mix 0.400000006 voice 3
+slot Split 0 0 level 0 invert 0 pan 0
+slot HighPass 1 0 frequency 30
+slot Gain 1 0 gain 2
+slot BritPreamp 1 0 gain 0.649999976 circuit 1 channel 0 voice 0
+slot ToneStack 1 0 bass 0.5 mid 0.850000024 treble 0.699999988 circuit 1
+slot Gain 1 0 gain 0.200000003
+slot PowerAmp 1 0 drive 2.20000005 sag 0.330000013 presence 0.800000012 coupling 5 sagLoad 1.60000002 sagTime 50 load 0
+slot Gain 1 0 gain 0.365999997
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Branch 0 0 level 1 invert 0 pan 0
+slot Gain 0 0 gain 1
+slot Gain 0 0 gain 1
+slot JubileePreamp 0 0 gain 0.649999976 channel 0 lead 1
+slot Gain 0 0 gain 1
+slot ToneStack 0 0 bass 0.699999988 mid 0.699999988 treble 0.449999988 circuit 4
+slot Gain 0 0 gain 2.4000001
+slot PowerAmp 0 0 drive 1.5 sag 0.330000013 presence 0.800000012 coupling 0 sagLoad 4 sagTime 50 load 0
+slot Gain 0 0 gain 1.1128
+slot Cabinet 0 0 mix 1 blend 0.5 offset 0 invert 0
+slot Merge 0 0
+slot Delay 0 0 time 0.425000012 feedback 0.300000012 mix 0.180000007 voice 1
+slot PlateReverb 0 0 mix 0.200000003 predelay 20 decay 1.79999995 size 0.5 damping 10000 diffusion 0.850000024 width 1 lowcut 250
+slot StudioEQ 0 0 lowCut 80 lowFreq 100 lowGain 0 lowMidFreq 300 lowMidGain 4 lowMidQ 1 midFreq 900 midGain 1 midQ 0.699999988 highMidFreq 3000 highMidGain -5 highMidQ 1 highFreq 8000 highGain 0 highCut 9000 level -10.5190001
+slot StudioCompressor 0 0 threshold -18 ratio 2 attack 25 release 120 knee 6 makeup 0 detectorHp 80 mix 0.5
+slot Maximizer 0 0 threshold -1.5 ceiling -1 release 50
+endScene

@@ -1087,3 +1087,18 @@ Validação: 84/84 no CTest e o contrato entre a web e o motor, 110/110 testes N
 - Como é calculado, com as medidas e os limites: [Simulação de captadores](simulacao-de-captadores.md#posição-e-duas-bobinas).
 
 Validação: 84/84 no CTest e o contrato entre a web e o motor, 110/110 testes Node, ASan+UBSan no teste do captador, `tsc` e `verify:dist`. Falta a audição com guitarra.
+
+## 30/12/2026 · Preset Under Bridge Dual Amp
+
+- Rig completo com dois amps em paralelo (Brit 200 e Brit Silver) e quatro cenas nas teclas 1 a 4: Limpo, Crunch, Solo e Fuzz.
+- Afinado com frases de guitarra gravada direto: saturação, equilíbrio entre os amps, brilho, volume e soma em mono.
+- `ibifx_factory_presets 10` gera só esse arquivo. Os outros presets não mudaram.
+- As referências e o que foi escolha nossa: [Presets de fábrica](../presets/factory/README.md).
+
+## 30/12/2026 · Preset Jungle Half Stack
+
+- Dois amps de épocas diferentes, um por cena: Brit 800 na Base e no Solo, Brit Silver no Limpo e na Balada. O amp que não toca fica mudo e desligado.
+- Os knobs de tom são os publicados em matérias. O resto foi afinado por medição, com frases de guitarra e o Captador em humbucker da ponte.
+- Conferido: o gate não corta o fim das notas e a troca de amp não estala.
+
+Validação dos dois presets: 84/84 no CTest e o contrato entre a web e o motor, 110/110 testes Node, `tsc`, `verify:dist` e as cenas trocadas na web. Falta a audição com guitarra.

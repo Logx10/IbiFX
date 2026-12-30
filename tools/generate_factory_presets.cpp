@@ -2,6 +2,7 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "ModuleChain.h"
 #include "OutputAnalyzer.h"
 #include "PresetManager.h"
+#include "Scene.h"
 
 // Presets de fábrica. Cada um parte de uma gravação conhecida e documentada
 // (fontes em presets/factory/README.md) e termina como numa mixagem: o
@@ -53,7 +55,7 @@ void eq(Preset& preset, const std::string& parameterId, float value)
     set(preset, "eq.studio", 0, parameterId, value);
 }
 
-void bypass(Preset& preset, const std::string& gearId)
+void bypass(Preset& preset, const std::string& gearId, bool bypassed = true)
 {
     std::size_t first = 0;
     for (const auto& item : preset.chainItems)
@@ -61,7 +63,7 @@ void bypass(Preset& preset, const std::string& gearId)
         if (item.gearId == gearId)
         {
             for (std::size_t i = 0; i < item.moduleCount; ++i)
-                preset.modules[first + i].bypassed = true;
+                preset.modules[first + i].bypassed = bypassed;
             return;
         }
         first += item.moduleCount;
@@ -157,16 +159,231 @@ void finish(Preset& preset, float targetLufs, const Trim& trim)
               << valueOf(preset, trim, parameterId) << '\n';
 }
 
+// Vazio gera todos; "10" gera só o arquivo que começa assim. Regerar um preset
+// antigo reescreve o arquivo com os parâmetros que surgiram depois dele.
+std::string only;
+
+bool wanted(const std::string& file)
+{
+    return file.starts_with(only);
+}
+
 void save(Preset preset, const std::string& file, const Trim& trim, const Bus& bus)
 {
+    if (!wanted(file))
+        return;
     master(preset, bus);
     finish(preset, kTargetLufs, trim);
     preset::save(preset, "presets/factory/" + file + ".ibifxpreset");
 }
+// Guarda o preset como está na cena de índice dado (tecla e programa MIDI).
+void storeScene(Preset& preset, std::size_t index, const char* name, std::uint32_t color)
+{
+    ModuleChain chain;
+    preset::apply(preset, chain);
+    Scene snapshot = scene::capture(chain);
+    snapshot.name = name;
+    snapshot.color = color;
+    snapshot.midiProgram = static_cast<int>(index);
+    preset.scenes[index] = std::move(snapshot);
 }
 
-int main()
+void underBridge(const GearLibrary& library)
 {
+    // Under Bridge Dual Amp: pedaleira inteira e dois cabeçotes britânicos em
+    // paralelo, um limpo de 200 W e um sujo, cada um para um lado. A ordem é
+    // a do rig: distorção, fuzz, boost, wah, chorus e a divisão para os amps.
+    auto duo = library.buildSignalChain({"stomp.orange-turbo", "stomp.green-siberian", "stomp.clean-boost",
+                                         "stomp.chrome-wah", "stomp.ensemble-chorus", "route.split", "amp.brit-200",
+                                         "cab.factory.brit-4x12-closed", "route.branch", "amp.brit-silver",
+                                         "cab.factory.brit-4x12-closed", "route.merge", "stomp.spring-room",
+                                         "stomp.analog-echo", "eq.studio", "rack.maximizer"},
+                                        "Under Bridge Dual Amp");
+    bypass(duo, "stomp.chrome-wah");
+    bypass(duo, "stomp.ensemble-chorus");
+    set(duo, "stomp.ensemble-chorus", 0, "rate", 0.8f);
+    set(duo, "stomp.ensemble-chorus", 0, "depth", 0.7f);
+    set(duo, "stomp.ensemble-chorus", 0, "mix", 0.45f);
+    set(duo, "route.split", 0, "pan", -0.5f);
+    set(duo, "route.branch", 0, "pan", 0.5f);
+    set(duo, "amp.brit-200", 3, "bass", 0.45f);
+    set(duo, "amp.brit-200", 3, "mid", 0.60f);
+    set(duo, "amp.brit-silver", 4, "bass", 0.45f);
+    set(duo, "amp.brit-silver", 4, "mid", 0.65f);
+    set(duo, "stomp.spring-room", 0, "decay", 0.45f);
+    eq(duo, "lowCut", 80.0f);
+    eq(duo, "lowMidFreq", 300.0f);
+    eq(duo, "midFreq", 900.0f);
+    eq(duo, "midQ", 0.7f);
+    eq(duo, "highMidFreq", 3000.0f);
+    eq(duo, "highCut", 10000.0f);
+    set(duo, "rack.maximizer", 0, "threshold", 0.0f);
+    set(duo, "rack.maximizer", 0, "ceiling", -1.0f);
+
+    // Pedais ligados, gain dos dois amps, nível de cada lado e ambiência.
+    struct Part
+    {
+        const char* name;
+        std::uint32_t color;
+        float target;
+        bool turbo, fuzz, boost;
+        float cleanGain, cleanTreble, cleanLevel;
+        float dirtyChannel, dirtyGain, dirtyTreble, dirtyLevel;
+        float spring, echo, echoTime, echoFeedback;
+        float body, mid, presence, push;
+    };
+    // O alvo de cada cena muda porque o sinal de teste é um tom contínuo e a
+    // guitarra não é: com frases tocadas, Limpo e Crunch ficam iguais e os
+    // solos uns 2 dB acima, no mesmo volume dos outros presets daqui.
+    const Part parts[] = {
+        {"Limpo", 0x58b995, -13.7f, false, false, false,
+         0.30f, 0.45f, 1.0f, 1.0f, 0.30f, 0.40f, 1.5f,
+         0.16f, 0.0f, 0.32f, 0.2f, 0.0f, 0.0f, -2.5f, 0.0f},
+        {"Crunch", 0xd6a24a, -10.5f, false, false, true,
+         0.35f, 0.45f, 0.9f, 2.0f, 0.60f, 0.42f, 1.0f,
+         0.10f, 0.0f, 0.32f, 0.2f, 0.0f, 0.0f, -2.0f, 1.0f},
+        {"Solo", 0xcf6a3e, -9.0f, true, false, false,
+         0.32f, 0.55f, 1.0f, 1.0f, 0.40f, 0.50f, 0.9f,
+         0.16f, 0.14f, 0.36f, 0.25f, 5.0f, -7.0f, 1.0f, 1.5f},
+        {"Fuzz", 0x8d9a4b, -13.9f, false, true, false,
+         0.32f, 0.50f, 1.1f, 1.0f, 0.40f, 0.42f, 0.9f,
+         0.20f, 0.20f, 0.42f, 0.32f, 1.0f, 1.0f, -1.5f, 1.5f}};
+    for (std::size_t i = std::size(parts); i-- > 0;)
+    {
+        const Part& part = parts[i];
+        const auto pedal = [&duo](const std::string& gearId, bool on) { bypass(duo, gearId, !on); };
+        pedal("stomp.orange-turbo", part.turbo);
+        pedal("stomp.green-siberian", part.fuzz);
+        pedal("stomp.clean-boost", part.boost);
+        pedal("stomp.analog-echo", part.echo > 0.0f);
+        set(duo, "stomp.orange-turbo", 0, "distortion", 0.55f);
+        set(duo, "stomp.orange-turbo", 0, "tone", 0.40f);
+        set(duo, "stomp.orange-turbo", 0, "level", 0.30f);
+        set(duo, "stomp.orange-turbo", 0, "mode", 1.0f);
+        set(duo, "stomp.green-siberian", 0, "sustain", 0.65f);
+        set(duo, "stomp.green-siberian", 0, "tone", 0.50f);
+        set(duo, "stomp.green-siberian", 0, "volume", 0.50f);
+        set(duo, "stomp.clean-boost", 0, "gain", 0.45f);
+        set(duo, "amp.brit-200", 2, "gain", part.cleanGain);
+        set(duo, "amp.brit-200", 3, "treble", part.cleanTreble);
+        set(duo, "amp.brit-silver", 2, "gain", part.dirtyGain);
+        set(duo, "amp.brit-silver", 4, "treble", part.dirtyTreble);
+        set(duo, "amp.brit-silver", 2, "channel", part.dirtyChannel);
+        set(duo, "route.split", 0, "level", part.cleanLevel);
+        set(duo, "route.branch", 0, "level", part.dirtyLevel);
+        set(duo, "stomp.spring-room", 0, "mix", part.spring);
+        set(duo, "stomp.analog-echo", 0, "mix", part.echo);
+        set(duo, "stomp.analog-echo", 0, "time", part.echoTime);
+        set(duo, "stomp.analog-echo", 0, "feedback", part.echoFeedback);
+        eq(duo, "lowMidGain", part.body);
+        eq(duo, "midGain", part.mid);
+        eq(duo, "highMidGain", part.presence);
+        set(duo, "rack.maximizer", 0, "threshold", -part.push);
+        eq(duo, "level", 0.0f);
+        finish(duo, part.target, {"eq.studio", 0});
+
+        storeScene(duo, i, part.name, part.color);
+    }
+    // O laço termina no Limpo: é o som de abertura.
+    preset::save(duo, "presets/factory/10-under-bridge-dual-amp.ibifxpreset");
+}
+
+void jungle(const GearLibrary& library)
+{
+    // Jungle Half Stack: dois amps de épocas diferentes, um de cada vez. O
+    // caminho A é o do disco de estreia (Super Lead modificado), o B é o dos
+    // discos seguintes (Jubilee). Os knobs de tom são os publicados.
+    auto rig = library.buildSignalChain({"stomp.gate", "stomp.chrome-wah", "stomp.clean-boost", "stomp.blue-chorus",
+                                         "route.split", "amp.brit-800", "cab.factory.v30-4x12", "route.branch",
+                                         "amp.brit-silver", "cab.factory.v30-4x12", "route.merge",
+                                         "rack.digital-delay", "rack.plate-reverb", "eq.studio",
+                                         "rack.studio-compressor", "rack.maximizer"},
+                                        "Jungle Half Stack");
+    bypass(rig, "stomp.chrome-wah");
+    set(rig, "stomp.gate", 0, "threshold", 0.012f);
+    set(rig, "stomp.clean-boost", 0, "gain", 0.45f);
+    set(rig, "stomp.blue-chorus", 0, "rate", 0.8f);
+    set(rig, "stomp.blue-chorus", 0, "depth", 0.6f);
+    set(rig, "stomp.blue-chorus", 0, "mix", 0.4f);
+    set(rig, "amp.brit-800", 3, "bass", 0.50f);
+    set(rig, "amp.brit-800", 3, "mid", 0.85f);
+    set(rig, "amp.brit-800", 3, "treble", 0.70f);
+    set(rig, "amp.brit-800", 5, "presence", 0.80f);
+    set(rig, "rack.plate-reverb", 0, "decay", 1.8f);
+    set(rig, "rack.plate-reverb", 0, "lowcut", 250.0f);
+    eq(rig, "lowCut", 80.0f);
+    eq(rig, "lowMidFreq", 300.0f);
+    eq(rig, "midFreq", 900.0f);
+    eq(rig, "midQ", 0.7f);
+    eq(rig, "highMidFreq", 3000.0f);
+    eq(rig, "highCut", 9000.0f);
+    master(rig, {-18.0f, 2.0f, 25.0f, 120.0f, 0.5f, 0.0f});
+
+    struct Part
+    {
+        const char* name;
+        std::uint32_t color;
+        float target;
+        bool gate, boost, chorus, silver;
+        float gain, lead, channel, bass, mid, treble, presence, power;  // power: Output Master, 0 a 4
+        float delay, time, feedback, plate;
+        float body, middle, bite, push;
+    };
+    const Part parts[] = {
+        {"Limpo", 0x58b995, -14.3f, false, false, true, true,
+         0.40f, 0.0f, 1.0f, 0.90f, 0.30f, 0.55f, 0.0f, 4.0f,
+         0.0f, 0.318f, 0.2f, 0.14f, 0.0f, 0.0f, 0.0f, 0.0f},
+        {"Base", 0xd6a24a, -15.2f, true, false, false, false,
+         0.55f, 1.0f, 0.0f, 0.70f, 0.70f, 0.45f, 0.80f, 2.4f,
+         0.0f, 0.318f, 0.2f, 0.05f, 2.0f, 2.0f, -6.0f, 1.0f},
+        {"Solo", 0xcf6a3e, -11.6f, true, true, false, false,
+         0.55f, 1.0f, 0.0f, 0.70f, 0.70f, 0.45f, 0.80f, 2.4f,
+         0.12f, 0.318f, 0.3f, 0.12f, 5.0f, 5.0f, -8.0f, 1.5f},
+        {"Balada", 0x7f6fc4, -11.8f, true, false, false, true,
+         0.65f, 1.0f, 0.0f, 0.70f, 0.70f, 0.45f, 0.80f, 2.4f,
+         0.18f, 0.425f, 0.3f, 0.20f, 4.0f, 1.0f, -5.0f, 1.5f}};
+    for (std::size_t i = std::size(parts); i-- > 0;)
+    {
+        const Part& part = parts[i];
+        bypass(rig, "stomp.gate", !part.gate);
+        bypass(rig, "stomp.clean-boost", !part.boost);
+        bypass(rig, "stomp.blue-chorus", !part.chorus);
+        bypass(rig, "rack.digital-delay", part.delay <= 0.0f);
+        // O caminho mudo também sai de bypass: mostra qual amp toca e poupa CPU.
+        set(rig, "route.split", 0, "level", part.silver ? 0.0f : 1.0f);
+        set(rig, "route.branch", 0, "level", part.silver ? 1.0f : 0.0f);
+        bypass(rig, "amp.brit-800", part.silver);
+        bypass(rig, "amp.brit-silver", !part.silver);
+        if (!part.silver)
+            set(rig, "amp.brit-800", 2, "gain", part.gain);
+        set(rig, "amp.brit-silver", 2, "gain", part.silver ? part.gain : 0.65f);
+        set(rig, "amp.brit-silver", 2, "lead", part.lead);
+        set(rig, "amp.brit-silver", 2, "channel", part.channel);
+        set(rig, "amp.brit-silver", 4, "bass", part.bass);
+        set(rig, "amp.brit-silver", 4, "mid", part.mid);
+        set(rig, "amp.brit-silver", 4, "treble", part.treble);
+        set(rig, "amp.brit-silver", 5, "gain", part.power);
+        set(rig, "amp.brit-silver", 6, "presence", part.presence);
+        set(rig, "rack.digital-delay", 0, "mix", part.delay);
+        set(rig, "rack.digital-delay", 0, "time", part.time);
+        set(rig, "rack.digital-delay", 0, "feedback", part.feedback);
+        set(rig, "rack.plate-reverb", 0, "mix", part.plate);
+        eq(rig, "lowMidGain", part.body);
+        eq(rig, "midGain", part.middle);
+        eq(rig, "highMidGain", part.bite);
+        set(rig, "rack.maximizer", 0, "threshold", -part.push);
+        eq(rig, "level", 0.0f);
+        finish(rig, part.target, {"eq.studio", 0});
+        storeScene(rig, i, part.name, part.color);
+    }
+    preset::save(rig, "presets/factory/11-jungle-half-stack.ibifxpreset");
+}
+}
+
+int main(int argc, char** argv)
+{
+    if (argc > 1)
+        only = argv[1];
     std::filesystem::create_directories("presets/factory");
     GearLibrary library;
     library.scanImpulseResponses("irs");
@@ -434,4 +651,9 @@ int main()
     eq(gravity, "highGain", -1.5f);
     eq(gravity, "highFreq", 7000.0f);
     save(gravity, "09-gravity-smooth-clean", {"amp.american-clean", 3}, {-24.0f, 3.0f, 10.0f, 180.0f, 0.8f, 0.0f});
+
+    if (wanted("10-under-bridge-dual-amp"))
+        underBridge(library);
+    if (wanted("11-jungle-half-stack"))
+        jungle(library);
 }

@@ -115,5 +115,66 @@ int main()
     const auto [low, high] = std::minmax_element(scenes.begin(), scenes.begin() + 3);
     check(*high < *low * 1.15 && scenes.back() > *high && scenes.back() < *low * 1.4,
           "bases com niveis proximos e solo pouco acima");
+
+    // Dois amps em paralelo: cada cena liga os seus pedais, e os dois
+    // caminhos ficam abertos em todas.
+    const std::string dual = "10-under-bridge-dual-amp.ibifxpreset";
+    for (int i = 0; i < 4; ++i)
+        testPreset(dual, i);
+    const Preset rig = preset::load((std::filesystem::path(IBIFX_SOURCE_DIR) / "presets" / "factory" / dual).string());
+    check(rig.chainItems.size() <= 16, dual + ": cabe no limite de 16 itens");
+    std::vector<std::vector<std::string>> pedals;
+    for (const auto& snapshot : rig.scenes)
+    {
+        check(snapshot && snapshot->slots.size() == rig.modules.size(), dual + ": cena cobre a cadeia");
+        std::vector<std::string> on;
+        std::size_t module = 0;
+        for (const auto& item : rig.chainItems)
+        {
+            const bool pedal = item.gearId == "stomp.orange-turbo" || item.gearId == "stomp.green-siberian"
+                               || item.gearId == "stomp.clean-boost";
+            const bool lane = item.gearId.starts_with("amp.") || item.gearId.starts_with("cab.");
+            if (snapshot && pedal && !snapshot->slots[module].bypassed)
+                on.push_back(item.gearId);
+            if (snapshot && lane)
+                check(!snapshot->slots[module].bypassed, dual + ": amps e caixas ligados");
+            module += item.moduleCount;
+        }
+        pedals.push_back(on);
+    }
+    check(pedals == std::vector<std::vector<std::string>>{{}, {"stomp.clean-boost"}, {"stomp.orange-turbo"},
+                                                         {"stomp.green-siberian"}},
+          dual + ": limpo, crunch com boost, solo com distorção e solo com fuzz");
+    // Dois amps, um de cada vez: o caminho que não toca fica mudo e desligado.
+    const std::string half = "11-jungle-half-stack.ibifxpreset";
+    const Preset stack = preset::load((std::filesystem::path(IBIFX_SOURCE_DIR) / "presets" / "factory" / half).string());
+    check(stack.chainItems.size() <= 16, half + ": cabe no limite de 16 itens");
+    std::vector<std::string> playing;
+    for (int i = 0; i < 4; ++i)
+    {
+        testPreset(half, i);
+        const auto& snapshot = stack.scenes[i];
+        std::size_t module = 0;
+        float lane = 0.0f;
+        for (const auto& item : stack.chainItems)
+        {
+            if (!snapshot)
+                break;
+            const auto& slot = snapshot->slots.at(module);
+            if (item.gearId == "route.split" || item.gearId == "route.branch")
+                for (const auto& [id, value] : slot.parameters)
+                    if (id == "level")
+                        lane = value;
+            if (item.gearId.starts_with("amp."))
+            {
+                check(slot.bypassed == (lane == 0.0f), half + ": amp mudo está desligado");
+                if (!slot.bypassed)
+                    playing.push_back(item.gearId);
+            }
+            module += item.moduleCount;
+        }
+    }
+    check(playing == std::vector<std::string>{"amp.brit-silver", "amp.brit-800", "amp.brit-800", "amp.brit-silver"},
+          half + ": cada cena toca um amp");
     return reportResults();
 }
